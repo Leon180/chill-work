@@ -59,9 +59,10 @@ See [.env.example](.env.example).
 
 ## Tests
 
-CI (`.github/workflows/ci.yml`) runs the panel suite per-file + dispatch/orchestrator/eval
-green suites (~130 tests). Config-coupled integration tests (`test_v2`, `test_k2b`) need
-hermetic fixtures first — see [docs/P2-STATUS.md](docs/P2-STATUS.md).
+CI (`.github/workflows/ci.yml`) runs the panel suite per-file + the
+dispatch/orchestrator/eval suites (~190 tests, all green) — including `test_v2` (now hermetic:
+builds its own temp config + git repos) and `test_k2b` (27/27 after a scrub fix). See
+[docs/P2-STATUS.md](docs/P2-STATUS.md).
 
 ## Roadmap
 

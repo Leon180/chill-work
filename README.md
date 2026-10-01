@@ -33,6 +33,24 @@ real `~/.claude`. To see your real fleet, `export PANEL_SESSIONS_DIR=~/.claude/s
 - `skills/` — 12 generic agent skills (research, grilling, verify-premises, codebase-sweep, …).
 - `docs/` — design, ADRs, status.
 
+## Single-file run
+
+Package the whole repo into one portable file and run it anywhere python3 lives —
+no clone, no install:
+
+```bash
+python3 build.py            # produces dist/chill-work.pyz (~5 MiB, stdlib only)
+python3 dist/chill-work.pyz # copy that one file anywhere, then run it
+```
+
+The `.pyz` is a self-extracting launcher, not a naive zipapp: the panel serves its
+HTML/JS by opening files relative to `__file__`, which cannot work from inside a zip.
+So `__main__.py` extracts the bundle once to `~/.cache/chill-work/<content-hash>/`
+(re-runs reuse it), seeds each `config.json` from its `*.example.json`, and launches
+`panel/panel.py` from the extracted tree. Env overrides pass through
+(`PANEL_PORT`, `PANEL_HEADLESS`, `PANEL_SESSIONS_DIR`, `DISPATCH_DIR`, …). `dist/` is a
+build artifact (gitignored); commit `build.py`, not the binary.
+
 ## Configuration
 
 Config lives in `config.json` per component (gitignored, local-only); copy from the tracked
@@ -48,4 +66,4 @@ hermetic fixtures first — see [docs/P2-STATUS.md](docs/P2-STATUS.md).
 ## Roadmap
 
 P1 panel ✅ · P2 engine (dispatch/orchestrator/hooks/eval) ✅ · P3 generic skills ✅ ·
-P4 `install.sh` ✅ · **P5 package as an app** (next) · plus the hermetic-fixture follow-up.
+P4 `install.sh` ✅ · P5 package as an app (single-file `.pyz`) ✅ · plus the hermetic-fixture follow-up.

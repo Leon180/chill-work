@@ -21,7 +21,26 @@ if [ ! -d "$DISPATCH_DIR" ]; then
   exit 1
 fi
 
-PORT="${PANEL_PORT:-$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')}"
+# 面板用 PORT，嵌入式終端用 PORT+1，兩個都要空。預設從 8910 起（刻意避開你真實面板的 8787），
+# 往上找到連號兩個都空的。設 PANEL_PORT 可自訂。
+pick_port() {
+  python3 - "$@" <<'PY'
+import socket, sys
+start = int(sys.argv[1]) if len(sys.argv) > 1 else 8910
+def free(p):
+    with socket.socket() as s:
+        try: s.bind(("127.0.0.1", p)); return True
+        except OSError: return False
+p = start
+while p < start + 200:
+    if free(p) and free(p + 1):
+        print(p); break
+    p += 1
+else:
+    sys.exit("找不到連號的空 port")
+PY
+}
+PORT="${PANEL_PORT:-$(pick_port 8910)}"
 DATA="$HERE/demo-data"; mkdir -p "$DATA"
 
 export DISPATCH_DIR PANEL_PORT="$PORT"
@@ -34,6 +53,12 @@ export PANEL_PROJECTS_DIR="${PANEL_PROJECTS_DIR:-$DATA/projects}"
 export PANEL_TRACKING_DIR="$DATA/tracking"
 mkdir -p "$PANEL_JOBS_DIR" "$PANEL_SESSIONS_DIR" "$PANEL_PROJECTS_DIR"
 
-echo "chill-work panel → http://127.0.0.1:$PORT/"
-echo "（隔離資料在 $DATA/；DISPATCH_DIR=$DISPATCH_DIR）"
+echo ""
+echo "  ┌─────────────────────────────────────────────┐"
+echo "  │  chill-work panel                           │"
+echo "  │  → http://127.0.0.1:$PORT/"
+echo "  │  （開這個網址，不是 8787——那是你真實面板的 port）  │"
+echo "  └─────────────────────────────────────────────┘"
+echo "  嵌入式終端用 $((PORT+1))；隔離資料在 $DATA/；DISPATCH_DIR=$DISPATCH_DIR"
+echo ""
 exec python3 "$PANEL/panel.py"

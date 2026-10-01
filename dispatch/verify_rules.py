@@ -121,7 +121,7 @@ STATUS_ARGS = ("status", "--porcelain=v1", "-z", "--untracked-files=all")
 #      但改不了自己在哪個 repo 裡——只看 url 的話，cts 的 worker 改一行 config 就能豁免）；
 #   3. origin 的 pushurl 被設成「不是 URL」的值（`DISABLED-use-personal`）。
 #      有人把 pushurl 改回能推，這個 repo 就回到一般規則。
-LOCAL_MERGE_REPOS = {"example-org/example-panel": "~/example-panel/.git"}
+LOCAL_MERGE_REPOS = {"example-org/chill-work": "~/chill-work/.git"}
 _URL_REPO = re.compile(r"[:/]([A-Za-z0-9][A-Za-z0-9-]*)/([A-Za-z0-9._-]+?)(?:\.git)?/?$")
 
 

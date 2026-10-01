@@ -1,0 +1,10 @@
+{
+  "id": "meadow",
+  "label": "小桌・緞帶花瓶・銅鑼燒床",
+  "props": [
+    {"id": "table", "x": 24, "y": 36, "label": "小桌", "art": {"image": "table.png", "w": 210, "h": 210}},
+    {"id": "vase", "x": 78, "y": 23, "label": "緞帶花瓶", "art": {"image": "vase.png", "w": 96, "h": 144}},
+    {"id": "counter", "x": 73, "y": 61, "label": "交件小桌", "art": {"image": "table.png", "w": 180, "h": 180}},
+    {"id": "bed", "x": 18, "y": 80, "label": "銅鑼燒床", "art": {"image": "bed.png", "w": 190, "h": 190}}
+  ]
+}

@@ -1,0 +1,40 @@
+name: ci
+
+on:
+  push:
+    branches: ["main", "feat/**", "fix/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  panel-tests:
+    name: Panel unit tests (per-file, isolated)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Test modules bake PANEL_* paths into process-global constants at import time
+      # ("first importer wins"), so a single `discover` run cross-contaminates. Each file
+      # passes alone, so run them in isolated processes. (See docs/BOUNDARY-DESIGN.md.)
+      - name: Run unit tests per-file
+        run: |
+          set -euo pipefail
+          rc=0
+          for f in tests/test_*.py; do
+            echo "::group::$f"
+            python3 -m unittest discover -s tests -p "$(basename "$f")" || rc=1
+            echo "::endgroup::"
+          done
+          exit $rc

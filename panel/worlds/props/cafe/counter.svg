@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="68" height="58" viewBox="0 0 68 58">
+  <!-- 交件檯。第三次走純資料路徑（前兩次是 plant.svg 與 box.svg）：
+       **完全沒有動到任何 .js**——圖是這個檔、位置在 props.json、
+       提供什麼互動（delivered + present 動畫）在 relations/cafe.json。
+
+       為什麼是「檯子」而不是又一個貓窩：交件待看的那一群跟睡著的那一群
+       必須一眼分得出來。睡著的是「已經停下、不用管」，交件的是「停下了，
+       **但在等你看**」——版面上要看得出後者還有一件事沒完，所以是一疊
+       等人來收的紙，不是一張床。
+
+       鈴是刻意的：它是畫面上唯一在說「有人按過鈴、東西放這裡了」的東西。
+       它沒有自己的互動（relations 裡只有 counter 一筆，鈴是這張圖的一部分），
+       所以不會變成「貓在按鈴」那種湊數的假訊號。 -->
+  <!-- 檯面 -->
+  <rect x="3" y="27" width="62" height="9" rx="4" fill="#dcb98d" stroke="#3b2f2a" stroke-width="2.8"/>
+  <!-- 檯身 -->
+  <path d="M8 36 h52 l-4 20 h-44 Z" fill="#c8a678" stroke="#3b2f2a" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M20 42 v10 M34 42 v10 M48 42 v10" stroke="#b8925f" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- 一疊交上來的紙 -->
+  <rect x="9" y="17" width="28" height="10" rx="2" fill="#fffaf0" stroke="#3b2f2a" stroke-width="2.4"/>
+  <rect x="12" y="12" width="28" height="10" rx="2" fill="#fffaf0" stroke="#3b2f2a" stroke-width="2.4"/>
+  <path d="M17 16 h13 M17 19 h9" stroke="#c0aa88" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- 出餐鈴 -->
+  <path d="M46 27 a9 9 0 0 1 18 0 Z" fill="#f0c96a" stroke="#3b2f2a" stroke-width="2.6" stroke-linejoin="round"/>
+  <rect x="43" y="25" width="24" height="4" rx="2" fill="#e0b552" stroke="#3b2f2a" stroke-width="2.4"/>
+  <circle cx="55" cy="14" r="2.6" fill="#f0c96a" stroke="#3b2f2a" stroke-width="2.2"/>
+</svg>

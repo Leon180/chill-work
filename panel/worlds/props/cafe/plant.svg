@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="46" height="58" viewBox="0 0 46 58">
+  <!-- 盆栽。這個擺設**完全沒有動到任何 .js**：
+       圖是這個檔、位置在 props.json、提供什麼互動在 relations.json。
+       它存在的理由就是證明「加一個設施只要加資料」。 -->
+  <path d="M23 30 q-13 -8 -15 -22 q13 2 15 16" fill="#8fbf7a" stroke="#5d8b4d" stroke-width="2"/>
+  <path d="M23 30 q13 -8 15 -22 q-13 2 -15 16" fill="#a6d18f" stroke="#5d8b4d" stroke-width="2"/>
+  <path d="M23 32 q-2 -14 0 -22" stroke="#5d8b4d" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M12 34 h22 l-3 18 h-16 Z" fill="#d99a6c" stroke="#3b2f2a" stroke-width="2.6" stroke-linejoin="round"/>
+  <rect x="9" y="30" width="28" height="7" rx="2.5" fill="#e8ae7d" stroke="#3b2f2a" stroke-width="2.6"/>
+</svg>

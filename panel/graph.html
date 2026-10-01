@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>任務關係圖 · dispatch</title>
+<style>
+  :root{--ink:#3b2f2a;--card:#fffaf0;--wall:#f4e6d0;--bad:#c0504d;--ok:#4f9d69}
+  *{box-sizing:border-box}
+  body{margin:0;font:13px/1.55 "Hiragino Sans","PingFang TC",system-ui,sans-serif;
+       color:var(--ink);background:var(--wall)}
+  header{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--card);
+         border-bottom:3px solid var(--ink);flex-wrap:wrap;position:sticky;top:0;z-index:5}
+  h1{font-size:15px;margin:0}
+  a{color:inherit}
+  .pill{border:2px solid var(--ink);border-radius:999px;padding:1px 10px;font-size:12px;background:#fff}
+  .pill.stale{background:#fff3d6;border-color:#d9822b;color:#8a5200;font-weight:700}
+  .pill.bad{background:#ffe3e1;border-color:var(--bad);color:var(--bad);font-weight:700}
+  button{font:inherit;border:2px solid var(--ink);background:#fff;border-radius:8px;padding:4px 10px;
+         cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+  button:active{transform:translate(2px,2px);box-shadow:none}
+  #wrap{padding:16px;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+  .task{background:var(--card);border:3px solid var(--ink);border-radius:12px;padding:10px 12px;
+        box-shadow:3px 3px 0 var(--ink)}
+  .task h2{font-size:13px;margin:0 0 4px}
+  .task .k{font-size:11px;opacity:.6}
+  .chain{margin:6px 0 0;padding:0;list-style:none;font-size:12px}
+  .chain li{position:relative;padding-left:16px;margin:2px 0}
+  .chain li:before{content:'└';position:absolute;left:2px;opacity:.45}
+  .st{display:inline-block;border:1.5px solid var(--ink);border-radius:5px;padding:0 5px;
+      font-size:10.5px;background:#fff;margin-left:4px}
+  .st.complete{background:#e6f4ea}.st.developing{background:#eef3ff}
+  .st.blocked{background:#ffe3e1}.st.dropped{background:#eee;opacity:.7}
+  .edge{font-size:11px;opacity:.75;margin-top:6px;border-top:1px dashed #c8b79c;padding-top:5px}
+  /* 跳回咖啡廳的晶片。一張卡可能有好幾隻——所以是每隻一個，不是整張卡可點。 */
+  .cats{margin-top:6px;border-top:1px dashed #c8b79c;padding-top:5px;
+        display:flex;gap:5px;flex-wrap:wrap;align-items:center}
+  .catlink{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;
+           border:2px solid var(--ink);border-radius:999px;padding:1px 9px;
+           background:#fff;text-decoration:none;cursor:pointer;
+           box-shadow:1.5px 1.5px 0 var(--ink);max-width:220px}
+  .catlink:active{transform:translate(1.5px,1.5px);box-shadow:none}
+  .catlink span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .catlink.gone{opacity:.5;border-style:dashed;box-shadow:none}
+  .task.focus{border-color:var(--ok);box-shadow:3px 3px 0 var(--ok)}
+  #note{padding:10px 16px;background:var(--card);border-bottom:3px solid var(--ink);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🗺️ 任務關係圖</h1>
+  <a href="/">← 回貓咪咖啡廳</a>
+  <span class="pill" id="age">—</span>
+  <button id="refresh">重新計算</button>
+  <span id="msg" style="font-size:12px;opacity:.7"></span>
+</header>
+<div id="note"></div>
+<div id="wrap"></div>
+<script>
+const TOKEN = "__TOKEN__";
+function esc(t){const d=document.createElement('div');d.textContent=t==null?'':String(t);return d.innerHTML;}
+
+/* 任務卡與貓之間**沒有現成的外鍵**。/api/board 的 items 沒有 session id，
+ * 所以要自己接。兩條路都用得上、而且互補（實測 111 個 items：ticket 接到 6 個、
+ * worktree 目錄名接到 16 個）：
+ *   1. session.tickets 含這張單的 ticket
+ *   2. session.cwd 的最後一段 == 這個項目的某個 worktree 目錄名
+ * 兩者都只用 /api/board 自己回傳的資料，不需要動後端。
+ *
+ * 咖啡廳的貓 id 是 session_id 的**前 8 碼**（實測 dispatch 的慣例），
+ * 所以晶片連到 /#session=<前 8 碼>。 */
+function basename(p){ return String(p || '').replace(/\/+$/, '').split('/').pop(); }
+
+function sessionsFor(item, sessions){
+  const wts = new Set(item.worktrees || []);
+  const t = item.ticket;
+  const out = new Map();
+  sessions.forEach(se => {
+    const byTicket = t && (se.tickets || []).includes(t);
+    const byWorktree = wts.size && wts.has(basename(se.cwd));
+    if (byTicket || byWorktree)
+      out.set(se.session_id, {id: se.session_id.slice(0, 8), name: se.name || se.session_id.slice(0, 8),
+                              why: byTicket ? '單號相同' : 'worktree 相同', state: se.state || ''});
+  });
+  return [...out.values()];
+}
+
+function render(s){
+  const age = document.getElementById('age');
+  if (!s.at){ age.textContent = '尚未計算'; age.className = 'pill stale'; }
+  else {
+    const m = Math.round(s.age_s/60);
+    // **資料多舊必須寫在臉上。** board.build() 要 237 秒，
+    // 一張四分鐘前的圖被當成即時看，就是今天一路在修的假訊號。
+    age.textContent = s.age_s < 90 ? `${s.age_s} 秒前` : `${m} 分鐘前`;
+    age.className = 'pill' + (s.age_s > 900 ? ' stale' : '');
+  }
+  document.getElementById('msg').textContent =
+    s.building ? '⏳ 重算中（約 4 分鐘）…' : (s.error ? '⚠️ ' + s.error : '');
+
+  const d = s.data;
+  const note = document.getElementById('note');
+  if (!d){
+    note.innerHTML = s.building
+      ? '第一份還在算。<b>board.build() 逐個 worktree 打 gh，實測 237 秒</b>——所以它是背景算好再看，不是即時查詢。'
+      : '還沒有資料，按「重新計算」。';
+    document.getElementById('wrap').innerHTML = '';
+    return;
+  }
+  const items = d.items || [], rel = d.relations || [], sessions = d.sessions || [];
+  const stacked = rel.filter(e => e.kind === 'stacked_on');
+  const same = rel.filter(e => e.kind === 'same_ticket');
+  const nReal = items.filter(it => (it.ticket || (it.issues||[]).length || (it.prs||[]).length)).length;
+  note.innerHTML = `<b>${nReal}</b> 個真工作項（另 ${items.length - nReal} 支只有分支）· `
+    + `<b>${stacked.length}</b> 條疊 PR 關係 · <b>${same.length}</b> 個單號有多支分支`
+    + (d.issues_without_ticket?.length ? ` · ${d.issues_without_ticket.length} 個 issue 沒有 CU 單號` : '');
+
+  const stackBy = {};
+  stacked.forEach(e => { (stackBy[e.base] = stackBy[e.base] || []).push(e); });
+
+  // **「只有一支分支」不是工作項。** 98 個裡有一堆自動產生的 worktree 空分支，
+  // 跟真的任務並排會把訊號稀釋掉——那正是這張圖要對抗的東西。
+  const isReal = it => (it.ticket || (it.issues||[]).length || (it.prs||[]).length);
+  const real = items.filter(isReal);
+  const bare = items.filter(it => !isReal(it));
+  // 有 PR 的排前面，其次有單號的：越多線索的越可能是你現在在意的
+  real.sort((a,b) => ((b.prs||[]).length*2 + (b.issues||[]).length + (b.ticket?1:0))
+                   - ((a.prs||[]).length*2 + (a.issues||[]).length + (a.ticket?1:0)));
+  document.getElementById('wrap').innerHTML = real.map(it => {
+    const key = it.key || it.ticket || it.branch || '?';
+    const rows = [];
+    if (it.ticket) rows.push(`ClickUp <code>${esc(it.ticket)}</code>`
+      + (it.clickup_status ? `<span class="st">${esc(it.clickup_status)}</span>` : ''));
+    (it.issues||[]).forEach(n => rows.push(`issue ${esc(String(n).startsWith('#')?n:'#'+n)}`));
+    (it.prs||[]).forEach(p => rows.push(
+      `PR #${esc(p.number ?? p)} ${esc(p.title||'')}`
+      + (p.state ? `<span class="st ${esc(String(p.state).toLowerCase())}">${esc(p.state)}</span>` : '')
+      + (p.base ? ` <span class="k">→ ${esc(p.base)}</span>` : '')));
+    (it.branches||[]).forEach(b => rows.push(`分支 <code>${esc(b)}</code>`));
+    const st = it.state || it.status || '';
+    const cats = sessionsFor(it, sessions);
+    const edges = [];
+    (stacked.filter(e => e.head === key || (it.prs||[]).some(p => ('#'+p.number) === e.head)))
+      .forEach(e => edges.push(`疊在 ${esc(e.base)} 上`));
+    return `<div class="task"><h2>${esc(it.title || key)}
+        ${st ? `<span class="st ${esc(String(st).toLowerCase())}">${esc(st)}</span>` : ''}</h2>
+      <div class="k">${esc(key)}</div>
+      <ul class="chain">${rows.map(r => `<li>${r}</li>`).join('')}</ul>
+      ${edges.length ? `<div class="edge">${edges.join(' · ')}</div>` : ''}
+      ${cats.length ? `<div class="cats" data-sids="${esc(cats.map(c => c.id).join(','))}">
+          ${cats.map(c => `<a class="catlink" href="/#session=${esc(c.id)}"
+             title="回咖啡廳展開這一隻（${esc(c.why)}）">🐱 <span>${esc(c.name)}</span></a>`).join('')}
+        </div>` : ''}</div>`;
+  }).join('')
+  + (bare.length ? `<div class="task" style="grid-column:1/-1;opacity:.72">
+      <h2>只有分支，沒有單號／PR／issue：${bare.length} 支</h2>
+      <div class="k">多半是建立 worktree 時自動產生的空分支。列在這裡是為了
+        <b>「看不到」與「不存在」要分得開</b>——不是把它們藏起來。</div>
+      <div style="margin-top:6px;font-size:11.5px;font-family:ui-monospace,monospace;opacity:.85">
+        ${bare.map(it => esc(it.key || it.branch || '?')).join(' · ')}</div></div>` : '');
+}
+
+/* 反向連結：咖啡廳的側邊欄可以跳來 /graph#focus=<id>。
+ * 單向連結會讓人在兩個畫面之間手動找同一個 id。
+ * id 只拿來在**已經畫出來的**卡片上比對，不會進到任何請求。 */
+function applyFocus(){
+  const m = /^#focus=([0-9a-f]{6,12})$/.exec(location.hash || '');
+  document.querySelectorAll('.task.focus').forEach(el => el.classList.remove('focus'));
+  if (!m) return;
+  const id = m[1];
+  let first = null;
+  document.querySelectorAll('.cats[data-sids]').forEach(el => {
+    if (!el.dataset.sids.split(',').includes(id)) return;
+    const card = el.closest('.task');
+    card.classList.add('focus');
+    if (!first) first = card;
+  });
+  const msg = document.getElementById('msg');
+  if (first) first.scrollIntoView({block: 'center', behavior: 'smooth'});
+  else msg.textContent = '這張圖上沒有對應到 ' + id + ' 的任務項'
+    + '（board 的資料最舊可能有四分鐘，也可能這支 session 沒有掛到任何單號或 worktree）';
+}
+
+async function tick(){
+  try{ render(await (await fetch('/api/board')).json()); applyFocus(); }
+  catch(e){ document.getElementById('msg').textContent = '讀不到後端：' + e; }
+}
+document.getElementById('refresh').onclick = async () => {
+  const j = await (await fetch('/api/board/refresh', {method:'POST',
+    headers:{'Content-Type':'application/json','X-Panel-Token':TOKEN},
+    body:'{}'})).json();
+  document.getElementById('msg').textContent = (j.ok?'⏳ ':'⚠️ ') + j.message;
+};
+window.addEventListener('hashchange', applyFocus);
+tick(); setInterval(tick, 5000);
+</script>
+</body>
+</html>

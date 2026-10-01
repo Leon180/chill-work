@@ -1,0 +1,15 @@
+{
+  "_comment": "Copy to config.json and fill in your own values. Only this .example file is tracked; config.json is gitignored. No secrets here — API tokens are entered in the UI at runtime.",
+  "slug": "example-org/example-repo",
+  "github_orgs": ["example-org"],
+  "clickup_team": "00000000",
+  "clickup_user": "00000000",
+  "namespace": "backend",
+  "pod_prefix": "example-server-ap-",
+  "slack": {
+    "enabled": false,
+    "watch": [],
+    "muted": [],
+    "poll_interval_s": 60
+  }
+}

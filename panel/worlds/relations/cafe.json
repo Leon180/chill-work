@@ -1,0 +1,91 @@
+{
+  "id": "cafe",
+  "label": "咖啡廳互動規則",
+
+  "_comment": "兩個方向的關係。propGives 是『物對人』——這個擺設提供什麼動作、把來的人排在哪。actorUses 是『人對物』——哪個角色能不能用、用了做什麼。愈具體的 actorUses 規則優先序愈高：{角色,擺設} > {*,擺設} > {角色,*} > {*,*}。",
+
+  "propGives": [
+    {
+      "_why": "沙發＝你。等你回話的一律靠到你旁邊，不管牠在做什麼動作。以沙發的高度為中心往上下展開，因為提示文字寫的是『跑到你旁邊的貓＝在等你回話』——版面與說明矛盾時人會相信眼睛。刻意單欄：兩欄會被右邊界切掉名字，而名字是這一區唯一的辨識依據。",
+      "prop": "sofa",
+      "gives": ["asking", "blocked"],
+      "layout": { "mode": "column", "x": 52, "centerOnY": 52, "gap": 11, "maxSpan": 58 }
+    },
+    {
+      "_why": "座位要落在 scene.bounds 之內，否則會被 clamp 到邊界上疊成一隻。水碗在 x=14、左界是 15，所以三個座位一律往右擺。",
+      "prop": "water-bowl",
+      "gives": ["drinking"],
+      "seats": [{ "dx": 2, "dy": 5 }, { "dx": 8, "dy": 0 }, { "dx": 5, "dy": -5 }]
+    },
+    {
+      "prop": "food-bowl",
+      "gives": ["eating"],
+      "seats": [{ "dx": 0, "dy": 5 }, { "dx": -7, "dy": 1 }]
+    },
+    {
+      "prop": "tower",
+      "gives": ["playing"],
+      "seats": [{ "dx": -1, "dy": 6 }, { "dx": -8, "dy": 2 }]
+    },
+    {
+      "prop": "scratcher",
+      "gives": ["scratching"],
+      "seats": [{ "dx": -6, "dy": 3 }, { "dx": 6, "dy": 3 }]
+    },
+    {
+      "_why": "盆栽提供 sniffing。**沒有任何角色畫得出 sniffing**，所以姿勢仍然是預設的，World.indistinctActions() 也仍會把它列出來警告你——那個警告是對的，不要為了讓它閉嘴而去動角色。但『畫得一樣』與『連動作都一樣』是兩件事：這裡補上 effect，讓牠至少在低頭嗅而不是在走路。加這個擺設之前牠退到 anims.default（walk），跟上一輪『抓板旁邊的貓在走路』同一個形狀。",
+      "prop": "plant",
+      "gives": ["sniffing"],
+      "effect": "sniff",
+      "seats": [{ "dx": -5, "dy": 5 }]
+    },
+    {
+      "_why": "玩具球給 playing。**這一筆刻意沒有 effect**——playing 是內建詞彙，每個角色的 anims 表裡都有 play，補 effect 反而會蓋掉角色自己的動畫。effect 是給『角色認不得的新動作』用的補丁，不是每一筆都要寫。",
+      "prop": "ball",
+      "gives": ["playing"],
+      "seats": [{ "dx": -4, "dy": 4 }, { "dx": 5, "dy": 2 }]
+    },
+    {
+      "_why": "窗台給 basking（曬太陽）。bask 動畫刻意做得比誰都慢——旁邊就是在玩球的貓，兩者要一眼分得出來，靠的是快慢不是姿勢。座位一律往左偏：窗台在 x=90，而 bounds 的右界是 88，不往左擺就會被 clamp 到邊界上疊成一隻（水碗那一筆學到的同一件事）。",
+      "prop": "window-sill",
+      "gives": ["basking"],
+      "effect": "bask",
+      "seats": [{ "dx": -6, "dy": 1 }, { "dx": -13, "dy": 4 }]
+    },
+    {
+      "_why": "紙箱給 hiding。hiding 跟 sniffing 一樣是新造的動作名——動作詞彙不是封閉集合（js/actions.js 的註解講得很清楚），角色認不得就退到預設姿勢，所以這裡一定要配 effect，否則畫面上就是一隻貓站在紙箱旁邊走路。peek 是「浮上來又縮回箱子」，配 props.json 給紙箱的 z:3 才讀得出來。只給一個座位：一個箱子裝一隻貓，多的會被 stage.js 用雜湊往旁邊擠，剛好像是排隊等箱子。dy 是截圖改出來的，不是算出來的：第一版寫 -1.5，箱子把整隻貓蓋掉，畫面上只剩一個泡泡浮在箱子上方——比沒加還糟。-3.2 讓頭與耳朵露在箱口上緣約 35px，peek 縮下去時仍看得見。",
+      "prop": "box",
+      "gives": ["hiding"],
+      "effect": "peek",
+      "seats": [{ "dx": 0, "dy": -3.2 }]
+    },
+    {
+      "_why": "交件檯給 delivered（交件待看）。**刻意不收合**：睡著的貓收得起來是因為牠們不在等任何人，交件的貓正好相反——收起來就等於回到『交件後就從板子上消失』那個 bug，只是換成我們自己做的。網格而不是直欄：直欄是沙發專用的（『跑到你旁邊的貓＝在等你回話』），交件的貓不是在等你回話，是在等你看，版面不能跟那句提示打架。網格的間距是**名牌尺寸決定的**，不是好看決定的，而且改了兩次：第一版 perRow 10 / gap 4.6 排成兩列十隻，截圖出來名牌左右互相蓋掉一半；第二版 perRow 6 / rowGap 5.6 排成三列，換成**上一列的名牌壓在下一列的頭上**——一隻貓連名牌大約 78px（1440×814 的畫面上約 9.6% 的高），rowGap 5.6 只有 45px。定案是 perRow 9 / gap 6.6（≈95px，容得下 max-width 76px 的名牌）/ rowGap 11（≈90px，剛好是一隻貓連名牌的高度＋餘裕；rowGap 9 還是壓在下一列頭上，這是第三次截圖才收斂的），兩列排到 18 隻，y=73 與 y=84 都在 bounds.y 的 84 以內（第二列剛好貼齊下界，這是這個版面能放的極限）。⚠️ **超過 18 隻會排第三列並被 clamp 到 84 疊在第二列上**——控制它的是後端的 PANEL_DELIVERED_WINDOW_H（預設 48 小時＝實測 18～19 隻），不是這裡。effect 是 present——delivered 是新造的動作名，沒有角色畫得出來，不配 effect 的話畫面上就是『一排貓在交件檯前面走路』，跟盆栽那一筆學到的同一件事。",
+      "prop": "counter",
+      "gives": ["delivered"],
+      "effect": "present",
+      "layout": { "mode": "grid", "perRow": 9, "gap": 6.6, "rowGap": 11, "originX": 22, "originY": 73 }
+    },
+    {
+      "_why": "貓窩（右）給 archived（已結案）。這個擺設在此之前**沒有 gives**，是純家具；現在把它接上已結案那一群，理由是語意剛好對得上：結案＝這件事不用再管了，牠回窩裡休息。effect 借用既有的 bask（曬太陽，刻意做得最慢），所以已結案這一群**沒有新增任何一個動畫**。網格 originX/originY 是絕對座標，會蓋過擺設自己的位置——擺設在 (78,76)、網格從 (48,58) 起排，讀起來是『在房間中間那塊光裡』（originX 第一版寫 36，截圖出來最左邊兩隻疊在沙發上——沙發是『你』，結案的貓坐在你身上不是我們要講的意思；36→44→48 是照截圖推出去的，48 對應到 1440px 寬的 691px，沙發右緣在 638px）；已結案場景的日光（rug 與 background 的亮圈）就是照這個網格擺的，兩邊都是資料，不是湊巧對上。橫向 gap 6.4 比交件檯那一筆窄，因為已結案的貓**名牌不常駐**（只有 hover 才出現），不需要留名牌的寬度。這一筆在咖啡廳與夜間場景裡是**沒有作用的**（那兩個場景的 population 不收 closed），資料放在同一份 relations 是刻意的：換場景不換互動規則，這是 night/scene.json 一開始就寫下的分工。",
+      "prop": "bed-right",
+      "gives": ["archived"],
+      "effect": "bask",
+      "layout": { "mode": "grid", "perRow": 6, "gap": 5.6, "rowGap": 8, "originX": 48, "originY": 58 }
+    },
+    {
+      "_why": "睡著的貓是最不需要注意的一群（已經停下、不在等任何人）。22 隻排成 7×4 會佔掉左下角一大塊——版面份量與重要性完全相反。collapseAfter 讓多的收成一個牌子，牌子上有數字，點一下全部展開。",
+      "prop": "bed-left",
+      "gives": ["sleeping"],
+      "layout": { "mode": "grid", "perRow": 7, "gap": 5.6, "rowGap": 7, "originX": 15.5, "originY": 72 },
+      "collapseAfter": 5
+    }
+  ],
+
+  "actorUses": [
+    {
+      "_why": "預設：任何角色都能用任何擺設，動作照擺設宣告的來。下面可以針對特定角色加特例。",
+      "actor": "*", "prop": "*", "can": true
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+CLAIMS.jsonl
+PANEL-REFACTOR.md
+.claude/worktrees/
+SKIN-WORK.md
+WORLD-WORK.md
+ARCHIVE-SCENE.md
+/graft/

@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>角色 × 動作 對照表（開發用）</title>
+<!--
+  這個 repo 沒有測試框架，而視覺的東西也不適合用斷言驗。
+  這一頁就是它的替代品：**把每個角色的每個動作並排畫出來，一張截圖看完**。
+
+  為什麼需要它：面板上同一時間只看得到「現在剛好有的狀態」。
+  今天沒有 session 卡權限，就永遠看不到 blocked 長什麼樣，
+  也就沒辦法確認它跟 asking 分得出來——而那正是最需要分得出來的一對。
+
+  跑法（不要用 file:// 開，worlds/ 的 JSON 讀不到）：
+
+    A. **由面板服務開**（推薦，也是唯一看得到「使用者匯入的東西」的方式）：
+         python3 panel.py     然後開 http://127.0.0.1:8787/dev-preview.html
+       房間預覽會走 /api/world，而那是唯一同時看得到內建 worlds/ 與
+       使用者的 ~/.cat-cafe-panel/worlds/ 的地方。
+
+    B. 只看內建的（/api/world 拿不到就自動退到這條）：
+         python3 -m http.server 8801     # 在這個 repo 根目錄
+         開 http://127.0.0.1:8801/dev-preview.html
+-->
+<style>
+  body{margin:0;font:13px/1.6 "Hiragino Sans","PingFang TC",system-ui,sans-serif;
+       color:#3b2f2a;background:#f4e6d0;padding:16px}
+  h1{font-size:15px;margin:0 0 4px}
+  .note{font-size:12px;opacity:.7;margin-bottom:14px;max-width:900px}
+  table{border-collapse:collapse;background:#fffaf0;border:3px solid #3b2f2a;border-radius:8px}
+  th,td{border:1px solid #d7c6aa;padding:4px 6px;text-align:center;vertical-align:bottom}
+  th{background:#f2e9d8;font-size:11.5px;font-weight:700}
+  th.row{text-align:left;white-space:nowrap;font-size:12px}
+  td{min-width:88px;height:96px;position:relative}
+  .cell{position:relative;display:inline-block}
+  .mark{position:absolute;top:-9px;left:50%;transform:translateX(-50%);font-size:16px;
+        line-height:1;pointer-events:none;z-index:2}
+  .cell.waiting:before{content:'';position:absolute;left:50%;top:52%;
+        width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;
+        background:radial-gradient(circle,rgba(255,206,84,.5),rgba(255,206,84,0) 70%);
+        animation:halo 1.9s ease-in-out infinite;z-index:-1;pointer-events:none}
+  @keyframes halo{0%,100%{opacity:.3;transform:scale(.92)}50%{opacity:.85;transform:scale(1.06)}}
+  .art{position:relative;display:inline-block}
+  .actor-img{display:block}
+  .collar{position:absolute;left:0;top:0;pointer-events:none}
+  .via{position:absolute;left:2px;bottom:1px;font-size:9px;opacity:.45}
+  /* 動畫本體要跟 panel.html 一致，否則這一頁驗過的東西在正式頁不成立 */
+  .bob{animation:bob 2.2s ease-in-out infinite}
+  .perk{animation:perk 1.5s ease-in-out infinite;transform-origin:50% 96%}
+  @keyframes perk{0%,100%{transform:translateY(0) rotate(0)}
+                  35%{transform:translateY(-6px) rotate(-5deg)}
+                  60%{transform:translateY(0) rotate(-1deg)}}
+  .scratch{animation:scratch .9s ease-in-out infinite;transform-origin:50% 95%}
+  @keyframes scratch{0%,100%{transform:translateX(0) rotate(0)}
+                     50%{transform:translateX(-3px) rotate(-4deg)}}
+  .drink{animation:dip 2.8s ease-in-out infinite;transform-origin:50% 90%}
+  .eat  {animation:dip 1.6s ease-in-out infinite;transform-origin:50% 90%}
+  @keyframes dip{0%,55%,100%{transform:rotate(0) translateY(0)}
+                 70%{transform:rotate(6deg) translateY(5px)}
+                 85%{transform:rotate(-3deg) translateY(2px)}}
+  .walk{animation:walk 1.1s ease-in-out infinite;transform-origin:50% 95%}
+  @keyframes walk{0%,100%{transform:translateY(0) rotate(-2.5deg)}
+                  50%{transform:translateY(-4px) rotate(2.5deg)}}
+  .play{animation:play 1.4s ease-in-out infinite;transform-origin:50% 90%}
+  @keyframes play{0%,100%{transform:rotate(-8deg)}25%{transform:rotate(9deg)}
+                  50%{transform:rotate(-5deg)}75%{transform:rotate(6deg)}}
+  .groom{animation:groom 3.4s ease-in-out infinite}
+  .sleepy{animation:sleepy 4s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  @keyframes groom{0%,72%,100%{transform:rotate(0)}80%{transform:rotate(-12deg)}90%{transform:rotate(6deg)}}
+  @keyframes sleepy{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.94)}}
+  .tail{transform-origin:8px 8px;animation:wag 1.2s ease-in-out infinite}
+  @keyframes wag{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(16deg)}}
+  .zzz{animation:zzz 2.6s ease-in-out infinite;opacity:0}
+  @keyframes zzz{0%{transform:translateY(2px);opacity:0}40%{opacity:.9}100%{transform:translateY(-14px);opacity:0}}
+  #err{color:#c0504d;font-weight:700}
+  h2{font-size:13px;margin:20px 0 6px}
+</style>
+</head>
+<body>
+<h1>角色 × 動作 對照表</h1>
+<div class="note">
+  左欄是角色（換皮只換這一欄），上排是抽象動作。<b>同一列的每一格都是同一個
+  <code>drawActor(角色, 動作, 身分)</code> 呼叫</b>，沒有任何 if。
+  左下角的小字是「最後是誰畫的」：<code>vector</code> / <code>sprite</code> /
+  <code>fallback:…</code>。
+</div>
+<div id="err"></div>
+<div id="out"></div>
+
+<script src="./js/escape.js"></script><!-- appearance.js 從這裡拿 esc()，要先載 -->
+<script src="./js/actions.js"></script>
+<script src="./js/actors-vector.js"></script>
+<script src="./js/appearance.js"></script>
+<script src="./js/props-vector.js"></script>
+<script src="./js/world.js"></script>
+<script src="./js/stage.js"></script>
+<script>
+const ACTIONS = ['working','drinking','eating','playing','scratching','grooming',
+                 'asking','blocked','sleeping','idle'];
+
+/* 每一格用不同的身分字串，順便看毛色排在一起分不分得出來——
+   「資料上不同」不等於「看得出來不同」，而後者才是毛色存在的理由。 */
+const IDENTITIES = ['a1b2c3d4','9f8e7d6c','deadbeef','01234567','feedface','0badc0de'];
+
+function cell(actorDef, action, identity){
+  const look = Appearance.drawActor(actorDef, action, identity);
+  const waiting = Actions.needsHuman(action);
+  const mark = action === 'blocked' ? '🔐' : action === 'asking' ? '❓' : '';
+  return '<span class="cell' + (waiting ? ' waiting' : '') + '">'
+    + (mark ? '<span class="mark">' + mark + '</span>' : '')
+    + '<span class="art ' + look.anim + '">' + look.html + '</span>'
+    + '<span class="via">' + look.via + '</span></span>';
+}
+
+function table(rows){
+  let h = '<table><tr><th class="row">角色 ＼ 動作</th>'
+        + ACTIONS.map(a => '<th>' + a + '</th>').join('') + '</tr>';
+  rows.forEach(function(r, ri){
+    h += '<tr><th class="row">' + r.label + '</th>'
+      + ACTIONS.map((a, ci) => '<td>' + cell(r.def, a, IDENTITIES[(ri + ci) % IDENTITIES.length])
+        + '</td>').join('') + '</tr>';
+  });
+  return h + '</table>';
+}
+
+async function getJSON(u){ const r = await fetch(u); if(!r.ok) throw new Error(u+' → '+r.status); return r.json(); }
+
+/* ── 房間預覽 ────────────────────────────────────────────────
+ * 正式面板只畫得出「現在剛好有的 session」，所以「加了一條規則之後貓真的不去
+ * 用那個擺設了嗎」這種問題，得等到剛好有足夠多的貓在跑才驗得到——那不叫驗證。
+ * 這裡用**固定的 20 隻假 session** 跑真的 Stage.resolveStage + 真的 worlds/ 資料，
+ * 所以同一組輸入永遠得到同一張圖，改一條規則就看得出差別。
+ *
+ * 網址參數：
+ *   ?actor=classic-cat      換角色（其他都不動）→ 驗「換皮只換一個東西」
+ *   ?props=my-cafe          換擺設組（同理 ?scene= / ?relations=）
+ *                           → 匯入一個擺設之後，驗「真的有貓被排到它旁邊」。
+ *                             正式面板上這件事要碰運氣：工作中的貓只有幾隻，
+ *                             而擺設有十幾個，沒被抽中不代表沒接好。
+ *   ?rule=no-water          臨時加一條 {actor:<選的角色>, prop:'water-bowl', can:false}
+ *                           → 驗「人對物」真的擋得住，而且只擋那一個角色
+ */
+const FAKE = (() => {
+  const out = [];
+  // 固定的 id，不是亂數——同一組輸入要得到同一張圖，才比較得出差別
+  const ids = ['a1b2c3d4','9f8e7d6c','deadbeef','01234567','feedface','0badc0de',
+               '11223344','55667788','99aabbcc','ddeeff00','13579bdf','2468ace0',
+               'cafebabe','8badf00d','abad1dea','f00dface','0defaced','b16b00b5',
+               'facefeed','5eedfeed'];
+  const poses = ['typing','typing','typing','typing','typing','typing','typing','typing',
+                 'hand','hand','sign','sign',
+                 'sleep','sleep','sleep','sleep','sleep','sleep','sleep','sleep'];
+  ids.forEach((id, i) => out.push({
+    id, pose: poses[i], name: poses[i] + '-' + i, tokens: 0,
+    says: i % 5 === 0 ? ['正在做第 ' + i + ' 件事'] : []
+  }));
+  return out;
+})();
+
+/* 讀 manifest。**先試 /api/world**，因為使用者匯入的東西不在 ./worlds/ 底下
+   （它們在 ~/.cat-cafe-panel/worlds/，由後端掛在 /imported/ 前綴）。
+   `/api/world` 是唯一同時看得到兩個根的地方，而且它回的 __base 已經是對的前綴。
+   拿不到（用 python3 -m http.server 開這一頁）就退回原本的硬路徑，只是看不到匯入的東西。 */
+async function catalogOrNull(){
+  try{ return (await getJSON('/api/world')).catalog; }catch(e){ return null; }
+}
+function pick(cat, bucket, id, fallbackPath, fallbackBase){
+  if (cat && cat[bucket] && cat[bucket][id]) return Promise.resolve(cat[bucket][id]);
+  return getJSON(fallbackPath).then(raw => { raw.__base = fallbackBase; return raw; });
+}
+
+async function room(){
+  const q = new URLSearchParams(location.search);
+  const actorId = q.get('actor') || 'soft-cat';
+  const propsId = q.get('props') || 'cafe';
+  const sceneId = q.get('scene') || 'cafe';
+  const relId   = q.get('relations') || 'cafe';
+  const cat = await catalogOrNull();
+  const [sceneRaw, propsRaw, relRaw] = await Promise.all([
+    pick(cat, 'scenes', sceneId, './worlds/scenes/cafe/scene.json', '/worlds/scenes/cafe/'),
+    pick(cat, 'props', propsId, './worlds/props/cafe/props.json', '/worlds/props/cafe/'),
+    pick(cat, 'relations', relId, './worlds/relations/cafe.json', '')]);
+  const scene = World.validateScene(sceneRaw, 'scene');
+  const props = World.validateProps(propsRaw, scene, 'props');
+  const relations = World.validateRelations(relRaw, props, 'relations');
+
+  let ruleNote = '（沒有額外規則）';
+  if (q.get('rule') === 'no-water'){
+    relations.actorUses = relations.actorUses.concat(
+      [{actor: actorId, prop: 'water-bowl', can: false}]);
+    ruleNote = '額外規則：{actor:"' + actorId + '", prop:"water-bowl", can:false}';
+  }
+
+  let actor = VectorActors.get(actorId);
+  if (!actor){
+    const raw = await pick(cat, 'actors', actorId,
+      './worlds/actors/' + actorId + '/actor.json', '/worlds/actors/' + actorId + '/');
+    actor = World.validateActor(raw, actorId);
+  }
+  const world = {scene, props, relations, actor};
+  const st = Stage.resolveStage(FAKE, world, {expandCollapsed:false});
+
+  const used = {};
+  st.placed.forEach(p => { const k = p.propId || '(遊蕩)'; used[k] = (used[k]||0)+1; });
+
+  const out = document.getElementById('out');
+  out.innerHTML += '<h2>房間預覽：20 隻固定的假 session</h2>'
+    + '<div class="note">角色 <code>' + actorId + '</code>　' + ruleNote
+    + '<br>每個擺設收了幾隻：<code>'
+    + Object.keys(used).sort().map(k => k+'×'+used[k]).join('　') + '</code>'
+    + '　收起來的：<code>' + st.hidden.length + '</code></div>'
+    + '<div id="room"></div>';
+
+  const room = document.getElementById('room');
+  room.style.cssText = 'position:relative;width:1180px;height:560px;border:3px solid #3b2f2a;'
+    + 'border-radius:10px;overflow:hidden;background:' + (scene.background.css||'#e9d3ae');
+  room.innerHTML = props.list.map(p =>
+      '<div style="position:absolute;left:'+p.x+'%;top:'+p.y+'%;transform:translate(-50%,-50%);'
+      + 'text-align:center;font-size:10px;color:#6b5744;z-index:'+(p.z||0)+'">'
+      + (p.art.image
+          ? '<img src="' + (p.base||'') + p.art.image + '" width="' + (p.art.w||54)
+            + '" height="' + (p.art.h||54) + '" alt="">'
+          : (PropArt.get(p.art.vector) ? PropArt.get(p.art.vector)(p.art) : ''))
+      + (p.label ? '<div>'+p.label+'</div>' : '') + '</div>').join('')
+    + st.placed.map(spot => {
+        const look = Appearance.drawActor(actor, spot.action, spot.session.id);
+        const waiting = Actions.needsHuman(spot.intent);
+        const mark = spot.intent === 'blocked' ? '🔐' : waiting ? '❓' : '';
+        return '<div class="cell'+(waiting?' waiting':'')+'" style="position:absolute;left:'
+          + spot.x+'%;top:'+spot.y+'%;transform:translate(-50%,-50%);z-index:2">'
+          + (mark ? '<span class="mark">'+mark+'</span>' : '')
+          + '<span class="art '+look.anim+'">'+look.html+'</span>'
+          + '<span class="via" style="left:50%;transform:translateX(-50%);bottom:-11px;'
+          + 'white-space:nowrap">'+spot.action+'</span></div>';
+      }).join('');
+  window.__used = used;
+}
+
+async function main(){
+  const out = document.getElementById('out');
+  // ?only=room：只畫房間，截圖時不用捲。對照兩張圖時很有用。
+  if (new URLSearchParams(location.search).get('only') === 'room'){
+    document.querySelector('h1').textContent = '房間預覽（開發用）';
+    document.querySelector('.note').style.display = 'none';
+    return room();
+  }
+  let sprite = null;
+  try{
+    // 讀的是**真的那份 manifest**，不是這一頁自己另外寫一份——
+    // 不然這一頁驗過的東西跟正式頁跑的可能是兩件事。
+    const raw = await getJSON('./worlds/actors/soft-sprite/actor.json');
+    raw.__base = '/worlds/actors/soft-sprite/';
+    sprite = World.validateActor(raw, 'soft-sprite');
+  }catch(e){
+    document.getElementById('err').textContent = '讀不到 soft-sprite：' + e.message
+      + '（這一頁要用 http:// 開，不能用 file://）';
+  }
+
+  const rows = [
+    {label:'classic-cat（向量）', def: VectorActors.get('classic-cat')},
+    {label:'soft-cat（向量）',    def: VectorActors.get('soft-cat')},
+  ];
+  if (sprite) rows.push({label:'soft-sprite（圖檔）', def: sprite});
+  out.innerHTML = table(rows);
+
+  /* 落空 → fallback 的路徑要真的跑一次，不能只寫在文件裡。
+     這個角色故意沒有 frames.default，只給 working 一張圖，
+     所以除了 working 之外每一格都應該顯示 fallback:soft-cat。 */
+  if (sprite){
+    const gappy = Object.assign({}, sprite, {
+      id:'gappy', frames:{working:'working.svg'}, fallback:'vector:soft-cat'
+    });
+    out.innerHTML += '<h2>落空時的 fallback（這隻只準備了 working 一張圖）</h2>'
+      + table([{label:'gappy（圖檔，缺圖）', def: gappy}]);
+  }
+
+  /* 人對物的規則比對。這是純資料判斷，可以直接斷言，所以就斷言。 */
+  const rel = {actorUses:[
+    {actor:'*',      prop:'*',     can:true},
+    {actor:'*',      prop:'tower', does:'playing'},
+    {actor:'usagi',  prop:'tower', does:'climbing'},
+    {actor:'hachi',  prop:'tower', can:false}
+  ]};
+  const checks = [
+    ['一般角色用跳台 → playing', Stage.matchUse(rel,'other','tower').does === 'playing'],
+    ['usagi 用跳台 → climbing（特例蓋過萬用）', Stage.matchUse(rel,'usagi','tower').does === 'climbing'],
+    ['hachi 不用跳台 → can:false', Stage.matchUse(rel,'hachi','tower').can === false],
+    ['usagi 用水碗 → 落回萬用規則', Stage.matchUse(rel,'usagi','water-bowl').prop === '*']
+  ];
+  out.innerHTML += '<h2>人對物：規則優先序</h2><ul>'
+    + checks.map(c => '<li>' + (c[1] ? '✅' : '❌ 不符') + ' ' + c[0] + '</li>').join('')
+    + '</ul>';
+
+  /* 「宣告了新互動，但畫出來跟預設姿勢一模一樣」的偵測器。
+     **先跑對照組**：拿一個已知會命中的世界確認偵測器射得到，
+     再看真實世界的結果——否則「零命中」分不出是沒問題還是偵測器壞了。 */
+  const fakeWorld = kind => ({
+    relations:{propGives:[{prop:'p',gives:['drinking','scratching']}]},
+    actor: kind
+  });
+  const dullChecks = [
+    ['對照組：角色只認得 drinking → 應該抓到 scratching',
+     World.indistinctActions(fakeWorld({kind:'sprite',frames:{drinking:'a.gif',default:'i.gif'}}))
+       .join(',') === 'scratching'],
+    ['對照組：角色兩個都認得 → 應該零命中',
+     World.indistinctActions(fakeWorld({kind:'sprite',
+       frames:{drinking:'a.gif',scratching:'b.gif',default:'i.gif'}})).length === 0]
+  ];
+  let realDull = [];
+  try{
+    const [sceneRaw, propsRaw, relRaw] = await Promise.all([
+      getJSON('./worlds/scenes/cafe/scene.json'),
+      getJSON('./worlds/props/cafe/props.json'),
+      getJSON('./worlds/relations/cafe.json')]);
+    const scene = World.validateScene(sceneRaw, 'scene');
+    const props = World.validateProps(propsRaw, scene, 'props');
+    const rel = World.validateRelations(relRaw, props, 'relations');
+    realDull = {
+      'classic-cat': World.indistinctActions({relations:rel, actor:VectorActors.get('classic-cat')}),
+      'soft-cat': World.indistinctActions({relations:rel, actor:VectorActors.get('soft-cat')}),
+      'soft-sprite': sprite ? World.indistinctActions({relations:rel, actor:sprite}) : ['(讀不到)']
+    };
+  }catch(e){ realDull = {'錯誤': [e.message]}; }
+
+  out.innerHTML += '<h2>「宣告了但畫出來一樣」偵測器</h2><ul>'
+    + dullChecks.map(c => '<li>' + (c[1] ? '✅' : '❌ 不符') + ' ' + c[0] + '</li>').join('')
+    + Object.keys(realDull).map(k => '<li><b>' + k + '</b> 在真實 relations 下分不出來的動作：<code>'
+        + (realDull[k].length ? realDull[k].join(', ') : '（無）') + '</code></li>').join('')
+    + '</ul>';
+
+  window.__allPass = checks.every(c => c[1]) && dullChecks.every(c => c[1]);
+
+  await room();
+}
+main();
+</script>
+</body>
+</html>

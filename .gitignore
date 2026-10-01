@@ -1,0 +1,18 @@
+# runtime / local
+demo-data/
+.env
+__pycache__/
+*.pyc
+.DS_Store
+
+# per-user config (only *.example.* is tracked)
+panel/config.json
+**/config.json
+
+# worker/session artifacts
+CLAIMS.jsonl
+
+# editor/backup clutter
+*.bak-*
+*.bak
+node_modules/

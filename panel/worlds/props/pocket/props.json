@@ -1,0 +1,127 @@
+{
+  "id": "pocket",
+  "label": "21 / 口袋小家具",
+  "props": [
+    {
+      "id": "sofa",
+      "x": 25,
+      "y": 37,
+      "label": "你",
+      "art": {
+        "vector": "pocket-sofa"
+      },
+      "z": 1
+    },
+    {
+      "id": "water-bowl",
+      "x": 12,
+      "y": 16,
+      "label": "水碗",
+      "art": {
+        "vector": "pocket-bowl",
+        "color": "#cfe2ef"
+      }
+    },
+    {
+      "id": "food-bowl",
+      "x": 27,
+      "y": 14,
+      "label": "飯碗",
+      "art": {
+        "vector": "pocket-bowl",
+        "color": "#f1d1d5"
+      }
+    },
+    {
+      "id": "tower",
+      "x": 84,
+      "y": 17,
+      "label": "貓跳台",
+      "art": {
+        "vector": "pocket-tower"
+      }
+    },
+    {
+      "id": "bed-right",
+      "x": 87,
+      "y": 47,
+      "label": "貓窩",
+      "art": {
+        "vector": "pocket-bed"
+      }
+    },
+    {
+      "id": "bed-left",
+      "x": 15,
+      "y": 88,
+      "label": "貓窩",
+      "art": {
+        "vector": "pocket-bed"
+      }
+    },
+    {
+      "id": "scratcher",
+      "x": 68,
+      "y": 15,
+      "label": "抓板",
+      "art": {
+        "vector": "pocket-scratcher"
+      }
+    },
+    {
+      "id": "plant",
+      "x": 48,
+      "y": 16,
+      "label": "盆栽",
+      "art": {
+        "vector": "pocket-plant"
+      }
+    },
+    {
+      "id": "box",
+      "x": 73,
+      "y": 46,
+      "label": "紙箱",
+      "art": {
+        "vector": "pocket-box"
+      },
+      "z": 3
+    },
+    {
+      "id": "counter",
+      "x": 53,
+      "y": 56,
+      "label": "交件檯",
+      "art": {
+        "vector": "pocket-counter"
+      }
+    },
+    {
+      "id": "ball",
+      "x": 60,
+      "y": 38,
+      "label": "玩具球",
+      "art": {
+        "vector": "pocket-ball"
+      }
+    },
+    {
+      "id": "window-sill",
+      "x": 91,
+      "y": 33,
+      "label": "窗台",
+      "art": {
+        "vector": "pocket-window"
+      }
+    },
+    {
+      "id": "coffee-machine",
+      "x": 92,
+      "y": 58,
+      "label": "咖啡機",
+      "art": {
+        "vector": "pocket-coffee"
+      }
+    }
+  ]
+}

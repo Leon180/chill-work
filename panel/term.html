@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- token 與 id 放 meta，不放 inline script：這一頁的 CSP 是 script-src 'self'，一行 inline 都不准。 -->
+<meta name="term-token" content="__TERM_TOKEN__">
+<meta name="term-sid" content="__SID__">
+<meta name="term-idle" content="__IDLE_S__">
+<!-- 以下四個**由伺服器決定**（term.py `_page`），嵌入它的父頁改不了：
+     embed＝是不是被面板嵌進 iframe；autoconnect＝只有 orchestrator 才會是 1；
+     role＝id 在不在登記檔；pending＝它在等核可的那一次工具呼叫（伺服器自己讀 transcript）。 -->
+<meta name="term-embed" content="__EMBED__">
+<meta name="term-autoconnect" content="__AUTOCONNECT__">
+<meta name="term-role" content="__ROLE__">
+<meta name="term-pending" content="__PENDING__">
+<!-- 同樣由伺服器決定：autoconnect-once＝分頁第一次打開、worker 此刻行程在跑（或按「＋ Terminal」開的 shell），
+     只連一次、不重連；kind＝shell 是右欄「＋ Terminal」的登入 shell。 -->
+<meta name="term-autoconnect-once" content="__AUTOCONNECT_ONCE__">
+<meta name="term-kind" content="__KIND__">
+<!-- wake＝人在面板頂列點了 orchestrator 那一格＝同意叫醒一支這一輪做完（done）的。只有第一次連線帶上；
+     准不准叫醒由 term.py `_open` 判定（stopped 照舊 410）。 -->
+<meta name="term-wake" content="__WAKE__">
+<title>終端 · __SID__</title>
+<link rel="icon" href="data:,"><!-- 不讓瀏覽器去要 /favicon.ico（這個 origin 只有白名單路徑） -->
+<link rel="stylesheet" href="/vendor/xterm/xterm.css">
+<style>
+  /* Neo Brutal / 06（docs/NEO-BRUTAL.md）：ink 框線、硬陰影、lime 強調 */
+  /* 這一頁在**另一個 origin**（term.py），載不到面板的 /panel.html，所以色票自己留一份。
+     名字刻意跟面板一樣（--surface／--line-soft／--on-ink…），深色模式兩邊才對得起來。 */
+  :root{--ink:#171917;--lime:#d4f547;--coral:#ff907e;--blue:#a9d9ef;--app:#f4f5f0;
+        --surface:#fff;--subtle:#585e57;--line-soft:#d2d7ce;--on-ink:#fff;--warn-soft:#ffd66b;
+        --on-lime:#171917;--on-blue:#171917;--on-coral:#171917;
+        /* xterm 那一格兩種模式都是深的，不跟著配色翻 */
+        --term-bg:#171917;--term-fg:#f4f5f0}
+  /* 字級倍率（ADR-0019）：面板用 postMessage 送進來，js/term.js 驗過白名單才設。
+     **只縮放這一頁自己的框（標題列、說明、等核可那一條），#term 不縮。**
+     終端裡的字級由 xterm 自己的 fontSize 決定（round(13 × 倍率)）——
+     兩邊都縮的話倍率會被乘兩次，而且 canvas 被 zoom 放大是糊的，不是變大的。 */
+  :root{--ui-zoom:1}
+  body > :not(#term){zoom:var(--ui-zoom)}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{display:flex;flex-direction:column;background:var(--app);color:var(--ink);
+       font:14px/1.5 "Hiragino Sans","PingFang TC",system-ui,sans-serif;padding:12px 16px 16px;gap:10px}
+  header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--surface);
+         border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);border-radius:4px;padding:8px 12px}
+  header h1{font-size:15px;margin:0 8px 0 0;font-weight:800}
+  code{font-family:"SF Mono",Menlo,monospace;background:var(--blue);color:var(--on-blue);border:1px solid var(--ink);padding:0 4px;border-radius:3px}
+  .pill{border:2px solid var(--ink);border-radius:999px;padding:1px 10px;font-size:12px;background:var(--surface)}
+  .pill.ok{background:var(--lime);color:var(--on-lime)} .pill.bad{background:var(--coral);color:var(--on-coral)}
+  .pill.warn{background:var(--warn-soft);color:var(--on-lime)}
+  .pill.role{background:var(--ink);color:var(--on-ink)}
+  #timer{font-size:12px;color:var(--subtle)}
+  .spacer{flex:1}
+  button{font:inherit;font-size:13px;font-weight:700;border:2px solid var(--ink);border-radius:4px;
+         background:var(--surface);padding:4px 12px;box-shadow:2px 2px 0 var(--ink);cursor:pointer}
+  button.primary{background:var(--lime);color:var(--on-lime)}
+  button:active{transform:translate(2px,2px);box-shadow:none}
+  button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:2px 2px 0 var(--ink)}
+  .note{font-size:12px;background:var(--surface);border:1px solid var(--line-soft);border-radius:4px;padding:6px 10px;line-height:1.7}
+  .note summary{cursor:pointer;font-weight:700}
+  .note b{background:var(--lime);color:var(--on-lime);padding:0 2px}
+  #pending-wrap{font-size:13px;background:var(--surface);border:2px solid var(--ink);border-radius:4px;padding:6px 10px;margin:0;overflow-wrap:anywhere}
+  #pending{display:block;margin-top:2px;white-space:pre-wrap}
+  #term{flex:1;min-height:240px;background:var(--term-bg);border:2px solid var(--ink);box-shadow:4px 4px 0 var(--ink);
+        border-radius:4px;padding:6px;overflow:hidden}
+  /* 嵌在面板右欄（約 420px）：收緊，連線鈕放大——它是這一格裡唯一要人做決定的東西 */
+  body.embedded{padding:6px;gap:6px}
+  body.embedded header{box-shadow:none;padding:6px 8px;gap:6px}
+  body.embedded header h1{font-size:13px}
+  body.embedded #connect{font-size:15px;padding:8px 18px}
+  body.embedded #term{min-height:160px;box-shadow:none}
+  /* 深色：面板用 postMessage 把解析好的 light|dark 送進來（js/term.js 驗過白名單才設）。
+     **xterm 那一格（--term-bg／--term-fg）不動**——它本來就是深的。
+     這裡調的是它外面那一圈：標題列、狀態 pill、說明框、連線按鈕、等核可那一條。 */
+  :root[data-color-scheme="dark"]{
+    --ink:#e8ece0;--app:#101208;--surface:#1c1f1a;--subtle:#a8b19f;--line-soft:#3e453a;
+    --on-ink:#101208;--warn-soft:#3f3512;--on-lime:#101208;--on-blue:#101208;--on-coral:#101208}
+  :root[data-color-scheme="dark"] .pill.warn{color:var(--ink)}
+  :root[data-color-scheme="dark"] #term{border-color:var(--line-soft);box-shadow:4px 4px 0 var(--line-soft)}
+</style>
+</head>
+<body>
+<header>
+  <h1>claude attach <code id="sid"></code></h1>
+  <span id="role" class="pill role" hidden>orchestrator</span>
+  <span id="status" class="pill">未連線</span>
+  <span id="timer"></span>
+  <span class="spacer"></span>
+  <button id="connect" class="primary">連線</button>
+  <button id="takeover" hidden>接管另一個分頁的連線</button>
+  <button id="close" disabled>中斷</button>
+</header>
+<p id="pending-wrap" hidden>它在等你核可（開啟這一頁時讀到的，完整內容以終端畫面為準）：<code id="pending"></code></p>
+<details class="note" id="note-box" open>
+  <summary>這是真的 claude attach：你按的每一個鍵都等於你本人按的</summary>
+  這是真的 <code>claude attach</code>，<b>你按的每一個鍵都等於你本人在終端機前按的</b>——包含核可與 <code>!</code> 指令。
+  離開 attach 請按 <b><code>Ctrl+Z</code></b>（它會結束這條 attach 行程，不會停掉 session）。
+  官方文件說空白提示按 <code>←</code> 可以離開，<b>實測不會</b>——<b>真的終端機裡也一樣</b>，
+  是 Claude Code 本身的行為，不是這個面板造成的（TERMINAL.md §3.1）。「中斷」送 SIGHUP 收掉這條 attach 行程，<b>不會停掉 session</b>（已實測）。
+  閒置 <span id="idle-min"></span> 自動斷開（右欄常駐的 orchestrator 不套這一條，斷線會自動重連；session 已結束就停止重連）。
+  同一個 session 只能開<b>一條嵌入連線</b>，但 <b>Claude Code 本身允許別的終端機同時 attach</b>（實測），
+  所以畫面上可能有別人同時在操作。
+  嵌在面板右欄時，「連線」要<b>把游標停在按鈕上 1 秒</b>才會生效（擋誘點，TERMINAL.md §2.6）。
+</details>
+<details class="note" id="note-shell" hidden>
+  <summary>這是你的登入 shell：跟 Claude 無關，你打的每個指令都會真的執行</summary>
+  跑的是你帳號的登入 shell（<code>$SHELL -l</code>），起始目錄是家目錄，<b>不帶面板自己的環境變數</b>。
+  按「＋ Terminal」開的時候直接連線；中斷之後要再連就按「連線」（嵌在面板裡要<b>游標停在按鈕上 1 秒</b>）。
+  沒有閒置逾時；關掉這個分頁或面板就結束它（含它開的子行程）。
+</details>
+<main id="term"></main>
+<script src="/vendor/xterm/xterm.js"></script>
+<script src="/vendor/xterm/addon-fit.js"></script>
+<script src="/js/term-proto.js"></script>
+<script src="/js/term.js"></script>
+</body>
+</html>

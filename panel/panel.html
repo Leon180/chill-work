@@ -1,0 +1,3180 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workroom · dispatch</title>
+<style>
+  :root{--wood:#c8a678;--wood2:#b8925f;--wall:#f4e6d0;--ink:#3b2f2a;--card:#fffaf0;--bad:#c0504d}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.6 "Hiragino Sans","PingFang TC",system-ui,sans-serif;color:var(--ink);
+       background:var(--wall);overflow:hidden}
+  header{display:flex;align-items:center;gap:14px;padding:8px 16px;background:var(--card);
+         border-bottom:3px solid var(--ink);flex-wrap:wrap;position:relative;z-index:5}
+  h1{font-size:15px;margin:0}
+  .pill{border:2px solid var(--ink);border-radius:999px;padding:1px 10px;font-size:12px;background:var(--surface)}
+  .pill.bad{background:var(--danger-soft);border-color:var(--bad);color:var(--bad);font-weight:700}
+  .pill.ok{background:var(--accent-soft)}
+  .muted{opacity:.62;font-size:12px}
+  /* 角色／擺設／場景／關係各自是一份獨立清單，用 id 互相參照，
+     所以「新角色 + 原本的木地板咖啡廳」這種混搭是合法的。 */
+  .picker{display:inline-flex;align-items:center;gap:3px;font-size:11.5px}
+  .picker select{font:inherit;font-size:11.5px;border:2px solid var(--ink);border-radius:7px;
+                 background:var(--surface);padding:1px 4px;max-width:126px}
+  #cafe{position:relative;height:calc(var(--vh) * 100 - 46px);overflow:hidden;
+        background:radial-gradient(ellipse 60% 40% at 50% 62%,rgba(255,240,214,.9),transparent 70%),
+                   repeating-linear-gradient(90deg,var(--wood) 0 46px,var(--wood2) 46px 50px)}
+  .rug{position:absolute;left:38%;top:52%;transform:translate(-50%,-50%);width:min(calc(var(--vw) * 56),760px);
+       height:min(calc(var(--vh) * 30),300px);border-radius:50%;background:#e9d3ae;border:6px solid #d8bd93;opacity:.85}
+  /* 擺設的名字。顏色寫死是因為它是**前景文字**，而場景只換得了背景——
+     做夜間場景時才看得出這個問題：深色地板上一行深棕字等於沒有。
+     加一圈很淡的亮暈是兩邊都成立的最小解：淺色木地板上看不出來，
+     深色地板上把字撐起來。真正的修法是讓 scene.json 講得出前景色，
+     但那要改 applyScene()，不是這一輪的範圍。 */
+  .fixture{position:absolute;transform:translate(-50%,-50%);text-align:center;font-size:11px;
+           color:#6b5744;user-select:none;
+           text-shadow:0 0 3px #fff8e8,0 0 3px #fff8e8,0 0 5px #fff8e8,
+                       0 0 9px rgba(255,248,232,.95),0 0 14px rgba(255,248,232,.7)}
+  .fixture svg{display:block;margin:0 auto}
+  .cat{position:absolute;transform:translate(-50%,-50%);cursor:pointer;
+       transition:left 2.4s ease-in-out,top 2.4s ease-in-out;z-index:2}
+  .cat:hover{z-index:4}
+  .cat .name{background:var(--card);border:2px solid var(--ink);border-radius:7px;padding:1px 6px;
+             font-size:10px;white-space:nowrap;max-width:132px;overflow:hidden;text-overflow:ellipsis;
+             margin-top:-8px;box-shadow:1.5px 1.5px 0 var(--ink);opacity:0;transition:opacity .15s}
+  /* 交件待看的名牌也常駐。理由跟「等你回話」那一群一樣但更直接：
+     這一群唯一要你做的事就是**認出是哪一支然後去看它**，
+     而名字是這個畫面上唯一的辨識依據——要 hover 才看得到就等於要一隻一隻試。
+     位置不像 .waiting 那樣移到右邊：交件的貓是排成網格的，
+     名牌往右挪會蓋到隔壁那一隻。 */
+  /* The queue identifies the review batch. Keeping every delivered name open in
+     the world makes a busy board unreadable; reveal it on hover or focus. */
+  .cat:hover .name,.cat:focus .name,.cat.waiting .name{opacity:1}
+  .cat.waiting .name{position:absolute;left:38px;top:50%;transform:translateY(-50%);margin:0}
+  /* 名牌收窄到 76px。交件的貓是**成群**出現的（實測 48 小時內 18～19 隻），
+     預設的 132px 在網格裡會互相蓋掉——relations 那一筆的 gap 就是照這個寬度訂的。
+     截斷不是資訊不見了：點下去側邊欄有完整名字、最後一句與完整紀錄。 */
+  .cat.delivered .name{max-width:76px}
+  .badge{position:absolute;top:-4px;right:-2px;font-size:15px}
+  /* ❓／🔐 是**面板的狀態標記**，不是角色美術的一部分。畫在角色外面，
+     換皮（含換成自己的 GIF）就不必自己準備一個問號。 */
+  .mark{position:absolute;top:-9px;left:50%;transform:translateX(-50%);
+        font-size:16px;line-height:1;pointer-events:none;z-index:2}
+  /* 等你回話的貓多一圈很淡的光暈。單獨看不明顯是刻意的——
+     它是第五個訊號，不是主要訊號；主要訊號仍然是「牠站在你旁邊」。 */
+  .cat.waiting:before{content:'';position:absolute;left:50%;top:52%;
+        width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;
+        background:radial-gradient(circle,rgba(255,176,32,.62),rgba(255,176,32,0) 68%);
+        animation:halo 1.9s ease-in-out infinite;z-index:-1;pointer-events:none}
+  @keyframes halo{0%,100%{opacity:.3;transform:scale(.92)}
+                  50%{opacity:.85;transform:scale(1.06)}}
+  /* 思考泡泡：只給活動中的貓。位置在頭頂上方，不搶名牌的位置 */
+  .bubble{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);
+          background:#fff;border:2.5px solid var(--ink);border-radius:14px;
+          padding:5px 10px;font-size:11px;line-height:1.35;white-space:normal;
+          width:max-content;max-width:200px;margin-bottom:12px;
+          box-shadow:2px 2px 0 var(--ink);z-index:3;
+          animation:pop .3s ease-out}
+  .bubble:after{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);
+                width:0;height:0;border:7px solid transparent;border-top-color:var(--ink)}
+  .bubble:before{content:'';position:absolute;left:50%;top:100%;transform:translateX(-50%);
+                 margin-top:-3.5px;width:0;height:0;border:6px solid transparent;
+                 border-top-color:#fff;z-index:1}
+  @keyframes pop{from{opacity:0;transform:translateX(-50%) translateY(4px) scale(.94)}
+                 to{opacity:1;transform:translateX(-50%) translateY(0) scale(1)}}
+  /* 角色的動作動畫。**角色只挑名字，動畫本體在這裡**——
+     所以自訂角色（含自己的 GIF）不必實作動畫，寫 anims:{"working":"walk"} 就好。
+     可用的名字：bob / perk / walk / drink / eat / play / groom / sleepy / scratch，
+     以及空字串（GIF 自己會動，不要再套一層）。
+     另外還有 sniff / peek / bask 三個——那三個是**擺設**用的（relations 的 effect），
+     不是角色用的，寫在下面 .play 後面，選擇器與這裡的不一樣，理由寫在那裡。 */
+  .art{position:relative;display:inline-block}
+  .actor-img{display:block}
+  /* 圖檔角色沒有毛色，項圈疊在圖上當身分色。
+     毛色是這個面板唯一「一眼分得出誰是誰」的東西，換成圖檔不能把它弄丟。 */
+  .collar{position:absolute;left:0;top:0;pointer-events:none}
+  .bob{animation:bob 2.2s ease-in-out infinite}
+  /* 「在等你回話」的專屬動作。**刻意不是舉手**——舉手要在縮圖大小下看得出來，
+     就得畫得比寫實比例大，而放大的手會蓋掉表情。改成朝沙發（你）的方向探身，
+     再配合 ❓、放大眼張嘴、泡泡分色、常駐名牌、以及下面那圈光暈。 */
+  .perk{animation:perk 1.5s ease-in-out infinite;transform-origin:50% 96%}
+  @keyframes perk{0%,100%{transform:translateY(0) rotate(0)}
+                  35%{transform:translateY(-6px) rotate(-5deg)}
+                  60%{transform:translateY(0) rotate(-1deg)}}
+  .scratch{animation:scratch .9s ease-in-out infinite;transform-origin:50% 95%}
+  @keyframes scratch{0%,100%{transform:translateX(0) rotate(0)}
+                     50%{transform:translateX(-3px) rotate(-4deg)}}
+  /* 動作由「牠去用了哪個擺設」決定（js/stage.js）——水碗宣告 gives:["drinking"]、
+     飯碗宣告 gives:["eating"]。位置仍然是主要訊號；動作讓那個位置說得更清楚。
+     以前這是**反過來**的：先算座標，再用「離水碗近不近」倒推動作，
+     所以加一個擺設就要在 render() 裡多一條 near()。 */
+  .drink{animation:dip 2.8s ease-in-out infinite;transform-origin:50% 90%}
+  .eat  {animation:dip 1.6s ease-in-out infinite;transform-origin:50% 90%}
+  @keyframes dip{0%,55%,100%{transform:rotate(0) translateY(0)}
+                 70%{transform:rotate(6deg) translateY(5px)}
+                 85%{transform:rotate(-3deg) translateY(2px)}}
+  .walk{animation:walk 1.1s ease-in-out infinite;transform-origin:50% 95%}
+  @keyframes walk{0%,100%{transform:translateY(0) rotate(-2.5deg)}
+                  50%{transform:translateY(-4px) rotate(2.5deg)}}
+  .play{animation:play 1.4s ease-in-out infinite;transform-origin:50% 90%}
+  @keyframes play{0%,100%{transform:rotate(-8deg)}25%{transform:rotate(9deg)}
+                  50%{transform:rotate(-5deg)}75%{transform:rotate(6deg)}}
+  /* ── 擺設給的動作動畫（relations 的 effect）──────────────────────
+     上面那些是**角色**挑的（actor 的 anims 表）。這三個相反：由**擺設**指定。
+     為什麼需要另一條路——擺設可以宣告任何動作名（盆栽宣告 sniffing），
+     而角色的 anims 表在 js/actors-vector.js 與 worlds/actors/ 裡，
+     「加一個擺設」不該逼人去改每一隻角色。認不得的動作會退到
+     anims.default（walk），畫面上就是「盆栽旁邊的貓在走路」——
+     跟上一輪抓到的「抓板旁邊的貓在走路」是同一個 bug 換一個擺設。
+
+     **選擇器一定要寫成 `.art.sniff` 而不是 `.sniff`。**
+     render() 把角色的 anim 與擺設的 effect 併成同一串 class
+     （`class="art walk sniff"`），而 CSS 的勝負看的是**樣式表順序**，
+     不是 class 在屬性裡的順序——`.walk` 寫在上面幾行就已經足以贏了。
+     多一個 class 把權重拉高，effect 才蓋得過預設姿勢。 */
+  .art.sniff{animation:sniff 2.2s ease-in-out infinite;transform-origin:50% 95%}
+  @keyframes sniff{0%,100%{transform:translateY(0) rotate(0)}
+                   30%,60%{transform:translateY(3px) rotate(-7deg)}
+                   45%{transform:translateY(1px) rotate(-4deg)}}
+  /* 紙箱：貓在箱子裡浮上來又縮回去。往下＝縮進箱子，所以原點在腳底。 */
+  .art.peek{animation:peek 3.2s ease-in-out infinite;transform-origin:50% 100%}
+  @keyframes peek{0%,100%{transform:translateY(7px) scaleY(.84)}
+                  40%,62%{transform:translateY(-2px) scaleY(1)}}
+  /* 窗台曬太陽：幾乎不動，只有呼吸。**刻意最慢**——
+     它要跟旁邊在玩球的貓一眼分得出來，靠的是快慢不是姿勢。 */
+  .art.bask{animation:bask 5.4s ease-in-out infinite;transform-origin:50% 92%}
+  @keyframes bask{0%,100%{transform:rotate(-4deg) scaleY(1)}
+                  50%{transform:rotate(-4deg) scaleY(.94)}}
+  /* 交件檯：把東西往前遞一下再坐回去。**刻意不做成 perk（探身）**——
+     perk 是「等你回話」專用的，而交件的貓等的是你**看**不是你**回**，
+     兩件事你要做的動作不一樣，動畫長一樣就等於沒有分。
+     節奏也刻意比 perk 慢一倍：它在等，但不急。 */
+  .art.present{animation:present 3s ease-in-out infinite;transform-origin:50% 96%}
+  @keyframes present{0%,100%{transform:translateY(0) rotate(0)}
+                     18%{transform:translateY(-5px) rotate(-3deg)}
+                     34%{transform:translateY(-1px) rotate(-1deg)}
+                     50%{transform:translateY(0) rotate(0)}}
+  /* 「沙發上的你在打字」原本是一個獨立的絕對定位 div，座標寫死 38%/52%——
+     跟沙發自己的座標各記一份。現在打字的手指是沙發這個擺設美術的一部分
+     （js/props-vector.js），移動沙發手指就跟著走。 */
+  .keys{animation:tap .5s steps(2) infinite}
+  @keyframes tap{0%{transform:translateY(0)}100%{transform:translateY(1.5px)}}
+  .groom{animation:groom 3.4s ease-in-out infinite}
+  /* 收起來的睡貓。放在貓窩那一角，不是浮在中間——它代表的是那個位置的東西。 */
+  #nest{position:absolute;left:6%;top:90%;z-index:3;cursor:pointer;
+    background:var(--card);border:2px solid var(--ink);border-radius:12px;
+    padding:3px 9px;font-size:12px;font-weight:700;color:var(--ink);
+    box-shadow:0 2px 0 rgba(59,47,42,.25);white-space:nowrap;display:none}
+  #nest:hover{transform:translateY(-1px)}
+  /* 泡泡依狀態分色。原本全部是白底，四種狀態的貓說話長得一樣，
+     於是「牠在問你」與「牠在回報進度」要讀完字才分得出來。 */
+  .cat.waiting .bubble{background:#fff6d8;border-color:#c9a227}
+  .cat.waiting .bubble:after{border-top-color:#fff6d8}
+  .cat.waiting .bubble:before{border-top-color:#c9a227}
+  .cat.gated .bubble{background:#ffe6e2;border-color:#c96a5a}
+  .cat.gated .bubble:after{border-top-color:#ffe6e2}
+  .cat.gated .bubble:before{border-top-color:#c96a5a}
+  .sleepy{animation:sleepy 4s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  @keyframes groom{0%,72%,100%{transform:rotate(0)}80%{transform:rotate(-12deg)}90%{transform:rotate(6deg)}}
+  @keyframes sleepy{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.94)}}
+  .tail{transform-origin:8px 8px;animation:wag 1.2s ease-in-out infinite}
+  @keyframes wag{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(16deg)}}
+  .zzz{animation:zzz 2.6s ease-in-out infinite;opacity:0}
+  @keyframes zzz{0%{transform:translateY(2px);opacity:0}40%{opacity:.9}100%{transform:translateY(-14px);opacity:0}}
+  #hint{position:absolute;left:56%;bottom:12px;transform:translateX(-50%);background:var(--card);
+        border:2px solid var(--ink);border-radius:10px;padding:6px 14px;font-size:12px;
+        box-shadow:2px 2px 0 var(--ink);z-index:3}
+  /* 深連結進來但那隻不在了。**安靜的失敗與「點了沒反應」長得一樣**，
+     所以一定要講出來，而且要講得出是哪一個 id。 */
+  #deeplink{position:absolute;left:50%;top:16px;transform:translateX(-50%);
+            background:var(--card);border:3px solid var(--ink);border-radius:12px;
+            padding:10px 14px;max-width:560px;z-index:7;display:none;font-size:12.5px;
+            box-shadow:4px 4px 0 var(--ink);line-height:1.7}
+  #deeplink b{display:block;margin-bottom:2px}
+  #deeplink button{font-size:11px;padding:2px 8px;margin-top:6px}
+  /* 從關係圖跳過來的那一隻要標出來，否則側邊欄開了也不知道是場上哪一隻 */
+  .cat.deeplinked:after{content:'';position:absolute;left:50%;top:52%;
+        width:86px;height:86px;margin:-43px 0 0 -43px;border-radius:50%;
+        border:3px solid #4f9d69;animation:ping 1.5s ease-out 3;pointer-events:none}
+  @keyframes ping{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.25);opacity:0}}
+  #empty{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--card);
+         border:3px solid var(--ink);border-radius:12px;padding:18px 22px;max-width:520px;
+         box-shadow:4px 4px 0 var(--ink);z-index:6;display:none}
+  /* 貓的詳情：2026-09-14 第二輪從右邊搬到**左邊**，而且只蓋舞台那一格（grid-area main）——
+     右欄終端與舞台上方的待處理橫條不能被蓋住（右欄常駐之後，從右邊出來的抽屜會把正在用的終端擋掉）。
+     ≤760px 另外改成全螢幕（見最下面的 media query）。
+     2026-09-17：任務動態改成**右側 overlay**（Codex layout-ux），開著時**會蓋住右欄終端**，
+     上面那條「右欄不能被蓋住」**在動態這個用途上已被 Leon 核可推翻**
+     （「通知類型的列表本來就應該是這樣」）。理由與仍然有效的那兩條（不可擠壓、不可斷線）
+     寫在 js/tracking.js 的 open() 上方——那支檔案擁有那顆 dialog。
+     ⚠️ 這一段講的是**詳情**：詳情沒有跟著改，還是從左邊、還是只蓋 main，
+     所以「舞台上方的待處理橫條不能被蓋住」對它仍然成立。兩塊因此可以同時開。 */
+  #detail{grid-area:main;position:relative;justify-self:start;align-self:stretch;min-height:0;background:var(--card);
+          border-right:3px solid var(--ink);padding:16px;overflow:auto;transform:translateX(-100%);
+          transition:transform .18s;z-index:9}
+  #detail.on{transform:none}
+  /* 詳情在場景與列表都從左側進入；列表在抽屜打開時替標題欄保留可操作空間。 */
+  #detail h2{margin:.4em 0 .2em;font-size:14px}
+  /* 匯入面板沿用左側抽屜方向，與其他工具保持一致。 */
+  #import{position:fixed;left:0;top:0;bottom:0;width:min(500px,calc(var(--vw) * 96));background:var(--card);
+          border-right:3px solid var(--ink);padding:16px;overflow:auto;
+          transform:translateX(-100%);transition:transform .18s;z-index:10}
+  #import.on{transform:none}
+  #import h2{margin:.5em 0 .3em;font-size:14px}
+  #import label{display:block;font-size:12px;margin:7px 0 2px}
+  #import input[type=text],#import input[type=number],#import select{
+          font:inherit;font-size:12px;border:2px solid var(--ink);border-radius:6px;
+          padding:4px 6px;background:var(--surface);width:100%;box-sizing:border-box}
+  #import .row{display:flex;gap:8px}
+  #import .row>*{flex:1}
+  .imp-tab{font-size:12px;padding:4px 10px}
+  .imp-tab.on{background:var(--ink);color:var(--on-ink)}
+  .imp-msg{font-size:12px;margin-top:10px;white-space:pre-wrap;word-break:break-word}
+  .imp-msg.bad{color:var(--danger)}
+  .imp-frame{display:flex;gap:6px;align-items:center;margin:4px 0;font-size:12px}
+  .imp-frame input[type=file]{font-size:11px;flex:2}
+  /* 項圈預覽：貓在木地板上，所以預覽的底色也要是木地板色，
+     否則在白底上看起來分得出來的顏色，放到場上就不一定。 */
+  #imp-preview{display:flex;gap:10px;align-items:flex-end;padding:10px;border-radius:8px;
+               border:2px solid var(--ink);background:repeating-linear-gradient(90deg,#c8a678 0 46px,#b8925f 46px 50px)}
+  #imp-preview>div{position:relative;line-height:0}
+  /* .collar 的定位規則沿用第 83 行那條全域的，這裡只要給它一個定位脈絡 */
+  #detail pre{white-space:pre-wrap;word-break:break-word;background:var(--surface);border:2px solid var(--ink);
+              border-radius:8px;padding:9px;font-size:12px;max-height:calc(var(--vh) * 32);overflow:auto}
+  #d-hist{max-height:calc(var(--vh) * 46);overflow:auto;border:2px solid var(--ink);border-radius:8px;
+          background:var(--surface);padding:8px;display:none}
+  .msg{padding:7px 2px;border-bottom:1px dashed var(--line-soft)}
+  .msg:last-child{border-bottom:0}
+  .msg .ts{font-size:10px;opacity:.5;letter-spacing:.3px}
+  .msg.user{background:var(--msg-user-bg);border-left:3px solid var(--msg-user-line);border-radius:6px;
+            padding:7px 9px;margin:6px 0}
+  .msg .who{font-size:10.5px;font-weight:700;opacity:.75;margin-bottom:2px}
+  .msg.user .who{color:var(--msg-user-text)}
+  .msg .body{word-break:break-word;font-size:12.5px;line-height:1.6}
+  .body h1,.body h2,.body h3{font-size:12.5px;margin:.7em 0 .25em;font-weight:700}
+  .body h1:before{content:'▍'}.body h2:before{content:'▍'}.body h3:before{content:'▍'}
+  .body ul,.body ol{margin:.25em 0;padding-left:1.35em}
+  .body li{margin:.1em 0}
+  .body code{background:var(--code-bg);border:1px solid var(--code-line);border-radius:4px;
+             padding:0 3px;font:11.5px ui-monospace,Menlo,monospace}
+  .body table{border-collapse:collapse;margin:.4em 0;font-size:11.5px}
+  .body th,.body td{border:1px solid var(--code-line);padding:2px 6px;text-align:left}
+  .body th{background:var(--code-head-bg)}
+  .body blockquote{border-left:3px solid var(--code-line);margin:.35em 0;padding-left:8px;opacity:.85}
+  .tool{font:11px ui-monospace,Menlo,monospace;background:var(--codeblock-bg);border:1px solid var(--code-line);
+        border-radius:5px;padding:2px 7px;margin:3px 0;display:flex;gap:6px;align-items:baseline}
+  .tool b{color:var(--code-key);font-weight:700}
+  .tool span{opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .code{position:relative;margin:6px 0;background:var(--codeblock-bg);border:1.5px solid var(--code-line-strong);
+        border-radius:6px;padding:8px 8px 8px 10px;overflow:auto}
+  .code pre{margin:0;font:11.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre}
+  .copy{position:absolute;right:5px;top:5px;font-size:10.5px;padding:2px 7px;box-shadow:1.5px 1.5px 0 var(--ink)}
+  #hist-top{text-align:center;font-size:11.5px;opacity:.7;padding:5px}
+  textarea{width:100%;font:inherit;border:2px solid var(--ink);border-radius:8px;padding:8px;resize:vertical}
+  button{font:inherit;border:2px solid var(--ink);background:var(--surface);border-radius:8px;padding:5px 11px;
+         cursor:pointer;box-shadow:2px 2px 0 var(--ink)}
+  button:active{transform:translate(2px,2px);box-shadow:none}
+
+  /* Shared visual language for the work surface and the Neo Brutal world. */
+  :root{--ink:#171917;--card:#fff;--app:#f4f5f0;--surface:#fff;--line:#171917;--text:#171917;--subtle:#585e57;--accent:#d4f547;--coral:#ff907e;--blue:#a9d9ef;--warn:#974313;--danger:#ae2424}
+  /* ── 語意色票（2026-09-16，ADR-0019）──────────────────────────────
+     為什麼要做這一層：深色模式要換的不是「某幾條規則」而是**整組顏色**，
+     而換整組顏色的前提是顏色有名字。動工前 panel.html 有 215 處寫死的 hex
+     散在規則裡（tests/count_colors.py 數的；naive grep 會數到 238，
+     因為 `#cafe` 這個 id 選擇器剛好是合法的四位 hex——09-15 盤點的「242」就是這樣來的）。
+
+     規矩只有一條：**hex 只出現在色票定義（這裡、skin、world 三個區塊）與舞台插畫裡，
+     規則一律 var()。** 舞台（#cafe 底下）刻意留白：那是插畫不是介面，
+     深色模式對它只降亮度、不換色（見最下面的 filter）。
+
+     命名是「這個顏色在畫面上扮演什麼」而不是「它長什麼樣」——
+     --line-soft 在深色下會變亮，叫 --grey-light 就會變成謊話。 */
+  :root{
+    /* 底 */
+    --surface:#fff;               /* 卡片／抽屜／表格／右欄的底 */
+    --sunken:#f6f7f3;             /* 凹下去一層（結果區的 pre） */
+    --hover:#eef1e9;              /* 按鈕 hover */
+    --row-hover:#f7f9ef;          /* 清單一列 hover */
+    --row-hover-line:var(--line); /* 同一列 hover 時的框線 */
+    --table-head:#e8ecdf;         /* 表頭底 */
+    --table-head-fg:var(--text);
+    --table-hover:#f4f8e7;
+    --stage-bg:#edf0e6;           /* 舞台視窗（#cafe 外面那一圈）的底 */
+    --frame-bg:#f4f5f0;           /* 終端 iframe 還沒畫出來時的底，也是 .rt-empty 的字色 */
+    /* 線 */
+    --line-soft:#d2d7ce;          /* 次框線：chip、卡片、分頁列 */
+    --line-divider:#d4d8cf;       /* 指標列之間那一條 */
+    --line-mid:#d5d9d0;           /* 表格列線、摺疊區的上緣 */
+    --line-faint:#e3e6df;         /* 最淡的一條：右欄兩個 lane 之間 */
+    /* 字 */
+    --on-ink:#fff;                /* 深底（ink／danger）上的字 */
+    --on-accent:var(--text);      /* accent 底上的字 */
+    --on-blue:var(--text);        /* 水藍底上的字 */
+    --term-bg:#171917;            /* xterm 那一格：**兩種模式都是深的**，不跟著翻 */
+    --term-fg:#f4f5f0;
+    --heading:var(--text);        /* 標題、表頭 */
+    --seg-fg:var(--text);         /* 分段控制項裡**未**選中的那幾格 */
+    --muted:var(--subtle);        /* 比 subtle 再淡一階的註腳 */
+    /* 強調與狀態 */
+    --focus:#2572a3;              /* 焦點外框（兩種模式都要看得見） */
+    --accent-hover:#c6e939;
+    --accent-soft:var(--accent);  /* 被選中的選項底（比 accent 淡） */
+    --accent-line:var(--line);
+    --selected-bg:var(--ink);     /* .segmented／.pref-seg 被按下的那一格 */
+    --selected-fg:#fff;
+    --danger-soft:#ffe3df;        /* danger 的淡底：被擋住的 chip */
+    --warn-soft:#fdf6dc;          /* warn 的淡底：任務標籤、警告的 pre */
+    --tint-violet:#e6dcfa;        /* 動態來源的分色（通知） */
+    --tint-green:#d7efd9;         /* 同上（釘選） */
+    --notice-bg:#fbfde9;          /* 右欄提示條 */
+    --notice-danger-bg:#fdecec;
+    --dot-line:var(--ink);        /* 狀態點的框 */
+    --dot-ok:var(--accent);
+    --dot-blocked:#eb7070;
+    --dot-idle:#d3d6cf;           /* 停掉／結案 */
+    /* 陰影與遮罩 */
+    --shadow-soft:#17191720;
+    --backdrop:#17191755;
+    --caption-bg:var(--surface);
+    /* 詳情抽屜裡的 transcript（markdown 與工具呼叫） */
+    --msg-user-bg:#f0f4ff; --msg-user-line:#7d93c8; --msg-user-text:#3f5896;
+    --code-bg:#f0e9da;            /* 行內 code */
+    --codeblock-bg:#f6f1e6;       /* .code／.tool 的整塊 */
+    --code-line:#ded0b4; --code-line-strong:#cbb994; --code-head-bg:#f2e9d8; --code-key:#7a5c1e;
+  }
+  /* ── 字級倍率（js/prefs.js）─────────────────────────────────────────
+     整個面板用 CSS `zoom` 一次縮放，**不是**逐一改那 134 處 px 字級：那 134 處散在
+     舞台、抽屜、右欄與三支 JS 注入的樣式裡，逐一改不但會漏，之後每加一條規則都要記得跟上。
+
+     為什麼 zoom 而不是 transform:scale——zoom 會重新排版（欄寬、換行、捲軸都跟著算），
+     scale 只是把畫好的東西放大，右欄與舞台的可用寬度不會變。
+
+     ⚠️ **viewport 單位必須自己除掉倍率。** 兩引擎實測（Chromium 140 / WebKit 26）：
+     zoom 底下 `100dvh` 仍然解析成「整個視窗的高」的 CSS px，再被乘上倍率 →
+     130% 時 #app-shell 會變成視窗高的 1.3 倍，整頁長出縱向捲軸。
+     所以凡是 vh/dvh/vw 一律走 --vh／--vw（下面 19 處都換過了）。
+
+     同一批實測還給了另外兩條，js/splitter.js 的 zoomOf()／total() 依賴它們：
+       getBoundingClientRect() → **含** zoom（視覺 px）
+       clientWidth／offsetWidth → **不含** zoom（版面 px） */
+  :root{--ui-zoom:1;--vh:calc(1dvh / var(--ui-zoom));--vw:calc(1vw / var(--ui-zoom))}
+  body{background:var(--app);color:var(--text);font:14px/1.5 system-ui,-apple-system,"PingFang TC",sans-serif;overflow:hidden;zoom:var(--ui-zoom)}
+  button,input,select,textarea{font:inherit;letter-spacing:0}
+  button,a,input,select,textarea{touch-action:manipulation}
+  button{border:2px solid var(--line);border-radius:4px;box-shadow:none;color:var(--text);padding:8px 12px;background:var(--surface)}
+  button:hover{background:var(--hover)}
+  button:active{transform:none}
+  button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.cat:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+  button:disabled{opacity:.5;cursor:wait}
+  .icon{display:block;width:19px;height:19px;flex:none;pointer-events:none}
+  .icon-button{width:40px;height:40px;display:inline-grid;place-items:center;padding:0;flex:none}
+  .primary{background:var(--accent);color:var(--on-accent);box-shadow:3px 3px 0 var(--ink);font-weight:750}
+  .primary:hover{background:var(--accent-hover)}
+  [hidden]{display:none!important}
+  #app-shell{height:calc(var(--vh) * 100);min-height:0;display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  #workspace{grid-column:2;display:grid;grid-template-rows:auto auto minmax(0,1fr);height:100%;min-width:0;min-height:0;overflow:hidden}
+  .app-rail{grid-column:1;grid-row:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;background:var(--surface);border-right:1px solid var(--line-divider);position:relative;z-index:8}
+  .rail-zone{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%}
+  .rail-spacer{flex:1;min-height:12px}
+  .rail-action{width:38px;height:38px;border-color:transparent;background:transparent;color:var(--subtle)}
+  .rail-action:hover,.rail-action:focus-visible{background:var(--hover);color:var(--text);border-color:var(--line-soft)}
+  .rail-action[aria-current="page"],.rail-action[aria-pressed="true"],.rail-menu[open]>.rail-action{background:var(--selected-bg);color:var(--selected-fg);border-color:var(--line-soft)}
+  .service-launcher{position:relative}
+  .rail-badge{position:absolute;right:-3px;top:-3px;min-width:16px;height:16px;padding:0 3px;display:grid;place-items:center;border:1px solid var(--ink);border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:9px;font-weight:800;line-height:1}
+  .rail-separator{width:24px;height:1px;background:var(--line-divider);margin:2px 0}
+  .rail-menu{position:relative}
+  .rail-menu>summary{list-style:none}
+  .rail-menu>summary::-webkit-details-marker{display:none}
+  .rail-popover{position:absolute;left:calc(100% + 10px);bottom:0;width:248px;padding:14px;background:var(--surface);border:1px solid var(--line);border-radius:7px;box-shadow:8px 8px 28px var(--shadow-soft);z-index:24}
+  .rail-popover h2{font-size:13px;margin:0 0 12px;color:var(--heading)}
+  .appearance-row{display:grid;gap:6px;margin-top:12px}
+  .appearance-row:first-of-type{margin-top:0}
+  .appearance-label{font-size:11px;font-weight:750;color:var(--subtle)}
+  header.topbar{display:flex;gap:12px;align-items:center;height:64px;min-height:64px;padding:8px 14px;border-bottom:2px solid var(--line);background:var(--surface);flex-wrap:nowrap;z-index:5;overflow:hidden}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-mark{width:32px;height:32px;display:grid;place-items:center;border:2px solid var(--line);background:var(--accent);color:var(--on-accent);box-shadow:3px 3px 0 var(--ink);font-weight:900}
+  .brand h1{font-size:17px;font-weight:900;line-height:1.15;color:var(--heading)}
+  .theme-label{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  .segmented{display:flex;align-items:stretch;gap:0;border:2px solid var(--line);border-radius:4px;overflow:hidden;margin-left:4px;flex:none}
+  .segmented button{display:flex;align-items:center;gap:6px;border:0;border-radius:0;padding:7px 12px;font-weight:650;min-height:36px}
+  .segmented button+button{border-left:2px solid var(--line)}
+  .segmented button[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-fg)}
+  .nav-count{font-size:11px;min-width:20px;padding:0 3px}
+  /* 頂列只留全域工具的圖示入口；窄螢幕允許換行，避免整頁產生橫向捲軸。 */
+  /* 現任 orchestrator 是哪一支、活著嗎（js/orch.js renderWho）。放頂列：狀態列與右欄都能收合，頂列不能。
+     2026-09-21 Leon 兩次得問別的 session「它還活著嗎」才知道——這一格就是那句話的答案。
+     刻意是安靜的字：常駐的東西不該是警報色（長期亮著的紅字會訓練人忽略它）。 */
+  .orch-who{font:inherit;font-size:12px;color:var(--subtle);background:none;border:0;padding:2px 4px;cursor:pointer;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+  .orch-who:hover,.orch-who:focus-visible{color:var(--ink);text-decoration:underline}
+  .orch-who[hidden]{display:none}
+  .orch-who[aria-disabled="true"]{cursor:default}
+  .orch-who[aria-disabled="true"]:hover{color:var(--subtle);text-decoration:none}
+  /* orchestrator 的未讀 inbox 數（js/orch.js）。放頂列：狀態列與右欄都能收合，頂列不能。
+     刻意是安靜的註腳色、只在 pending > 0 時出現——長期亮著的紅字會訓練人忽略它。 */
+  .orch-inbox-badge{font-size:12px;color:var(--subtle);white-space:nowrap}
+  .orch-inbox-badge[hidden]{display:none}
+  .topbar-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:nowrap;justify-content:flex-end;min-width:0}
+  .topbar-actions .icon-button{width:36px;height:36px}
+  .activity-launch{position:relative}
+  .activity-launch-count{position:absolute;right:-4px;top:-5px;min-width:17px;height:17px;padding:0 4px;display:grid;place-items:center;border:1px solid var(--ink);border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:9px;font-weight:800;line-height:1}
+  .activity-launch.off{color:var(--subtle)}
+  /* 字級與配色（ADR-0019）。沿用 .segmented 的視覺語言（一條框、內部用框線分格），
+     但矮一截：它們是偏好而不是導覽，不該跟「工作／全部」那組一樣重。
+     兩組都可以 Tab 進去，每一顆都有 aria-label 與 aria-pressed。 */
+  .pref-seg{display:inline-flex;align-items:stretch;border:2px solid var(--line);border-radius:4px;overflow:hidden;flex:none}
+  .pref-seg-label{display:inline-flex;align-items:center;padding:0 7px;font-size:11px;font-weight:800;color:var(--subtle);border-right:2px solid var(--line)}
+  .pref-btn{border:0;border-radius:0;padding:0 9px;min-height:30px;font-size:11px;font-weight:750;line-height:1;background:var(--surface);color:var(--text);box-shadow:none}
+  .pref-btn+.pref-btn{border-left:2px solid var(--line)}
+  .pref-btn.icon-only{padding:0 8px;display:inline-grid;place-items:center}
+  .pref-btn.icon-only .icon{width:15px;height:15px}
+  .pref-btn[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-fg)}
+  .pref-btn:hover{background:var(--hover)}
+  .pref-btn[aria-pressed="true"]:hover{background:var(--selected-bg)}
+  .app-rail a{color:inherit;text-decoration:none}
+  /* 狀態列收合鈕（codex/layout-ux 67dc057）。#eef1e9 正是 meadow 的 --hover，
+     改走色票後淺色一個 px 都沒變，深色模式才不會留一塊淺綠。 */
+  #status-toggle[aria-expanded="true"]{background:var(--hover)}
+  .status-compact{height:32px;min-height:32px;display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid var(--line-divider);background:var(--surface);color:var(--subtle);font-size:11px;overflow:hidden;white-space:nowrap}
+  .status-compact button{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;padding:2px 0;color:inherit;font-size:11px;box-shadow:none}
+  .status-compact button:hover{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+  .status-compact strong{color:var(--text);font-size:12px}
+  .status-compact-sep{width:1px;height:14px;background:var(--line-divider);flex:none}
+  .status-strip{display:grid;grid-template-columns:minmax(250px,.9fr) minmax(230px,.8fr) minmax(280px,1.3fr);border-bottom:2px solid var(--line);background:var(--surface);position:relative;z-index:4}
+  .status-item{position:relative;min-width:0;padding:9px 24px;min-height:62px}
+  .status-item+.status-item{border-left:1px solid var(--line-divider)}
+  details.status-item{padding:0}
+  .status-item>summary{list-style:none;cursor:pointer;padding:9px 24px;min-height:62px}
+  .status-item>summary::-webkit-details-marker{display:none}
+  .status-summary{display:flex;align-items:center;justify-content:space-between;gap:18px}
+  .status-summary::after{content:'+';font-size:18px;line-height:1;color:var(--subtle);flex:none}
+  details[open]>.status-summary::after{content:'-'}
+  .status-label{display:block;font-size:11px;color:var(--subtle);font-weight:700}
+  .status-value{display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap}
+  .status-value strong{font-size:20px;line-height:1.2;color:var(--text)}
+  .status-value strong.bad{color:var(--danger)}
+  .status-value span{font-size:11px;color:var(--subtle)}
+  .status-divider{width:1px;height:28px;background:var(--line-divider);flex:none}
+  .status-popover{position:absolute;left:16px;top:calc(100% - 3px);width:min(430px,calc(var(--vw) * 100 - 32px));padding:14px;background:var(--surface);border:2px solid var(--line);z-index:18;box-shadow:8px 8px 0 var(--shadow-soft)}
+  /* 資源抽屜比原本的 360 寬：容量三格下面多了每支 session 的資源列（res-row 是
+     三欄 grid），360 會讓 session 名字擠到只剩兩三個字。寬度上限仍受 --vw 夾住。 */
+  .resource-status .status-popover{width:min(440px,calc(var(--vw) * 100 - 32px))}
+  .status-popover-title{display:flex;justify-content:space-between;gap:16px;margin-bottom:8px;font-size:12px;font-weight:750}
+  .status-popover .qchips{display:flex;flex-wrap:wrap;white-space:normal}
+  .resource-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;font-size:12px}
+  .resource-grid span{color:var(--subtle)}
+  #resource-reason{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line-divider);font-size:11px;color:var(--subtle);overflow-wrap:anywhere}
+  /* 每支 session 的資源與 token（GET /api/resources，2026-09-17）。
+     接在容量三格**下面**，不是取代它——上面那塊是「還能不能再派工」，這塊是「誰在吃資源」。
+     .res-out 的存在就是原則②：讀不到的那幾格不畫數字，整條換成原因。
+     2026-09-18 rebase：分隔線原本寫死 #d4d8cf，改走 --line-divider，
+     否則深色模式（main 2cd6561）會在抽屜裡留幾條淺色橫線。 */
+  .resource-sessions{margin-top:10px;padding-top:10px;border-top:1px solid var(--line-divider)}
+  .res-head{display:flex;justify-content:space-between;gap:12px;font-size:11px;font-weight:750;color:var(--subtle)}
+  .res-list{max-height:250px;overflow:auto;font-size:11px;margin-top:4px}
+  .res-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:1px 10px;padding:5px 0;border-top:1px dotted var(--line-divider);align-items:baseline}
+  .res-row:first-child{border-top:0}
+  .res-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:var(--text)}
+  .res-name i{font-style:normal;font-weight:400;color:var(--subtle)}
+  .res-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--text)}
+  .res-num.hot{font-weight:800}
+  .res-out{grid-column:2/-1;color:var(--subtle);overflow-wrap:anywhere}
+  .res-sub{grid-column:1/-1;color:var(--subtle);overflow-wrap:anywhere}
+  .res-note{margin:0;color:var(--subtle);overflow-wrap:anywhere}
+  .res-sum{padding:0 0 5px;font-weight:700;color:var(--text)}
+  .res-fold{border-top:1px dotted var(--line-divider);margin-top:4px}
+  .res-fold>summary{cursor:pointer;padding:5px 0;color:var(--subtle)}
+  #resource-warnings{margin:8px 0 0;font-size:10px;line-height:1.5;color:var(--subtle);overflow-wrap:anywhere}
+  .activity-status{display:flex;align-items:center;justify-content:space-between;gap:14px}
+  .activity-copy{min-width:0}
+  .activity-copy strong{display:block;font-size:13px}
+  .activity-copy span{display:block;font-size:11px;color:var(--subtle);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .scope-detail{position:relative;font-size:11px;color:var(--subtle)}
+  .scope-detail summary{cursor:pointer}
+  .scope-detail pre{position:absolute;right:0;top:16px;width:min(360px,calc(var(--vw) * 80));max-height:300px;overflow:auto;white-space:pre-wrap;background:var(--surface);border:2px solid var(--line);padding:12px;z-index:9;color:var(--text);font:12px/1.6 inherit}
+  /* 版位（Leon 2026-09-14 裁示 Q2）：待處理是舞台上方一行可橫捲的 chip 橫條，右欄是常駐終端。
+     右欄寬度走 --rt-w，斷點只改這個變數（≤1280 → 360、≤1100 → 340、≤760 改直排）。
+
+     2026-09-17（codex/layout-ux）：任務動態與角色詳情一樣**疊在既有 grid 上**，
+     不增加欄位、不改舞台或終端寬度——所以 grid 永遠是兩格，沒有 --feed-w、
+     也沒有 body[data-feed="open"] 的欄位覆寫了。`position:relative` 是給那顆 overlay 定位用的。
+     它自己的 overlay 樣式由 js/tracking.js 擁有（那支檔案擁有那顆 dialog），
+     靠 justify-self:end 仍然貼在工作區最右緣。
+
+     連帶：js/splitter.js 的 reserved() 少了呼叫端（沒有實體第三格可扣），
+     但那個泛用能力與純函式契約留著，tests/splitter.cjs 仍然測它。 */
+  .work-layout{--rt-w:420px;position:relative;min-width:0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) var(--rt-w);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"bar bar" "main rt"}
+  #queue{grid-area:bar;display:flex;align-items:center;gap:6px 18px;overflow-x:auto;overflow-y:hidden;padding:8px 24px;border-bottom:2px solid var(--line);background:var(--surface);min-width:0;white-space:nowrap;scrollbar-width:thin}
+  .queue-label{font-size:11px;font-weight:800;color:var(--subtle);letter-spacing:0;flex:none}
+  .qgroup{display:inline-flex;align-items:center;gap:6px;flex:none}
+  .qlabel{font-size:12px;font-weight:750;color:var(--subtle)}
+  .qlabel b{color:var(--text)}
+  .qgroup.blocked .qlabel,.qgroup.blocked .qlabel b{color:var(--danger)}
+  .qchips{display:inline-flex;gap:6px}
+  .qchip{display:inline-flex;align-items:center;gap:6px;max-width:230px;padding:3px 10px;font-size:12px;border:1.5px solid var(--line-soft);border-radius:999px;background:var(--surface);box-shadow:none}
+  .qchip .queue-title{display:inline;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1.5}
+  .qchip .state-dot{margin:0}
+  .qchip.blocked{border:2px solid var(--ink);background:var(--danger-soft);box-shadow:2px 2px 0 var(--ink)}
+  .qchip.blocked .queue-title{font-weight:800}
+  .qchip .queue-badge{display:none}
+  .qchip .queue-badge.waking{display:inline;margin:0}
+  .qchip .queue-term{margin:0;padding:0 5px;box-shadow:none}
+  .inbox-mark{margin-left:4px;font-size:11px;white-space:nowrap}
+  .qmore{flex:none;border:0;background:transparent;padding:2px 4px;font-size:12px;text-decoration:underline;text-underline-offset:3px}
+  .qsummary{margin-left:auto;padding-left:8px;font-size:11px;color:var(--subtle)}
+  #right-term{grid-area:rt;position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;border-left:2px solid var(--line);background:var(--surface)}
+  /* 分隔線（js/splitter.js）：騎在右欄左緣，10px 寬好抓；拖曳期間 iframe 不吃滑鼠，否則一進終端就丟失拖曳 */
+  .rt-split{position:absolute;left:-6px;top:0;bottom:0;width:10px;cursor:col-resize;z-index:15;touch-action:none;outline:none}
+  .rt-split::after{content:'';position:absolute;left:4px;top:0;bottom:0;width:2px;background:transparent}
+  .rt-split:hover::after,.rt-split:focus-visible::after,body.rt-dragging .rt-split::after{background:var(--ink)}
+  body.rt-dragging{cursor:col-resize;user-select:none}
+  body.rt-dragging iframe{pointer-events:none}
+  body[data-rterm="closed"] .work-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"bar" "main"}
+  body[data-rterm="closed"] #right-term{display:none}
+  /* orchestrator 是常駐指揮入口，worker 是工作連線；各自一列，避免兩種分頁看成同一層。 */
+  .rt-tabs{display:flex;flex-direction:column;border-bottom:1px solid var(--line-soft);min-height:44px}
+  .rt-lane{display:grid;grid-template-columns:88px minmax(0,1fr);align-items:center;gap:8px;padding:6px 10px;min-width:0}
+  .rt-lane+.rt-lane{border-top:1px solid var(--line-faint)}
+  .rt-lane-label{font-size:10px;line-height:1.2;font-weight:800;color:var(--subtle);overflow-wrap:anywhere}
+  .rt-lane-tabs{display:flex;align-items:center;gap:6px;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+  .rt-orch-lane{border-left:4px solid var(--accent);background:var(--surface)}
+  .rt-tab{display:inline-flex;flex:none;min-width:0;border:2px solid var(--line);border-radius:4px;overflow:hidden}
+  .rt-tab button{border:0;border-radius:0;padding:4px 9px;font-size:12px;background:var(--surface);min-width:0;white-space:nowrap}
+  .rt-tab .rt-pick{display:inline-flex;align-items:center;gap:5px}
+  .rt-tab .rt-pick[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);font-weight:800}
+  .rt-tab .rt-mark:empty{display:none}
+  .rt-tab .rt-sid{font:11px ui-monospace,Menlo,monospace}
+  .rt-tab .rt-title{max-width:9em;overflow:hidden;text-overflow:ellipsis}
+  .rt-tab.waiting{border-color:var(--danger)}
+  .rt-tab.waiting .rt-mark{color:var(--danger)}
+  .rt-tab .rt-x{border-left:1px solid var(--line);padding:4px 8px}
+  .rt-tab .rt-sid:empty{display:none}
+  .rt-add-shell{flex:none;border:2px dashed var(--line);border-radius:4px;background:var(--surface);padding:3px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+  .rt-notice{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:6px 10px;border-bottom:1px solid var(--line-soft);font-size:12px;line-height:1.5;background:var(--notice-bg);overflow-wrap:anywhere}
+  .rt-notice[hidden]{display:none}
+  .rt-notice.confirm{background:var(--notice-danger-bg);box-shadow:inset 4px 0 0 var(--danger)}
+  .rt-notice .rt-sid{font:700 11px ui-monospace,Menlo,monospace}
+  .rt-notice .rt-title{color:var(--subtle)}
+  .rt-notice .rt-title::before{content:"（"}.rt-notice .rt-title::after{content:"）"}
+  .rt-notice button{padding:2px 9px;font-size:12px}
+  .rt-notice .rt-go{background:var(--danger);border-color:var(--danger);color:var(--on-ink)}
+    /* xterm 自己就是深色的，所以這一格**不跟著配色翻**（翻過來會在深色模式變成一塊白底）。 */
+  .rt-frames{position:relative;flex:1;min-height:0;background:var(--term-bg)}
+  .rt-frames iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--term-bg)}
+  .rt-frames iframe[hidden],.rt-remote[hidden],.rt-empty[hidden]{display:none}
+  .rt-empty{position:absolute;inset:0;margin:0;padding:16px;color:var(--term-fg);font-size:12px;line-height:1.7}
+  .rt-remote{flex:1;min-height:0;overflow:auto;padding:10px 12px;font-size:12px;display:grid;gap:8px;align-content:start}
+  .rt-remote h3{font-size:13px;margin:6px 0 0}
+  /* 沒有終端時的「跟 orchestrator 說話」（#rt-orch-say，js/orch.js 組出來的） */
+  .rt-remote textarea{width:100%;font:12px/1.6 inherit;resize:vertical}
+  .rt-remote button{justify-self:start}
+  .rt-perm{border:1px solid var(--line-soft);border-radius:4px;padding:8px 10px;overflow-wrap:anywhere;display:grid;gap:4px}
+  .rt-perm code{white-space:pre-wrap}
+  .queue-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:18px}
+  .queue-heading h2{font-size:16px;margin:0}
+  .queue-heading span{font-size:11px;color:var(--subtle)}
+  .queue-section{margin-bottom:22px}
+  .queue-section h3{display:flex;justify-content:space-between;gap:8px;margin:0 0 8px;font-size:12px}
+  .queue-section h3 span{font-weight:500;color:var(--subtle)}
+  .queue-list{display:grid;gap:8px}
+  .queue-item{position:relative;width:100%;min-width:0;display:grid;grid-template-columns:8px minmax(0,1fr);gap:9px;text-align:left;border:1px solid var(--line-soft);padding:10px;border-radius:4px;box-shadow:none;background:var(--surface)}
+  .queue-item:hover{border-color:var(--row-hover-line);background:var(--row-hover)}
+  .queue-copy{min-width:0}
+  .queue-term{display:inline-block;margin-top:4px;font-size:11.5px;font-weight:750;border:1.5px solid var(--ink);border-radius:3px;padding:0 6px;background:var(--accent);color:var(--on-accent);box-shadow:2px 2px 0 var(--ink)}
+  .queue-title{display:block;font-size:13px;line-height:1.5;font-weight:700;overflow-wrap:anywhere}
+  .queue-meta{display:block;font-size:11px;line-height:1.5;color:var(--subtle);margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .queue-badge{display:block;font-size:11px;margin-top:6px;color:var(--subtle)}
+  .state-dot,.status-dot{display:inline-block;width:8px;height:8px;flex:none;border:1px solid var(--dot-line);border-radius:50%;background:var(--dot-ok)}
+  .queue-item .state-dot{margin-top:6px}
+  .waiting .state-dot,.status-dot.waiting{background:var(--coral)}
+  .blocked .state-dot,.status-dot.blocked{background:var(--dot-blocked)}
+  .delivered .state-dot,.status-dot.delivered{background:var(--blue)}
+  .status-dot.stopped,.status-dot.closed{background:var(--dot-idle)}
+  .queue-empty{font-size:12px;color:var(--subtle);padding:12px 0}
+  .queue-more{border:0;padding:8px 0;font-size:12px;text-decoration:underline;text-underline-offset:3px;background:transparent}
+  .focus-view{grid-area:main;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:20px 24px 12px}
+  .view-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;min-width:0}
+  .view-heading h2{font-size:17px;margin:0}
+  .view-heading .scene-title{font-size:12px;color:var(--subtle);margin-top:2px;display:block}
+  .stage-tools>.scene-title{display:inline-flex;align-items:center;gap:4px;margin:0;white-space:nowrap}
+  .stage-tools>.scene-title .pill{border:0;border-radius:0;padding:0;background:transparent;font-size:12px;font-weight:800}
+  .stage-tools{display:flex;gap:6px;align-items:center}
+  .stage-tools button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+  #stage-viewport{min-height:0;min-width:0;position:relative;overflow:auto;overscroll-behavior:contain;background:var(--stage-bg);border:2px solid var(--line);border-radius:4px}
+  #stage-frame{position:relative;margin:auto}
+  #cafe{position:absolute;left:0;top:0;width:1100px;height:720px;transform-origin:top left;overflow:hidden}
+  /* 位置補間恢復（Leon 2026-09-11）：狀態切換時慢慢走過去，不瞬移——走的過程本身就是訊號，
+     看得出哪隻剛從工作中變成在等你。途中穿過別的角色是允許的（終點仍不重疊）；
+     相遇時的互動另案實作。Codex 原本在這裡設 transition:none 以避免途中交錯。 */
+  .rug{box-shadow:none}
+  #cafe[data-theme="neo"] .rug{border:3px solid var(--ink);background:#fff;transform:translate(-50%,-50%) rotate(-3deg);border-radius:4px;box-shadow:8px 8px 0 var(--ink)}
+  #cafe[data-theme="neo"] .fixture{color:var(--ink);text-shadow:none}
+  #cafe[data-theme="neo"] .fixture>div{font-size:12px;font-weight:750;background:#fff;border:1px solid var(--ink);padding:0 4px;display:table;margin:0 auto}
+  #cafe .cat .name{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin:0;max-width:220px;opacity:0;border-radius:3px;background:#fff!important;font-size:12px;pointer-events:none}
+  #cafe .cat:hover,#cafe .cat:focus{z-index:10}
+  #cafe .cat:hover .name,#cafe .cat:focus .name{opacity:1}
+  #cafe .cat.waiting:before{display:none}
+  #cafe .bubble{display:none}
+  #cafe .cat:hover .bubble,#cafe .cat:focus .bubble{display:block}
+  #cafe #nest{border-radius:3px;box-shadow:3px 3px 0 var(--ink);background:#fff}
+  #hint{display:none}
+  .stage-footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:12px;font-size:11px;color:var(--subtle)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  body[data-queue="closed"] #queue{display:none}
+  body[data-expanded="true"] .status-strip{display:none}
+  body[data-expanded="true"] .status-compact{display:none}
+  body[data-expanded="true"] #workspace{grid-template-rows:auto minmax(0,1fr)}
+  body[data-expanded="true"] #queue{display:none}
+  body[data-view="list"] .focus-view,body[data-view="list"] #queue{display:none}
+  /* 列表檢視也留著右欄：從「查看全部」過來核可權限時，終端不能因為換檢視就消失 */
+  .list-view{grid-area:main;display:none;padding:22px 24px;min-width:0;min-height:0;overflow:auto}
+  body[data-view="list"] .list-view{display:block}
+  body[data-view="list"]:has(#detail.on) .list-view{padding-left:454px}
+  .list-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .list-toolbar h2{font-size:18px;margin:0}
+  .list-filters{display:flex;gap:8px;flex-wrap:wrap}
+  .list-filters input,.list-filters select{border:2px solid var(--line);background:var(--surface);border-radius:4px;padding:8px 10px;min-width:0}
+  .list-filters input{width:240px;max-width:100%}
+  #list-summary{font-size:12px;color:var(--subtle);margin:8px 0}
+  .work-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--surface)}
+  .work-table th{text-align:left;font-size:12px;padding:10px 12px;border-top:2px solid var(--line);border-bottom:2px solid var(--line);background:var(--table-head);color:var(--table-head-fg)}
+  .work-table td{padding:12px;border-bottom:1px solid var(--line-mid);font-size:13px;overflow-wrap:anywhere;vertical-align:top}
+  .work-table th:first-child{width:31%}.work-table th:nth-child(2){width:13%}.work-table th:nth-child(3){width:34%}.work-table th:nth-child(4){width:10%}.work-table th:nth-child(5){width:12%}
+  .work-table tbody tr:hover{background:var(--table-hover)}
+  .table-title{border:0;padding:0;background:transparent;font-weight:750;text-align:left;overflow-wrap:anywhere;line-height:1.5}
+  .table-sub{display:block;color:var(--subtle);font-size:11px;margin-top:4px}
+  .status-cell{display:flex;gap:7px;align-items:center;font-size:12px}
+  .evidence{font-size:11px;color:var(--subtle)}.evidence.risk{color:var(--danger)}
+  #world-controls{position:fixed;inset:0 auto 0 0;margin:0;width:min(460px,100%);max-width:100%;height:calc(var(--vh) * 100);max-height:calc(var(--vh) * 100);padding:0;border:0;border-right:2px solid var(--line);border-radius:0;background:var(--surface);color:var(--text)}
+  #world-controls[open]{display:flex;flex-direction:column}
+  #world-controls::backdrop{background:var(--backdrop)}
+  /* 全部復原：沿用世界設定那個抽屜的形狀（drawer-head／content／footer），寬一點放清單 */
+  #restore-dialog{position:fixed;inset:0 auto 0 0;margin:0;width:min(680px,100%);max-width:100%;height:calc(var(--vh) * 100);max-height:calc(var(--vh) * 100);padding:0;border:0;border-right:2px solid var(--line);border-radius:0;background:var(--surface);color:var(--text)}
+  #restore-dialog[open]{display:flex;flex-direction:column}
+  #restore-dialog::backdrop{background:var(--backdrop)}
+  .restore-errors{color:var(--danger);font-size:12px;white-space:pre-wrap}
+  .restore-group{margin-top:18px}
+  .restore-group h3{display:flex;gap:8px;align-items:baseline;margin:0 0 4px;font-size:14px}
+  .restore-group h3 span{font-weight:500;color:var(--subtle);font-size:12px}
+  .restore-group>p{margin:0 0 8px;font-size:12px;color:var(--subtle)}
+  .restore-row{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;border:1px solid var(--line-soft);border-radius:4px;padding:8px 10px;margin-top:6px;background:var(--surface)}
+  .restore-row .who{font-weight:700;font-size:13px;overflow-wrap:anywhere}
+  .restore-row .who small{font-weight:400;color:var(--subtle);margin-left:6px}
+  .restore-row .why{font-size:12px;overflow-wrap:anywhere}
+  .restore-row .ev{font-size:11px;color:var(--subtle);overflow-wrap:anywhere}
+  .restore-row .burn{display:inline-block;font-size:11px;font-weight:700;color:var(--warn);margin-left:6px}
+  .restore-row .result{grid-column:2;font-size:12px;margin-top:4px}
+  .restore-row .result pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0 0;font:11px/1.5 ui-monospace,Menlo,monospace;background:var(--sunken);border:1px solid var(--line-soft);padding:6px 8px}
+  .restore-row .result.bad{color:var(--danger)}
+  .restore-summary{margin-right:auto;font-size:12px;color:var(--subtle);align-self:center}
+  body[data-skin="pocket"] #restore-dialog{border-right-width:1px}
+  body[data-skin="pocket"] .restore-row{border-radius:7px}
+  body[data-skin="pocket"] #right-term{border-left-width:1px}
+  .drawer-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:2px solid var(--line)}
+  .drawer-head h2{font-size:18px;margin:0}
+  .drawer-content{overflow:auto;padding:20px;flex:1;min-height:0}
+  .drawer-content h3{font-size:13px;margin:20px 0 10px}
+  .drawer-content h3:first-child{margin-top:0}
+  .theme-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:0;padding:0;margin:0 0 16px}
+  .theme-option{display:flex;align-items:center;gap:8px;padding:12px;border:2px solid var(--line);border-radius:4px;cursor:pointer;font-size:13px;font-weight:700}
+  .theme-option:has(input:checked){background:var(--accent-soft);border-color:var(--accent-line);box-shadow:3px 3px 0 var(--ink)}
+  .theme-option input{accent-color:var(--ink)}
+  #world-preview{height:170px;border:2px solid var(--line);border-radius:4px;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:12px}
+  #world-preview .preview-actor{display:flex;align-items:flex-end;justify-content:center;flex:0 0 80px;width:80px;height:104px}
+  #world-preview .preview-look{position:relative;display:block;flex-shrink:0;line-height:0}
+  .actor-modes{display:flex;gap:16px;border:0;padding:0;margin:16px 0;font-size:13px}
+  .actor-modes label{display:flex;align-items:center;gap:6px}
+  #actor-pool{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+  #actor-pool label{display:flex;align-items:center;gap:6px;font-size:12px;overflow-wrap:anywhere}
+  #actor-pool-status{font-size:12px;color:var(--warn)}
+  #d-actor{max-width:100%;padding:8px;background:var(--surface);border:1px solid var(--line);border-radius:4px}
+  .task-appearance{display:grid;gap:8px;margin:16px 0;font-size:13px}
+  #world-preview .preview-caption{position:absolute;bottom:8px;left:8px;right:8px;background:var(--caption-bg);border:1px solid var(--ink);padding:3px 8px;font-size:11px}
+  .world-controls .picker{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;align-items:center;margin-top:12px;font-size:13px}
+  .world-controls [hidden]{display:none!important}
+  .world-controls .picker select{width:100%;max-width:none;border:2px solid var(--line);padding:9px;border-radius:4px;font-size:13px;background:var(--surface)}
+  .drawer-content details{margin-top:20px;border-top:1px solid var(--line-mid);padding-top:16px}
+  .drawer-content summary{font-size:13px;font-weight:700;cursor:pointer}
+  .drawer-content .resource-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .resource-form input,.resource-form select{width:100%;min-width:0;padding:8px;border:2px solid var(--line);border-radius:4px;background:var(--surface)}
+  .resource-form label{display:grid;gap:5px;font-size:12px;grid-column:1/-1}
+  .resource-form label:last-of-type{grid-column:1}
+  .resource-form button{align-self:end}
+  .drawer-footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 20px;border-top:2px solid var(--line);background:var(--surface)}
+  .drawer-links{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px;font-size:12px}
+  .drawer-links a{color:var(--ink)}
+  #settings-error{color:var(--danger);font-size:12px;white-space:pre-wrap}
+  #import{box-sizing:border-box;top:0;bottom:0;width:min(540px,100%);height:calc(var(--vh) * 100);max-width:100%;border-right:2px solid var(--line);background:var(--surface);box-shadow:16px 0 48px var(--shadow-soft);z-index:20;color:var(--text)}
+  #detail{box-sizing:border-box;width:min(430px,100%);max-width:100%;border-right:2px solid var(--line);background:var(--surface);box-shadow:16px 0 48px var(--shadow-soft);z-index:20;color:var(--text)}
+  #detail:not(.on),#import:not(.on){visibility:hidden;pointer-events:none}
+  #detail h2{font-size:17px}
+  #detail textarea{width:100%;border:2px solid var(--line);border-radius:4px;padding:10px}
+  #d-name{overflow-wrap:anywhere}
+  #d-send{background:var(--accent);color:var(--on-accent)}#d-stop{color:var(--danger)}
+  body[data-skin="pocket"] .rm-box{border-width:1px;border-radius:7px}
+  /* 便條：寫給自己的，**刻意跟下面「跟牠說話」長得不一樣**——兩個輸入框相鄰，
+     寫錯框的後果差很多（一個進 session、一個哪裡都不去）。 */
+  .memo-box{margin:16px 0 8px;padding:12px 14px;border:2px solid var(--line);border-radius:4px;background:color-mix(in srgb,var(--accent) 24%,var(--surface));box-shadow:3px 3px 0 var(--ink)}
+  .memo-box h2{margin:0 0 2px}
+  .memo-box code{word-break:break-all}          /* PANEL_NOTES_PATH 覆寫成長路徑時不能撐破側欄 */
+  #detail .memo-box textarea{background:var(--surface);margin-top:8px}
+  .memo-foot{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--subtle);margin-top:4px;overflow-wrap:anywhere}
+  .memo-foot .bad,.respawn-meta.bad{color:var(--danger)}
+  .memo-tools{display:inline-flex;gap:8px;align-items:center}
+  #d-memo-delete{font-size:11px;padding:2px 8px;color:var(--danger)}
+  .orphan-notes{margin-top:20px;border-top:2px solid var(--line);padding-top:12px}
+  .orphan-notes summary{font-weight:700;cursor:pointer}
+  .orphan-note{border:1px solid var(--line-soft);border-radius:4px;padding:8px 10px;margin-top:8px;background:var(--surface)}
+  .orphan-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px}
+  .orphan-head span{color:var(--subtle);flex:1;min-width:0;overflow-wrap:anywhere}
+  .orphan-head button{font-size:11px;padding:2px 8px;color:var(--danger)}
+  .orphan-note pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0 0;font:inherit;font-size:13px}
+  .respawn-box{margin:14px 0;padding:12px 14px;border:2px solid var(--line);border-radius:4px}
+  .respawn-box h2{margin:0 0 2px}
+  .respawn-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 0}
+  #d-respawn{background:var(--blue);color:var(--on-blue)}
+  .respawn-meta{font-size:11px;color:var(--subtle);margin-top:10px;overflow-wrap:anywhere}
+  .rm-box{margin:14px 0;padding:10px 14px;border:2px solid var(--danger);border-radius:4px}
+  .rm-box summary{cursor:pointer;font-weight:700;color:var(--danger)}
+  .rm-box[open] summary{margin-bottom:8px}
+  .rm-confirm{display:grid;gap:4px;font-size:12px;margin-top:6px}
+  .rm-confirm input{font-family:ui-monospace,Menlo,monospace;border:2px solid var(--line);border-radius:4px;padding:6px 8px;max-width:14em}
+  #d-rm-go:not(:disabled){background:var(--danger);color:var(--on-ink)}
+  #d-proc{margin:10px 0;overflow-wrap:anywhere}
+  .queue-badge.waking,.status-cell .waking{font-weight:700;color:var(--text)}
+  /* 右欄寬的斷點（≤1280 → 360、≤1100 → 340）搬到 js/splitter.js defaultWidth：只在沒有記住值時當預設寬 */
+  @media(max-width:1200px) and (min-width:761px){
+    .list-view{padding:18px 16px}
+    .work-table th:nth-child(4),.work-table td:nth-child(4),.work-table th:nth-child(5),.work-table td:nth-child(5){display:none}
+    .work-table th:first-child{width:34%}.work-table th:nth-child(2){width:16%}.work-table th:nth-child(3){width:50%}
+  }
+  @media(max-width:1100px){header.topbar{padding:8px 10px;gap:8px}.brand .theme-label{display:none}.segmented{margin-left:0}.segmented button{padding-left:9px;padding-right:9px}.orch-who{max-width:170px}.status-item{padding-left:16px;padding-right:16px}.status-item>summary{padding-left:16px;padding-right:16px}.focus-view{padding:16px 16px 10px}#queue{padding:8px 16px}}
+  @media(max-width:900px) and (min-width:761px){.brand>div{display:none}.brand{flex:none}.orch-inbox-badge{display:none!important}.orch-who{max-width:132px}.segmented button{padding-left:8px;padding-right:8px}}
+  @media(max-width:760px){
+    body{overflow:auto}#app-shell{height:auto;min-height:calc(var(--vh) * 100);display:block}#workspace{display:block}
+    .app-rail{height:48px;min-height:48px;width:100%;flex-direction:row;padding:4px 8px;border-right:0;border-bottom:1px solid var(--line-divider)}
+    .rail-zone{width:auto;flex-direction:row}.rail-spacer{flex:1;min-width:8px}.rail-separator{width:1px;height:24px;margin:0 2px}
+    .rail-popover{left:auto;right:0;bottom:auto;top:calc(100% + 8px)}
+    header.topbar{height:auto;min-height:58px;gap:8px;flex-wrap:wrap;overflow:visible}.brand{flex:1}.brand h1{font-size:18px}.theme-label{display:none}
+    .segmented{order:3;width:100%;}.segmented button{flex:1;justify-content:center}
+    .status-strip{display:flex;align-items:flex-start;overflow-x:auto;scrollbar-width:thin}.status-item{flex:0 0 270px}.status-item+.status-item{border-left:1px solid var(--line-divider)}
+    .status-item[open]{flex-basis:min(430px,calc(var(--vw) * 100))}.status-item[open] .status-popover{position:static;width:auto;border-left:0;border-right:0;border-bottom:0;box-shadow:none}
+    .status-value strong{font-size:18px}.work-layout{display:flex;flex-direction:column}
+    #queue{order:0;padding:8px 12px}
+    .focus-view{order:1;display:flex;flex-direction:column;padding:16px 12px 12px}
+    #stage-viewport{height:auto;aspect-ratio:1100/720;flex:none}
+    .list-view{order:1}
+    /* 直排時順序：待處理 → 舞台／列表 → 終端。任務動態在窄螢幕改為全螢幕 overlay。 */
+    #right-term{order:3;border-left:0;border-top:2px solid var(--line)}.rt-split{display:none}.rt-frames{flex:none;height:calc(var(--vh) * 70);min-height:360px}
+    .view-heading h2{font-size:16px}.scene-title{max-width:180px}
+    .stage-tools{gap:4px}.stage-tools .icon-button{width:36px;height:36px}
+    .list-view{padding:16px 12px}.list-filters{width:100%}.list-filters input{flex:1;width:150px}
+    .work-table th:nth-child(3),.work-table td:nth-child(3),.work-table th:nth-child(4),.work-table td:nth-child(4),.work-table th:nth-child(5),.work-table td:nth-child(5){display:none}
+    .work-table th:first-child{width:68%}.work-table th:nth-child(2){width:32%}.work-table td{padding:12px 8px}
+    body[data-expanded="true"] #stage-viewport{height:calc(var(--vh) * 100 - 230px);min-height:360px}
+    .drawer-content{padding:16px}#detail,#import{padding:18px}
+    /* 窄螢幕：舞台只剩一小塊，詳情改回全螢幕（左邊滑出） */
+    #detail{position:fixed;inset:0;width:100%;height:calc(var(--vh) * 100);border-right:0;z-index:30}
+  }
+  @media(prefers-reduced-motion:reduce){#cafe *{animation:none!important;transition:none!important}}
+  /* Pocket Chibi shares the same layout, with softer surfaces and original artwork. */
+  /* Pocket Chibi 的色票。**顏色只寫在這裡**；下面那些規則只負責形狀
+     （框寬、圓角、陰影的位移），顏色一律 var()。這樣深色模式只要再蓋一次這個區塊，
+     不必把下面每一條都複寫一遍——那正是 2026-09-16 之前做不到深色的原因。 */
+  body[data-skin="pocket"]{
+    --ink:#615459;--line:#ded4dd;--text:#514850;--subtle:#756b74;--app:#faf8fb;--surface:#fffefe;
+    --accent:#eed7e2;--coral:#e7afbd;--blue:#b7d5e9;--warn:#956844;--danger:#b14f68;
+    --selected-bg:#f1e4ee;--selected-fg:#714f68;
+    --hover:#f7edf3;--accent-hover:#e8c9d9;--on-accent:#684b60;
+    /* 焦點外框從 #b98caf 加深到 #a2739a。**這是修既有的不足不是換風格**：
+       原本對 --app 只有 2.68:1，低於 WCAG 非文字元素的 3:1；同色相加深後是 3.65:1。
+       深色那一版（--focus:#dbaacb）是 8.4:1。tests/fontsize-darkmode-browser.cjs 兩種模式都斷言。 */
+    --focus:#a2739a;
+    --heading:#6b5365;--muted:#927d8c;--seg-fg:#7b6a79;
+    --line-soft:#ece4eb;--line-divider:#eee5ed;--line-mid:#eee6ed;--line-faint:#eee5ed;
+    --row-hover:#fcf5f8;--row-hover-line:#d8baca;--sunken:#faf6f9;
+    --table-head:#f4edf4;--table-head-fg:#856c80;--table-hover:#fdf6fa;
+    --stage-bg:#f5f4f9;--danger-soft:#fbe3ea;
+    --accent-soft:#f3e6ef;--accent-line:#ccabc1;
+    --dot-line:#a48e9c;--dot-ok:#b5cfba;--dot-blocked:#cd8599;--dot-idle:#d9d5dc;
+    --shadow-soft:#73576c18;--caption-bg:#fffafaeb;
+    font-family:"Hiragino Maru Gothic ProN","PingFang TC",system-ui,sans-serif}
+  body[data-skin="pocket"] button{border-width:1px;border-radius:7px}
+  body[data-skin="pocket"] .primary{box-shadow:0 2px 6px var(--shadow-soft)}
+  body[data-skin="pocket"] header.topbar{border-bottom-width:1px}
+  body[data-skin="pocket"] .app-rail{border-color:var(--line-soft)}
+  body[data-skin="pocket"] .rail-action{border-radius:7px}
+  body[data-skin="pocket"] .rail-popover{border-color:var(--line-soft);box-shadow:0 8px 24px var(--shadow-soft)}
+  body[data-skin="pocket"] .brand-mark{border:0;box-shadow:none;background:transparent;width:34px;height:34px}
+  body[data-skin="pocket"] .brand-mark svg{width:36px;height:34px}
+  body[data-skin="pocket"] .brand-mark{position:relative}
+  body[data-skin="pocket"] .brand-mark img{width:34px;height:34px;object-fit:contain}
+  body[data-skin="pocket"] .brand h1{font-weight:750;font-size:17px}
+  body[data-skin="pocket"] .segmented,body[data-skin="pocket"] .pref-seg{border-width:1px;border-color:var(--line-soft);border-radius:8px}
+  /* **一定要排除被按下的那一格。** `body[data-skin=…] .segmented button` 的權重(0,2,2)
+     高過基底的 `.segmented button[aria-pressed="true"]`(0,2,1)，不排除的話 pocket 下
+     被選中的分頁會被這一條蓋回未選中的字色——實測（tests/fontsize-darkmode-browser.cjs 有對照）。 */
+  body[data-skin="pocket"] .segmented button:not([aria-pressed="true"]){border:0;border-radius:0;color:var(--seg-fg)}
+  body[data-skin="pocket"] .segmented button+button,body[data-skin="pocket"] .pref-btn+.pref-btn,
+  body[data-skin="pocket"] .pref-seg-label{border-width:1px;border-color:var(--line-soft)}
+  body[data-skin="pocket"] .topbar-actions a{border-width:1px;border-radius:7px}
+  /* 狀態列收合鈕（codex/layout-ux 67dc057）。#f1e4ee／#714f68 是 pocket 的
+     --selected-bg／--selected-fg，這裡改走色票，深色模式才跟著換。 */
+  body[data-skin="pocket"] #status-toggle[aria-expanded="true"]{background:var(--selected-bg);color:var(--selected-fg)}
+  body[data-skin="pocket"] .status-strip{border-bottom-width:1px}
+  body[data-skin="pocket"] .status-value strong{font-weight:700;color:var(--heading)}
+  body[data-skin="pocket"] .status-popover{border-width:1px;border-radius:7px;box-shadow:0 8px 24px var(--shadow-soft)}
+  body[data-skin="pocket"] #queue{border-bottom-width:1px}
+  body[data-skin="pocket"] .queue-item{border-radius:7px}
+  body[data-skin="pocket"] .queue-title{font-weight:650}
+  body[data-skin="pocket"] .queue-badge{color:var(--muted)}
+  body[data-skin="pocket"] #stage-viewport{border-width:1px;border-radius:8px}
+  body[data-skin="pocket"] .stage-tools button[aria-pressed="true"]{background:var(--accent-soft)}
+  #cafe[data-theme="pocket"] .rug{border:2px solid #e7cfda;border-radius:45%;box-shadow:none;background:#f5e5ec;transform:translate(-50%,-50%);opacity:1}
+  #cafe[data-theme="pocket"] .fixture{color:#8c7982;text-shadow:none}
+  #cafe[data-theme="pocket"] .fixture>div{font-size:11px;padding:1px 5px;display:table;margin:3px auto 0;background:#fffcf8d9;border-radius:5px}
+  #cafe[data-theme="pocket"] .cat .name{border:1px solid #d7bdcc;box-shadow:0 2px 6px #72586a18;border-radius:5px;color:#6d5264}
+  #cafe[data-theme="pocket"] .bubble{border:1px solid #d7bdcc;background:#fffafd;box-shadow:0 3px 8px #72586a15;border-radius:8px}
+  #cafe[data-theme="pocket"] #nest{background:#fcf6fa;border:1px solid #d7bdcc;box-shadow:none;border-radius:7px;color:#786272}
+  body[data-skin="pocket"] .work-table th{border-top-width:1px;border-bottom-width:1px}
+  body[data-skin="pocket"] .list-filters input,body[data-skin="pocket"] .list-filters select{border-width:1px;border-radius:7px}
+  body[data-skin="pocket"] #world-controls,body[data-skin="pocket"] .drawer-head,body[data-skin="pocket"] .drawer-footer{border-width:1px}
+  body[data-skin="pocket"] .theme-options{grid-template-columns:1fr}
+  body[data-skin="pocket"] .theme-option{border-width:1px;border-radius:7px;font-weight:600}
+  body[data-skin="pocket"] .theme-option:has(input:checked){box-shadow:none}
+  body[data-skin="pocket"] #world-preview{border-width:1px;border-radius:8px;height:190px}
+  body[data-skin="pocket"] #world-preview .preview-caption{border:0;border-radius:4px;color:var(--muted)}
+  body[data-skin="pocket"] .world-controls .picker select,body[data-skin="pocket"] .resource-form input,body[data-skin="pocket"] .resource-form select{border-width:1px;border-radius:6px}
+  body[data-skin="pocket"] #import{border-right-width:1px;box-shadow:10px 0 30px var(--shadow-soft)}
+  body[data-skin="pocket"] #detail{border-right-width:1px;box-shadow:10px 0 30px var(--shadow-soft)}
+  body[data-skin="pocket"] #detail textarea,body[data-skin="pocket"] #detail pre{border-width:1px;border-radius:7px}
+  body[data-world="meadow"]{--app:#f8faf6;--accent:#dcebd4;--line:#d5dfd0;--subtle:#6d786c;
+    --selected-bg:#deecd6;--selected-fg:#4d634d;--on-accent:#4d634d;--muted:#65795c;--accent-soft:#deecd6}
+  body[data-world="meadow"] .primary{background:var(--selected-bg)}
+  #cafe[data-theme="meadow"] .fixture{color:#65715b;text-shadow:none}
+  #cafe[data-theme="meadow"] .fixture>div{display:table;margin:0 auto;font-size:11px;padding:2px 6px;background:#ffffffe0;border-radius:4px}
+  #cafe[data-theme="meadow"] .fixture img{display:block;object-fit:contain}
+  #cafe[data-theme="meadow"] #nest{background:#fafdf6;border:1px solid #b9cba9;box-shadow:none;color:#52684c}
+  body[data-skin="pocket"] .memo-box,body[data-skin="pocket"] .respawn-box{border-width:1px;border-radius:7px;box-shadow:none}
+  .pocket-breathe{animation:pocket-breathe 3.5s ease-in-out infinite;transform-origin:50% 90%}
+  .pocket-shy{animation:pocket-shy 2.6s ease-in-out infinite;transform-origin:50% 90%}
+  .pocket-sleep{animation:pocket-breathe 5s ease-in-out infinite;transform-origin:50% 90%}
+  .pocket-nibble{animation:pocket-nibble 1.7s ease-in-out infinite;transform-origin:50% 80%}
+  .pocket-bounce{animation:pocket-bounce 2s ease-in-out infinite;transform-origin:50% 90%}
+  .pocket-offer{animation:pocket-offer 4.5s ease-in-out infinite;transform-origin:50% 90%}
+  @keyframes pocket-breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.97) translateY(1px)}}
+  @keyframes pocket-shy{0%,100%{transform:rotate(0)}35%{transform:rotate(-4deg)}65%{transform:rotate(3deg)}}
+  @keyframes pocket-nibble{0%,50%,100%{transform:translateY(0)}60%,80%{transform:translateY(2px) rotate(2deg)}70%,90%{transform:translateY(1px) rotate(-1deg)}}
+  @keyframes pocket-bounce{0%,65%,100%{transform:translateY(0)}20%{transform:translateY(-7px) rotate(-5deg)}40%{transform:translateY(0) scaleY(.94)}}
+  @keyframes pocket-offer{0%,65%,100%{transform:rotate(0)}30%{transform:rotate(-3deg) translateY(-2px)}}
+  @media(max-width:760px){body[data-skin="pocket"] #right-term{border-top-width:1px}}
+
+  /* ══ 深色模式（ADR-0019）══════════════════════════════════════════════
+     開關在 js/prefs.js：三態（淺／深／跟隨系統），寫 <html data-color-scheme="light|dark">。
+     「跟隨系統」由 JS 讀 prefers-color-scheme 並監聽變化後**解析成 light|dark 才寫進來**，
+     所以 CSS 只需要認兩種值——媒體查詢與手動選擇不會打架（同時存在時哪一個贏是看不出來的）。
+
+     **為什麼是 html 上的屬性而不是 @media(prefers-color-scheme)**：手動選深色的人，
+     系統是淺色；只有媒體查詢的話他永遠拿不到深色。反過來也一樣。
+
+     ⚠️ **色票要蓋在跟淺色同一個元素上。** 基底寫在 :root（html），
+     但 body[data-skin="pocket"] 與 body[data-world="meadow"] 寫在 **body**——
+     繼承時近的贏，所以只蓋 html 的話 pocket 會原封不動地留在淺色。
+     下面每個 skin 各有一條 `[data-color-scheme="dark"] body[…]`，權重 (0,2,1) 壓得過淺色的 (0,1,1)。
+
+     不翻的東西有三類，都是刻意的：
+       1. **舞台插畫**（#cafe 底下的房間、貓、擺設）——只降亮度，不重繪、不換色。
+       2. **xterm 那一格**（--term-bg／--term-fg）——它本來就是深的，翻過來會變成一塊白。
+       3. **品牌色 accent／coral／blue**——它們在深色下仍然是亮色，所以配的是 on-color
+          而不是把它們自己調暗（.brand-mark、.queue-term、.trk-via 那一批都成對改過了）。 */
+  :root[data-color-scheme="dark"]{
+    --ink:#e8ece0;--card:#1c1f1a;--app:#101208;--surface:#1c1f1a;--line:#e8ece0;
+    --text:#eef1e6;--subtle:#a8b19f;
+    --accent:#d4f547;--coral:#ff907e;--blue:#a9d9ef;--warn:#f0a95e;--danger:#ff8d80;
+    --on-ink:#101208;--on-accent:#101208;--on-blue:#101208;
+    --selected-bg:var(--ink);--selected-fg:#101208;
+    --heading:var(--text);--seg-fg:#c6cfb9;--muted:#a8b19f;
+    --sunken:#15170f;--hover:#2b3026;--row-hover:#252a1e;--row-hover-line:var(--line);
+    --table-head:#242a1c;--table-head-fg:var(--text);--table-hover:#2a3020;
+    --stage-bg:#1a1d14;--frame-bg:#1c1f1a;
+    --line-soft:#3e453a;--line-divider:#373d32;--line-mid:#3e453a;--line-faint:#2d3328;
+    --focus:#8fd0ff;--accent-hover:#c6e939;--accent-soft:#39490f;--accent-line:#d4f547;
+    --danger-soft:#4d211c;--warn-soft:#3f3512;--notice-bg:#2c3116;--notice-danger-bg:#3b2020;
+    --tint-violet:#332b4d;--tint-green:#1e3a24;
+    --dot-line:var(--ink);--dot-ok:var(--accent);--dot-blocked:#e06a6a;--dot-idle:#4d5348;
+    --shadow-soft:#00000066;--backdrop:#000000b3;--caption-bg:var(--surface);
+    --msg-user-bg:#1a2133;--msg-user-line:#5f80c2;--msg-user-text:#aec5f2;
+    --code-bg:#272419;--codeblock-bg:#221f16;--code-line:#4b4432;--code-line-strong:#5e563a;
+    --code-head-bg:#2d2919;--code-key:#e3bc63;
+  }
+  /* Pocket Chibi 的深色。淺色是「奶油底＋灰紫框」，深色沿用同一個色相（紫），
+     不改成中性灰——那會讓兩種模式看起來像兩個產品。 */
+  :root[data-color-scheme="dark"] body[data-skin="pocket"]{
+    --ink:#dccfd8;--card:#231d23;--app:#151115;--surface:#231d23;--line:#514554;
+    --text:#f1e9ef;--subtle:#b9aab6;
+    --accent:#705163;--coral:#e7afbd;--blue:#b7d5e9;--warn:#e3ab7c;--danger:#f294a8;
+    --on-ink:#151115;--on-accent:#fdeef5;--on-blue:#151115;
+    --selected-bg:#4d3746;--selected-fg:#fbeaf3;
+    --heading:#f4e8f0;--seg-fg:#cbb9c7;--muted:#b1a0ad;
+    --sunken:#1e181e;--hover:#2f2632;--row-hover:#2c242c;--row-hover-line:#5f4d5b;
+    --table-head:#2d242c;--table-head-fg:#dbc7d6;--table-hover:#30262f;
+    --stage-bg:#241f26;--frame-bg:#231d23;
+    --line-soft:#3c3239;--line-divider:#352d34;--line-mid:#3c3239;--line-faint:#302932;
+    --focus:#dbaacb;--accent-hover:#815e73;--accent-soft:#402f3b;--accent-line:#815e73;
+    --danger-soft:#4e2632;--warn-soft:#3d3419;--notice-bg:#352e1a;--notice-danger-bg:#3f242c;
+    --dot-line:#8d7c89;--dot-ok:#71967a;--dot-blocked:#c66981;--dot-idle:#4c434c;
+    --shadow-soft:#00000066;--caption-bg:#2c242cde;
+  }
+  /* Meadow 只調它自己宣告過的那幾個（其餘沿用上面的基底深色）。 */
+  :root[data-color-scheme="dark"] body[data-world="meadow"]{
+    --app:#0f1410;--accent:#3c5a3a;--line:#d7e2d3;--subtle:#a2b09f;
+    --selected-bg:#3f6040;--selected-fg:#eaf5e7;--on-accent:#eaf5e7;--muted:#a2b09f;
+    --accent-soft:#2b4029;
+  }
+  /* 舞台：**不重繪、不換色，只降亮度。** 插畫的色相是它自己的事（木地板就是木頭色），
+     深色模式要的只是「別在一片暗的介面裡亮得刺眼」。#imp-preview 是同一塊木地板的預覽，
+     一起降；#world-preview 不降——它裡面有跟著配色走的說明字。 */
+  :root[data-color-scheme="dark"] #cafe,
+  :root[data-color-scheme="dark"] #imp-preview{filter:brightness(.85)}
+</style>
+</head>
+<!-- data-slack：伺服器填 "1" 代表 Slack 唯讀有開、而且這個層看得到（見 panel.py 的 page()）。
+     js/slack.js 沒看到它就整個不啟動、也不發任何請求。 -->
+<body data-view="focus" data-queue="open" data-rterm="open" data-status="open" data-skin="pocket" data-slack="__SLACK__">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+<!-- Lucide Icons, ISC/MIT; see docs/LUCIDE-LICENSE.txt. -->
+<symbol id="icon-layout-dashboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="7" height="9" x="3" y="3" rx="1" />
+  <rect width="7" height="5" x="14" y="3" rx="1" />
+  <rect width="7" height="9" x="14" y="12" rx="1" />
+  <rect width="7" height="5" x="3" y="16" rx="1" />
+</symbol>
+
+<!-- 訊息檢視的圖示。刻意是通用的對話泡泡：不用 Slack 的商標、圖示或配色
+     （PANEL-SLACK-CHAT.md §3 開頭：只借互動模式，不借品牌）。 -->
+<symbol id="icon-message" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.9 8.9 0 0 1-3.8-.9L3 21l1.9-4.1A8.4 8.4 0 0 1 3.6 11 8.4 8.4 0 0 1 12 3h.5a8.4 8.4 0 0 1 8.5 8z" />
+</symbol>
+
+<symbol id="icon-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 5h.01" />
+  <path d="M3 12h.01" />
+  <path d="M3 19h.01" />
+  <path d="M8 5h13" />
+  <path d="M8 12h13" />
+  <path d="M8 19h13" />
+</symbol>
+
+<symbol id="icon-network" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="16" y="16" width="6" height="6" rx="1" />
+  <rect x="2" y="16" width="6" height="6" rx="1" />
+  <rect x="9" y="2" width="6" height="6" rx="1" />
+  <path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" />
+  <path d="M12 12V8" />
+</symbol>
+
+<symbol id="icon-settings-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M14 17H5" />
+  <path d="M19 7h-9" />
+  <circle cx="17" cy="17" r="3" />
+  <circle cx="7" cy="7" r="3" />
+</symbol>
+
+<symbol id="icon-panel-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M15 3v18" />
+</symbol>
+
+<symbol id="icon-panel-top" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M3 9h18" />
+</symbol>
+
+<symbol id="icon-clipboard-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+<symbol id="icon-rotate-ccw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+  <path d="M3 3v5h5" />
+</symbol>
+
+<symbol id="icon-expand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="m15 15 6 6" />
+  <path d="m15 9 6-6" />
+  <path d="M21 16v5h-5" />
+  <path d="M21 8V3h-5" />
+  <path d="M3 16v5h5" />
+  <path d="m3 21 6-6" />
+  <path d="M3 8V3h5" />
+  <path d="M9 9 3 3" />
+</symbol>
+
+<symbol id="icon-maximize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+  <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+  <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+  <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+</symbol>
+
+<symbol id="icon-minimize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8 3v3a2 2 0 0 1-2 2H3" />
+  <path d="M21 8h-3a2 2 0 0 1-2-2V3" />
+  <path d="M3 16h3a2 2 0 0 1 2 2v3" />
+  <path d="M16 21v-3a2 2 0 0 1 2-2h3" />
+</symbol>
+
+<symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" />
+  <path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" />
+  <path d="m19.07 4.93-1.41 1.41" />
+</symbol>
+<symbol id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+</symbol>
+<symbol id="icon-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="20" height="14" x="2" y="3" rx="2" /><line x1="8" x2="16" y1="21" y2="21" /><line x1="12" x2="12" y1="17" y2="21" />
+</symbol>
+<symbol id="icon-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+</symbol>
+<symbol id="icon-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+  <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+  <path d="M12 22a10 10 0 1 0-10-10 10 10 0 0 0 10 10Zm0 0c1.1 0 2-.9 2-2 0-.5-.2-1-.6-1.4-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2H17a5 5 0 0 0 5-5" />
+</symbol>
+<symbol id="icon-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M18 6 6 18" />
+  <path d="m6 6 12 12" />
+</symbol>
+
+<symbol id="icon-external-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M15 3h6v6" />
+  <path d="M10 14 21 3" />
+  <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+</symbol>
+</svg>
+<div id="app-shell">
+<aside id="app-rail" class="app-rail" aria-label="全域工具">
+  <!-- 應用入口固定放 rail；Calendar 後續沿用同一格，不再新增頂列常駐控制。 -->
+  <nav id="service-launchers" class="rail-zone" aria-label="應用程式">
+    <button type="button" class="icon-button rail-action service-launcher" data-view-select="msgs" aria-pressed="false" title="Slack 訊息" aria-label="Slack 訊息" hidden><svg class="icon" aria-hidden="true"><use href="#icon-message"></use></svg><span class="rail-badge" id="nav-msgs">–</span></button>
+  </nav>
+  <div class="rail-zone" aria-label="工作工具">
+    <a class="icon-button rail-action" href="/graph" title="任務關係圖" aria-label="任務關係圖"><svg class="icon" aria-hidden="true"><use href="#icon-network"></use></svg></a>
+    <button id="world-toggle" class="icon-button rail-action" title="世界設定" aria-label="世界設定" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#icon-settings-2"></use></svg></button>
+  </div>
+  <div class="rail-spacer"></div>
+  <div class="rail-zone" aria-label="維護工具">
+    <button id="restore-open" class="icon-button rail-action" aria-haspopup="dialog" title="全部復原：逐支預覽後復原 session" aria-label="全部復原：逐支預覽後復原 session"><svg class="icon" aria-hidden="true"><use href="#icon-rotate-ccw"></use></svg></button>
+    <button id="close-sweep-open" class="icon-button rail-action" aria-haspopup="dialog" title="結案盤點：找出可結案的 session 並附依據" aria-label="結案盤點：找出可結案的 session 並附依據"><svg class="icon" aria-hidden="true"><use href="#icon-clipboard-check"></use></svg></button>
+    <span class="rail-separator" aria-hidden="true"></span>
+    <details id="appearance-menu" class="rail-menu">
+      <summary class="icon-button rail-action" title="外觀設定" aria-label="外觀設定"><svg class="icon" aria-hidden="true"><use href="#icon-palette"></use></svg></summary>
+      <div class="rail-popover">
+        <h2>外觀設定</h2>
+        <div class="appearance-row"><span class="appearance-label">字型大小</span><div class="pref-seg" role="group" aria-label="字型大小"><button type="button" id="font-90" class="pref-btn" data-font-scale="0.9" aria-pressed="false" aria-label="字型大小 90%">90</button><button type="button" id="font-100" class="pref-btn" data-font-scale="1" aria-pressed="true" aria-label="字型大小 100%（預設）">100</button><button type="button" id="font-115" class="pref-btn" data-font-scale="1.15" aria-pressed="false" aria-label="字型大小 115%">115</button><button type="button" id="font-130" class="pref-btn" data-font-scale="1.3" aria-pressed="false" aria-label="字型大小 130%">130</button></div></div>
+        <div class="appearance-row"><span class="appearance-label">配色</span><div class="pref-seg" role="group" aria-label="配色"><button type="button" id="scheme-light" class="pref-btn icon-only" data-scheme="light" aria-pressed="false" title="淺色" aria-label="淺色"><svg class="icon" aria-hidden="true"><use href="#icon-sun"></use></svg></button><button type="button" id="scheme-dark" class="pref-btn icon-only" data-scheme="dark" aria-pressed="false" title="深色" aria-label="深色"><svg class="icon" aria-hidden="true"><use href="#icon-moon"></use></svg></button><button type="button" id="scheme-system" class="pref-btn icon-only" data-scheme="system" aria-pressed="true" title="跟隨系統" aria-label="跟隨系統"><svg class="icon" aria-hidden="true"><use href="#icon-monitor"></use></svg></button></div></div>
+      </div>
+    </details>
+  </div>
+</aside>
+<main id="workspace">
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">W</span><div><h1>WORKROOM</h1><span class="theme-label">POCKET CHIBI / 21</span></div></div>
+  <nav class="segmented" aria-label="工作檢視">
+    <button data-view-select="focus" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-layout-dashboard"></use></svg>工作空間 <span class="nav-count" id="nav-attention">–</span></button>
+    <button data-view-select="list" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-list"></use></svg>任務列表 <span class="nav-count" id="nav-all">–</span></button>
+    <!-- 決策收件匣（ADR-0021）：orchestrator 登記「要 Leon 決定的事」，在這裡就地回覆。
+         跟「訊息」同一種：換掉舞台那一格，不是覆蓋層。內容全部由 js/decisions.js 畫。 -->
+    <button data-view-select="decisions" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-message"></use></svg>決策 <span class="nav-count" id="nav-decisions">–</span></button>
+  </nav>
+  <div class="topbar-actions"><button type="button" id="orch-who" class="orch-who" hidden></button><span id="orch-inbox-badge" class="orch-inbox-badge" role="status" hidden></span><button type="button" id="activity-open" class="icon-button activity-launch off" title="任務動態" aria-label="任務動態" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#icon-bell"></use></svg><span id="activity-open-count" class="activity-launch-count" hidden></span></button><button id="status-toggle" class="icon-button" aria-controls="status-strip status-compact" aria-expanded="true" title="收合狀態列" aria-label="收合狀態列"><svg class="icon" aria-hidden="true"><use href="#icon-panel-top"></use></svg></button><button id="rterm-toggle" class="icon-button" aria-controls="right-term" aria-pressed="true" title="收合或展開 orchestrator 與 worker 終端" aria-label="收合或展開 orchestrator 與 worker 終端"><svg class="icon" aria-hidden="true"><use href="#icon-panel-right"></use></svg></button></div>
+</header>
+<section class="status-strip" id="status-strip" aria-label="目前狀態">
+  <details class="status-item work-status" id="work-status">
+    <summary class="status-summary"><span><span class="status-label">工作狀態</span><span class="status-value"><strong id="cap-worker">–</strong><span>工作中</span><i class="status-divider" aria-hidden="true"></i><strong id="cap-wait">–</strong><span>等你回覆</span></span></span></summary>
+    <div class="status-popover"><div class="status-popover-title"><span>進行中的工作</span><span><b id="active-count">0</b> 項</span></div><div class="qchips" id="active-list"></div></div>
+  </details>
+  <details class="status-item resource-status" id="resource-status">
+    <summary class="status-summary"><span><span class="status-label">系統負載</span><span class="status-value"><strong id="cap-load">–</strong><span>整體</span></span></span></summary>
+    <div class="status-popover"><div class="resource-grid"><span>容量狀態</span><b id="resource-state">同步中</b><span>進行中的工作</span><b id="resource-busy">–</b><span>等待回覆</span><b id="resource-await">–</b></div><p id="resource-reason">等待容量資料</p><div class="resource-sessions"><div class="res-head"><span>每支 session 的資源</span><span id="resource-sampled"></span></div><div id="resource-session-list" class="res-list"><p class="res-note">打開這一格才開始取樣。</p></div><p id="resource-warnings"></p></div></div>
+  </details>
+  <div class="status-item activity-status" id="activity-status"><div class="activity-copy"><span class="status-label">工作動態</span><strong>最新進度與外部更新</strong><span>Session / GitHub / ClickUp</span></div><span id="tracking-mount"></span></div>
+</section>
+<section class="status-compact" id="status-compact" aria-label="狀態摘要" hidden>
+  <button type="button" data-status-open="work-status"><strong id="cap-worker-compact">–</strong> 工作中</button>
+  <span class="status-compact-sep" aria-hidden="true"></span>
+  <button type="button" data-status-open="work-status"><strong id="cap-wait-compact">–</strong> 等你回覆</button>
+  <span class="status-compact-sep" aria-hidden="true"></span>
+  <button type="button" data-status-open="resource-status"><strong id="cap-load-compact">–</strong> 系統負載</button>
+</section>
+<div class="work-layout">
+<section id="queue" aria-label="待處理任務">
+  <span class="queue-label">需要處理</span>
+  <div class="qgroup blocked"><span class="qlabel">⚠ 權限 <b id="blocked-count">0</b></span><span class="qchips" id="blocked-list"></span></div>
+  <div class="qgroup waiting"><span class="qlabel">💬 回覆 <b id="attention-count">0</b></span><span class="qchips" id="attention-list"></span></div>
+  <div class="qgroup delivered"><span class="qlabel">📬 交件 <b id="review-count">0</b></span><span class="qchips" id="review-list"></span></div>
+  <div class="qgroup decisions"><span class="qlabel">🗳 決策 <b id="decision-count">0</b></span><span class="qchips" id="decision-list"></span></div>
+  <span class="qsummary" id="queue-summary">同步中</span>
+</section>
+<section class="focus-view" aria-label="工作場景">
+  <div class="view-heading"><div><h2>Focus space</h2><span class="scene-title" id="scene-title">載入場景</span></div><div class="stage-tools"><span class="scene-title"><b id="scene-pop">–</b> 場景內任務</span><details class="scope-detail"><summary id="scope-summary">範圍明細</summary><pre id="scope-evidence">同步中</pre></details>
+    <button id="queue-toggle" class="icon-button" title="顯示或收合待處理清單" aria-label="顯示或收合待處理清單" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-panel-right"></use></svg></button>
+    <button id="expand-toggle" class="icon-button" title="展開工作區" aria-label="展開工作區" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-expand"></use></svg></button>
+    <button id="fullscreen-toggle" class="icon-button" title="全螢幕" aria-label="全螢幕" ><svg class="icon" aria-hidden="true"><use href="#icon-maximize"></use></svg></button>
+  </div></div>
+  <div id="stage-viewport"><div id="stage-frame"><div id="cafe">
+    <div class="rug"></div><div id="fixtures"></div><div id="cats"></div><button id="nest" title=""></button>
+    <div id="hint"></div><div id="empty"></div><div id="deeplink"></div>
+  </div></div></div>
+  <div class="stage-footer"><div class="legend"><span><i class="status-dot waiting"></i>等你回覆</span><span><i class="status-dot delivered"></i>交件待看</span><span><i class="status-dot"></i>工作中</span><span>⏰ 背景喚醒</span></div><span id="stamp" role="status">正在同步</span></div>
+</section>
+<section class="list-view" id="list-view" aria-label="所有任務">
+  <div class="list-toolbar"><h2>任務列表</h2><div class="list-filters"><input id="work-search" type="search" placeholder="搜尋任務或編號" aria-label="搜尋任務或編號"><select id="work-filter" aria-label="篩選狀態"><option value="">所有狀態</option><option value="attention">需要回覆或授權</option><option value="waiting">等你回覆</option><option value="blocked">等待授權</option><option value="delivered">交件待看</option><option value="working">工作中</option><option value="stopped">已停止</option><option value="closed">已結案</option></select></div></div>
+  <p id="list-summary" role="status">正在同步</p>
+  <table class="work-table"><thead><tr><th scope="col">任務</th><th scope="col">狀態</th><th scope="col">最近訊息</th><th scope="col">派工者</th><th scope="col">交付證據</th></tr></thead><tbody id="work-table-body"></tbody></table>
+  <details class="orphan-notes" id="orphan-notes" hidden><summary>不在名單上的便條（<span id="orphan-count"></span>）</summary>
+    <p class="muted">這些便條的 session 目前不在板子上（已被 <code>claude rm</code>、或交件太久被時間窗擋掉）。便條本來就不跟著 session 走，所以在這裡看、在這裡刪。</p>
+    <p id="orphan-status" class="muted" role="status"></p><div id="orphan-list"></div></details>
+</section>
+<!-- 訊息（Slack 唯讀，方案 C）：跟舞台／任務列表一樣是 grid-area:main 的一格，
+     由 body[data-view="msgs"] 切換。**刻意不是覆蓋層**——所以任務動態那一格（feed）、
+     右欄終端（rt）、待處理橫條（bar）在訊息檢視下全部原封不動：
+     一邊看 Slack 一邊跟 orchestrator 說話是這個方案才有的。內容全部由 js/slack.js 畫。 -->
+<section class="msgs-view" id="msgs-view" aria-label="訊息"></section>
+<section class="dec-view" id="dec-view" aria-label="決策收件匣"></section>
+<aside id="right-term" aria-label="orchestrator 與終端">
+  <div id="rt-split" class="rt-split" role="separator" aria-orientation="vertical" aria-controls="right-term" tabindex="0"
+       aria-label="調整舞台與右欄的寬度：拖曳，或用左右鍵（Shift 加大步距）、Home／End；Enter 或雙擊回預設寬"></div>
+  <div class="rt-tabs" id="rt-tabs" role="toolbar" aria-label="連線對象"></div>
+  <div class="rt-notice" id="rt-notice" role="status" hidden></div>
+  <!-- 2026-09-16：右欄頂部原本有一塊 orchestrator 專屬面板（狀態卡片＋跟牠說話＋在右欄開終端）。
+       右欄第一格預設就是 orchestrator 的嵌入式終端，那塊卡片講的是終端裡看得到的同一件事，
+       所以整塊移除（見 ORCH-ENTRY.md 開頭的移除註記）。常駐誰仍由伺服器挑，見 js/orch.js。 -->
+  <div class="rt-frames" id="rt-frames"><p class="rt-empty" id="rt-empty">登記檔裡沒有可以常駐的 orchestrator。worker 的終端：點上方橫條的權限 chip。</p></div>
+  <section class="rt-remote" id="rt-remote" hidden>
+    <p id="rt-remote-why"></p>
+    <!-- 沒有終端時（遠端層／PANEL_TERMINAL=0）唯一對 orchestrator 說話的通道。
+         有終端的時候整塊不畫——終端裡直接打字就是了。見 panel.py 的 /api/orch/tell。 -->
+    <h3>跟 orchestrator 說話</h3>
+    <div id="rt-orch-say"></div>
+    <h3>等你核可的（唯讀）</h3>
+    <div id="rt-perms"></div>
+  </section>
+</aside>
+<!-- 貓的詳情：住在 .work-layout 裡、蓋 grid-area main（舞台那一格），不蓋右欄與橫條 -->
+<div id="detail">
+  <button class="d-close" onclick="closeDetail()">關閉</button>
+  <h2 id="d-name"></h2>
+  <div class="muted" id="d-meta"></div><div class="muted" id="d-note"></div>
+  <label class="task-appearance">角色外觀<select id="d-actor"></select></label>
+  <div id="actor-save-status" class="muted" role="status"></div>
+  <p><a id="d-graph" href="/graph">🗺️ 在關係圖中查看</a>
+     <span class="muted">看牠的單號／PR／分支與疊 PR 關係</span></p>
+  <section class="memo-box" aria-labelledby="d-memo-title">
+    <h2 id="d-memo-title">我的便條</h2>
+    <div class="muted">只存在這台電腦（<code id="d-memo-path">~/.claude/panel-notes.json</code>），
+      <b>不會送給任何 session</b>，也不會叫醒誰。停打約 1 秒或離開這格就自動存；session 刪掉了便條還在。</div>
+    <textarea id="d-memo" rows="3" placeholder="例如：G1 要不要開單——明天問 PM 再決定" aria-describedby="d-memo-status"></textarea>
+    <div class="memo-foot"><span id="d-memo-status" role="status"></span>
+      <span class="memo-tools"><span id="d-memo-bytes"></span><button id="d-memo-delete" hidden>刪除便條</button></span></div>
+  </section>
+  <section id="d-tracking" class="memo-box" aria-labelledby="d-trk-title"></section><!-- 任務動態：js/tracking.js 畫 -->
+  <h2>跟牠說話</h2>
+  <textarea id="d-text" rows="3" placeholder="例如：可以，照這個做。"></textarea>
+  <p style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <button id="d-send">送出</button><span class="muted" id="d-how"></span></p>
+  <div id="d-progress" class="muted"></div>
+  <div id="d-pending" class="muted" role="status" hidden></div>
+  <section id="d-stuck" class="respawn-box" hidden>
+    <div id="d-stuck-text"></div>
+    <p class="respawn-actions"><button id="d-stuck-wake" hidden>叫醒並送出</button></p>
+    <div id="d-stuck-hint" class="muted"></div>
+  </section>
+  <pre id="d-reply" style="display:none"></pre>
+  <h2>牠卡在什麼／最後自報</h2>
+  <pre id="d-detail"></pre>
+  <h2>完整紀錄 <button id="d-hist-btn" style="font-size:11px;padding:2px 8px">載入</button></h2>
+  <div id="d-hist"><div id="hist-top"></div><div id="hist-body"></div></div>
+  <p><button id="d-attach">改用完整介面（claude attach）</button>
+     <span class="muted">多輪對話、🔐 權限提示時用</span></p>
+  <p id="d-term-row" hidden><button id="d-term">在右欄開啟終端</button>
+     <span class="muted">同一個 <code>claude attach</code>，開在瀏覽器分頁裡</span></p>
+  <div id="d-proc" class="muted" hidden></div>
+  <section id="d-respawn-box" class="respawn-box" aria-labelledby="d-respawn-title" hidden>
+    <h2 id="d-respawn-title">叫回（respawn）</h2>
+    <div class="muted">只撤銷 daemon 的<b>閒置回收</b>（<code>retire:idle-prompt</code>）；四道檢查都在
+      <code>orch.sh --respawn</code>，不符合就會被拒絕，拒絕的原文會照樣顯示在下面。
+      叫回來的 session <b>停在輸入框、不會自己做事</b>——要交代工作，用上面的「跟牠說話」。</div>
+    <p class="respawn-actions"><button id="d-respawn-check">先檢查（不執行）</button>
+      <button id="d-respawn">叫回這支</button></p>
+    <div id="d-respawn-meta" class="respawn-meta" hidden></div>
+    <pre id="d-respawn-out" hidden></pre>
+  </section>
+  <h2>收工</h2>
+  <p style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <button id="d-close">標記結案</button>
+    <button id="d-stop">停止 session</button></p>
+  <div class="muted">「標記結案」把牠<b>移到「已結案・午後日光」那個場景</b>（在 World settings 切過去看），
+    <b>可逆</b>（<code>dispatch.sh --reopen</code> 復原）。
+    「停止」會終止 session，但 worktree 與 job state 都保留。</div>
+  <div class="muted" id="d-close-msg"></div>
+  <details id="d-rm" class="rm-box">
+    <summary>刪除 session（<code>claude rm</code>，不可逆）</summary>
+    <div class="muted"><code>claude rm</code> 會<b>連 worktree 一起刪</b>，手上有未推 commit（🎒）的話就沒了——所以有兩道守門：
+      <b>① 未提交或未推的 commit 一律拒絕</b>（面板永遠不帶 <code>--discard-unpushed</code>），
+      <b>② 要逐字輸入 session id</b> 才會刪。另外 orchestrator 自己、還有行程在跑的也不刪（先按「停止 session」）。
+      便條不會跟著刪。</div>
+    <p class="respawn-actions"><button id="d-rm-check">先檢查（不執行）</button></p>
+    <label class="rm-confirm"><span>逐字輸入 <code id="d-rm-id"></code> 確認要刪</span>
+      <input id="d-rm-confirm" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="respawn-actions"><button id="d-rm-go" disabled>刪除這支 session</button></p>
+    <div id="d-rm-meta" class="respawn-meta" hidden></div>
+    <pre id="d-rm-out" hidden></pre>
+  </details>
+</div>
+</div></main></div>
+<dialog class="world-controls" id="world-controls" aria-labelledby="settings-title">
+  <div class="drawer-head"><h2 id="settings-title">世界設定</h2><button id="settings-close" class="icon-button" title="取消並關閉" aria-label="取消並關閉" ><svg class="icon" aria-hidden="true"><use href="#icon-x"></use></svg></button></div>
+  <div class="drawer-content"><h3>主題套組</h3>
+    <fieldset class="theme-options" aria-label="主題套組"><label class="theme-option"><input type="radio" name="world-theme" value="meadow">淡綠草地小天地</label><label class="theme-option"><input type="radio" name="world-theme" value="pocket">21 / Pocket Chibi 口袋小夥伴</label><label class="theme-option"><input type="radio" name="world-theme" value="neo">06 / 粗框撞色</label><label class="theme-option"><input type="radio" name="world-theme" value="cafe">原版咖啡廳</label></fieldset>
+    <div id="world-preview" aria-label="角色與物件預覽"></div>
+    <details open><summary>細部設定</summary>
+      <fieldset class="actor-modes" aria-label="角色模式"><label><input type="radio" name="actor-mode" value="single">單一角色</label><label><input type="radio" name="actor-mode" value="mixed">混合角色</label></fieldset>
+      <div id="actor-pool-section" hidden><div id="actor-pool" role="group" aria-label="混合角色名單"></div><p id="actor-pool-status" role="status"></p></div>
+      <label class="picker">角色<select id="pick-actor"></select></label><label class="picker">物件<select id="pick-props"></select></label>
+      <label class="picker">場景<select id="pick-scene"></select></label><label class="picker">互動<select id="pick-relations"></select></label>
+    </details>
+    <p id="settings-error" role="status"></p><div class="drawer-links"><button id="open-import">匯入素材</button></div>
+    <details><summary>搜尋線上素材</summary><form class="resource-form" id="resource-search">
+      <label>關鍵字<input id="resource-query" type="search" required placeholder="例如：cat sprite、furniture"></label>
+      <label>素材網站<select id="resource-source"><option value="kenney">Kenney</option><option value="oga">OpenGameArt</option></select></label>
+      <button type="submit" class="icon-button" title="在新分頁搜尋" aria-label="在新分頁搜尋"><svg class="icon" aria-hidden="true"><use href="#icon-external-link"></use></svg></button>
+    </form></details>
+  </div>
+  <div class="drawer-footer"><button id="settings-cancel">取消</button><button id="settings-apply" class="primary">套用主題</button></div>
+</dialog>
+<dialog id="restore-dialog" aria-labelledby="restore-title">
+  <div class="drawer-head"><h2 id="restore-title">全部復原</h2><button id="restore-close" class="icon-button" title="關閉" aria-label="關閉"><svg class="icon" aria-hidden="true"><use href="#icon-x"></use></svg></button></div>
+  <div class="drawer-content">
+    <p class="muted">逐支檢查每一支 session（orchestrator 除外），先<b>預覽</b>分類與理由，勾選後再<b>執行</b>。
+      執行時伺服器會<b>重新分類一次</b>，跟預覽不一樣的那幾支會被拒絕並說明。
+      動作只有兩種：被閒置回收的 <code>orch.sh --respawn</code>、中途斷線的 <code>dispatch.sh --wake</code>（帶固定的續跑訊息）。
+      不會刪除、不會強制。</p>
+    <p id="restore-stamp" class="muted" role="status"></p>
+    <div id="restore-errors" class="restore-errors" role="alert"></div>
+    <div id="restore-groups"></div>
+  </div>
+  <div class="drawer-footer"><span id="restore-summary" class="restore-summary" role="status"></span>
+    <button id="restore-refresh">重新預覽</button><button id="restore-run" class="primary" disabled>執行勾選的動作</button></div>
+</dialog>
+<div id="import">
+  <button onclick="closeImport()">關閉</button>
+  <h1 style="font-size:15px;margin:8px 0 2px">＋ 匯入你自己的東西</h1>
+  <div class="muted">寫進 <code>~/.cat-cafe-panel/worlds/</code>，<b>不會動到內建的素材</b>。
+    圖檔一律用 <code>&lt;img&gt;</code> 載入——所以 SVG 裡的 script 不會執行，CSS 動畫可以。</div>
+  <p style="display:flex;gap:6px;margin:10px 0">
+    <button class="imp-tab on" data-tab="actor">🐾 角色</button>
+    <button class="imp-tab" data-tab="prop">🪑 擺設</button>
+    <button class="imp-tab" data-tab="scene">🏠 背景</button></p>
+
+  <!-- ── 角色 ───────────────────────────────────────── -->
+  <div id="imp-actor">
+    <div class="row">
+      <span><label>id（網址與資料夾名）</label><input type="text" id="ia-id" placeholder="my-cat"></span>
+      <span><label>顯示名稱</label><input type="text" id="ia-label" placeholder="我的貓"></span>
+    </div>
+    <h2>每個動作一張圖</h2>
+    <div class="muted">沒給圖的動作會退到 <code>default</code>；連 <code>default</code> 都沒有時
+      面板會退到內建的軟軟貓，<b>不會開天窗</b>。</div>
+    <div id="ia-frames"></div>
+    <p><button id="ia-add" style="font-size:11px;padding:3px 8px">＋ 再一個動作</button></p>
+
+    <h2>身分色項圈</h2>
+    <div class="muted"><b>這一項不能省。</b>圖檔角色沒有毛色，而毛色是這個面板唯一
+      「一眼分得出誰是誰」的東西，所以面板在圖上疊一條項圈。
+      下面四個數字是相對於角色框的百分比——把它挪到你這張圖的脖子上。</div>
+    <div class="row">
+      <span><label>x</label><input type="number" id="ia-cx" value="50" step="1"></span>
+      <span><label>y</label><input type="number" id="ia-cy" value="74" step="1"></span>
+      <span><label>寬</label><input type="number" id="ia-cw" value="40" step="1"></span>
+      <span><label>高</label><input type="number" id="ia-ch" value="11" step="1"></span>
+    </div>
+    <p class="muted" style="margin:8px 0 4px">預覽（四個不同身分，木地板底色）：</p>
+    <div id="imp-preview"></div>
+    <p style="margin-top:12px"><label style="display:inline"><input type="checkbox" id="ia-over"> 覆蓋我先前匯入的同 id</label></p>
+    <p><button id="ia-go">匯入角色</button></p>
+    <div class="imp-msg" id="ia-msg"></div>
+  </div>
+
+  <!-- ── 擺設 ───────────────────────────────────────── -->
+  <div id="imp-prop" hidden>
+    <div class="muted">擺設是「一組」不是「一個」（<code>props.json</code> 一個檔裝全部），
+      而內建那組是 repo 檔案。所以第一次匯入會<b>先把目前這組複製成你自己的一組</b>，
+      再把新東西加進去。</div>
+    <label>要加進哪一組</label><select id="ip-set"></select>
+    <div id="ip-newset">
+      <div class="row">
+        <span><label>新組的 id</label><input type="text" id="ip-setid" placeholder="my-cafe"></span>
+        <span><label>從哪一組複製</label><select id="ip-from"></select></span>
+      </div>
+    </div>
+    <h2>這個擺設</h2>
+    <div class="row">
+      <span><label>id</label><input type="text" id="ip-id" placeholder="fish-tank"></span>
+      <span><label>名牌文字</label><input type="text" id="ip-label" placeholder="魚缸"></span>
+    </div>
+    <label>圖檔</label><input type="file" id="ip-file" accept=".svg,.png,.gif,.webp,.jpg,.jpeg">
+    <div class="row">
+      <span><label>x %</label><input type="number" id="ip-x" value="46" step="1"></span>
+      <span><label>y %</label><input type="number" id="ip-y" value="70" step="1"></span>
+      <span><label>寬 px</label><input type="number" id="ip-w" value="56" step="2"></span>
+      <span><label>高 px</label><input type="number" id="ip-h" value="56" step="2"></span>
+      <span><label>z</label><input type="number" id="ip-z" value="0" step="1"></span>
+    </div>
+    <h2>它提供什麼互動</h2>
+    <div class="muted">留空＝<b>純裝飾</b>，這是正當選項。湊一個互動出來會讓
+      「畫面上每一隻貓在做什麼都說得出來源」失效。</div>
+    <div class="row">
+      <span><label>動作名（例：bathing）</label><input type="text" id="ip-action" placeholder=""></span>
+      <span><label>座位偏移 dx / dy</label>
+        <span class="row"><input type="number" id="ip-dx" value="0" step="1">
+        <input type="number" id="ip-dy" value="4" step="1"></span></span>
+    </div>
+    <p style="margin-top:12px"><button id="ip-go">匯入擺設</button></p>
+    <div class="imp-msg" id="ip-msg"></div>
+  </div>
+
+  <!-- ── 背景 ───────────────────────────────────────── -->
+  <div id="imp-scene" hidden>
+    <div class="row">
+      <span><label>id</label><input type="text" id="is-id" placeholder="my-room"></span>
+      <span><label>顯示名稱</label><input type="text" id="is-label" placeholder="我的房間"></span>
+    </div>
+    <label>背景圖</label><input type="file" id="is-file" accept=".svg,.png,.gif,.webp,.jpg,.jpeg">
+    <label>從哪個場景複製邊界與遊蕩點</label><select id="is-from"></select>
+    <div class="muted">遊蕩點決定了「工作中但沒在用擺設」的貓站在哪，
+      也就是<b>半個畫面有沒有人</b>。換了背景通常要跟著調——改
+      <code>~/.cat-cafe-panel/worlds/scenes/&lt;id&gt;/scene.json</code> 的 <code>roam</code>。</div>
+    <p style="margin-top:12px"><label style="display:inline"><input type="checkbox" id="is-over"> 覆蓋我先前匯入的同 id</label></p>
+    <p><button id="is-go">匯入背景</button></p>
+    <div class="imp-msg" id="is-msg"></div>
+  </div>
+</div>
+<!-- 四層。載入順序：底層先。全部由同一台本機服務吐出，沒有外部相依。 -->
+<script src="/js/escape.js"></script><!-- HTML 跳脫的唯一一份實作，要先載 -->
+<script src="/js/confirm.js"></script><!-- 頁內確認框（取代 confirm()） -->
+<script src="/js/external.js"></script><!-- 外部連結的唯一出口 -->
+<script src="/js/actions.js"></script>
+<script src="/js/actors-vector.js"></script>
+<script src="/js/appearance.js"></script>
+<script src="/js/props-vector.js"></script>
+<script src="/js/world.js"></script>
+<script src="/js/stage.js"></script>
+<script src="/js/notes.js"></script>
+<script src="/js/orch.js"></script><!-- orchestrator 入口（見 panel_orch.py） -->
+<script src="/js/right-term.js"></script><!-- 右欄常駐終端 -->
+<script src="/js/prefs.js"></script><!-- 字級倍率與配色（淺／深／跟隨系統） -->
+<script src="/js/splitter.js"></script><!-- 舞台／右欄分隔線 -->
+<script src="/js/session-remove.js"></script>
+<script src="/js/restore.js"></script>
+<script src="/js/close-sweep.js"></script><!-- 結案盤點 -->
+<script src="/js/progress.js"></script>
+<script src="/js/change-flow.js"></script>
+<script src="/js/decisions.js"></script><!-- 決策收件匣（ADR-0021） -->
+<script src="/js/tracking.js"></script>
+<script src="/js/slack.js"></script><!-- 訊息檢視（Slack 唯讀；PANEL_SLACK=1 才會出現） -->
+<script>
+const TOKEN = "__TOKEN__";
+// 層級**由伺服器看對方 IP 決定**（panel.py do_GET）。"local" 以外一律當遠端層。
+const LAYER_RAW = "__LAYER__";
+const LAYER = LAYER_RAW === 'local' ? 'local' : 'remote';
+// 嵌入式終端跑在**另一個 origin**（見 term.py 開頭）。空字串＝面板啟動時用 PANEL_TERMINAL=0 關閉，
+// 或這是遠端層（伺服器根本不給 port）。
+const TERM_PORT = "__TERM_PORT__";
+// 右欄畫不畫終端：兩個條件都由伺服器給的值決定，不是 CSS 藏起來。
+const TERM_LIVE = LAYER === 'local' && !!TERM_PORT;
+// 同時終端上限（term_pty.MAX_TERMS，伺服器寫進來）。右欄的 worker 分頁數由它算，不在前端寫死。
+const TERM_MAX = Number("__TERM_MAX__");
+// autoconnect 只是「請求」：准不准由 term.py 看 id 在不在 orchestrator 登記檔（TERMINAL.md §2.6）。
+// wake（2026-09-22）＝人點了頂列的 orchestrator 那一格、同意叫醒它；同樣只是請求，term.py 判定。
+function termUrl(id, autoconnect, wake){
+  if (!TERM_LIVE || !/^[0-9a-f]{8}$/.test(id)) return '';
+  return location.protocol + '//' + location.hostname + ':' + TERM_PORT + '/term?id=' + id
+    + (autoconnect ? '&autoconnect=1' + (wake ? '&wake=1' : '') : '');
+}
+// shell 分頁上限（term_pty.SHELL_MAX＝PANEL_SHELL_MAX，伺服器寫進來）。與 TERM_MAX 分開算。
+const SHELL_MAX = Number("__SHELL_MAX__");
+// 右欄「＋ Terminal」：網址只多一個「請求自動連線」（跑什麼、在哪、帶什麼 env 由 term_pty.py 決定）。
+function shellUrl(autoconnect){
+  return TERM_LIVE ? location.protocol + '//' + location.hostname + ':' + TERM_PORT + '/term?shell=1' + (autoconnect ? '&autoconnect=1' : '') : '';
+}
+/* ── 顯示偏好：字級倍率與配色（js/prefs.js，ADR-0019）────────────────────
+   建立時只設 CSS 變數（--ui-zoom／data-color-scheme），不叫回呼——那時 RIGHT 與 SPLIT
+   都還沒建好。第一次同步在下面 SPLIT 建好之後自己做一次。 */
+const PREFS = PanelPrefs.create({
+  onScale: scale => {
+    if (RIGHT) RIGHT.setFontScale(scale);   // 終端的 xterm fontSize 跟著（postMessage）
+    SPLIT.refresh();                        // 右欄寬要照新的倍率重新夾一次
+    requestAnimationFrame(fitStage);        // 舞台可用空間變了
+    syncPrefButtons();
+  },
+  onScheme: resolved => {
+    // 終端頁在另一個 origin，看不到 <html data-color-scheme>；送**解析過的** light|dark 過去。
+    if (RIGHT) RIGHT.setColorScheme(resolved);
+    syncPrefButtons();
+  }
+});
+/* 兩組按鈕的 aria-pressed 是**從 PREFS 讀回來**畫的，不是按下去時各自記一份——
+   「跟隨系統」在系統換色時也會重畫，那一次沒有人按任何按鈕。 */
+function syncPrefButtons(){
+  for (const b of document.querySelectorAll('[data-font-scale]'))
+    b.setAttribute('aria-pressed', String(Number(b.dataset.fontScale) === PREFS.scale()));
+  // **屬性名不能是 data-color-scheme**：那個名字已經被 <html data-color-scheme> 用掉了，
+  // querySelectorAll 會連根元素一起選到，於是三顆按鈕永遠只有一顆對得上（實測踩過）。
+  for (const b of document.querySelectorAll('[data-scheme]'))
+    b.setAttribute('aria-pressed', String(b.dataset.scheme === PREFS.scheme()));
+}
+document.getElementById('app-shell').addEventListener('click', e => {
+  const f = e.target.closest('[data-font-scale]');
+  if (f) { PREFS.setScale(Number(f.dataset.fontScale)); return; }
+  const c = e.target.closest('[data-scheme]');
+  if (c) PREFS.setScheme(c.dataset.scheme);
+});
+const APPEARANCE_MENU = document.getElementById('appearance-menu');
+document.addEventListener('click', e => {
+  if (APPEARANCE_MENU.open && !APPEARANCE_MENU.contains(e.target)) APPEARANCE_MENU.open = false;
+});
+const RIGHT = TERM_LIVE ? RightTerm.create({
+  tabsEl: document.getElementById('rt-tabs'), framesEl: document.getElementById('rt-frames'),
+  emptyEl: document.getElementById('rt-empty'), noticeEl: document.getElementById('rt-notice'),
+  termUrl, shellUrl, maxTerms: TERM_MAX, maxShells: SHELL_MAX, onPick: onTabPick}) : null;
+// 舞台／右欄之間的分隔線（js/splitter.js）：寬度記在 localStorage，斷點只當沒有記住值時的預設。
+const SPLIT = PanelSplitter.create({layout: document.querySelector('.work-layout'),
+  handle: document.getElementById('rt-split'), onChange: () => requestAnimationFrame(fitStage),
+  zoom: () => PREFS.scale()});
+/* **沒有 reserved**（2026-09-17 合併 codex/layout-ux）：任務動態改成 overlay 之後，
+   它疊在工作區上、不佔 grid 欄位，版面寬度一個 px 都沒被它吃掉。這時候還傳 reserved
+   會把「不存在的一格」從右欄寬裡扣掉——開著動態拖曳就會整整偏掉一個抽屜寬，
+   正好是 540f641 當初要修的那個 bug 的鏡像。原本的 feedWidth() 因此一併移除（沒有其他呼叫端）。
+   js/splitter.js 的 reserved 能力、onMove 裡的 `- reserved()` 與 tests/splitter.cjs 的
+   對照測試都保留著：哪天真的又多一個實體欄位，傳進去就會生效。
+
+   zoom 要留：字級倍率跟動態那一格無關，130% 底下不除掉它分隔線照樣會跳（ADR-0019）。 */
+syncPrefButtons();
+if (RIGHT) { RIGHT.setFontScale(PREFS.scale()); RIGHT.setColorScheme(PREFS.resolved()); }   // 右欄建好之後補一次目前的外觀
+/* js/tracking.js 開關 overlay 時發這個事件（它自己已經設好 body[data-feed]）。
+   grid 尺寸不變，這裡只記下 Esc 該關誰。 */
+document.addEventListener('panel:feed', e => {
+  panelStack(e.detail && e.detail.open ? 'open' : 'close', 'feed');
+});
+/* Esc 關的是哪一塊（2026-09-16 起動態與詳情可以同時開著）：
+   1. 焦點在哪一塊裡就關哪一塊——這是絕大多數情況，而且看得出因果。
+   2. 焦點兩塊都不在（例：剛按完一顆會被重畫掉的按鈕）就關**最後打開**的那一塊。
+   關掉其中一塊不會動到另一塊。 */
+let PANEL_STACK = [];
+function panelStack(op, which){
+  PANEL_STACK = PANEL_STACK.filter(x => x !== which);
+  if (op === 'open') PANEL_STACK.push(which);
+}
+function setRightOpen(open){
+  document.body.dataset.rterm = open ? 'open' : 'closed';
+  document.getElementById('rterm-toggle').setAttribute('aria-pressed', String(open));
+  if (!open && RIGHT) RIGHT.releaseFocus();       // 焦點不能留在一個看不見的 iframe 裡
+  if (open) SPLIT.refresh();                      // 展開：回到記住的寬度（期間視窗可能縮放過）
+  requestAnimationFrame(fitStage);
+}
+// 點權限 chip／詳情抽屜：右欄切到那一支（Leon 2026-09-14 裁示，取代開新視窗）。
+// 新開的分頁第一次打開會請求自動連線；准不准由 term.py 判定此刻行程在跑（2026-09-15 Leon 追加）。
+function openTerm(id, label){
+  if (!RIGHT) return;
+  const k = window.__last && (window.__last.cats || []).find(x => x.id === id);
+  setRightOpen(true);
+  RIGHT.switchTo(id, label || (k && (k.name || k.id)) || id, !!k && operationalState(k) === 'blocked');
+}
+/* 任務 → 分頁（待處理橫條、任務列表那一列、舞台上的貓）：照舊打開詳情抽屜；那一支**已有**右欄分頁就切過去
+   （右欄收合就展開），沒有就不動。焦點留在抽屜（RIGHT.reveal 不給焦點）。 */
+function openTask(k){
+  openDetail(k);
+  if (RIGHT && RIGHT.reveal(k.id)) setRightOpen(true);
+}
+/* 分頁 → 任務（人點了分頁才會叫到這裡，見 js/right-term.js activate）。
+   worker：開那一支的詳情並捲到「任務動態」，焦點還給終端；orchestrator 與 shell：左邊不動
+   （orchestrator 不在板上，沒有詳情可以開；它原本會展開的右欄狀態區已於 2026-09-16 移除）。
+   這裡用 openDetail 而不是 openTask：從分頁來的不再回頭切分頁。 */
+function onTabPick(tab){
+  if (tab.kind !== 'worker') return;
+  const k = window.__last && (window.__last.cats || []).find(x => x.id === tab.id);
+  if (!k) return;
+  openDetail(k);
+  const sec = document.getElementById('d-tracking');
+  if (sec && sec.scrollIntoView) sec.scrollIntoView({block: 'start'});
+  RIGHT.focusActive();
+}
+let CUR = null, POLL = null;
+PanelExternal.init();                                     // 外部連結：js/external.js
+PanelNotes.init({token: TOKEN});
+PanelDecisions.init({token: TOKEN});
+PanelRemove.init({token: TOKEN, onDone: () => tick()});   // claude rm：js/session-remove.js
+PanelRestore.init({token: TOKEN, onDone: () => tick()});  // 全部復原：js/restore.js
+PanelCloseSweep.init({token: TOKEN, onDone: () => tick()});  // 結案盤點：js/close-sweep.js
+document.getElementById('rterm-toggle').onclick = () => setRightOpen(document.body.dataset.rterm === 'closed');
+if (!TERM_LIVE) {
+  // 沒有終端的右欄：拿掉 iframe 容器與連線對象列（不是藏起來），換成「跟 orchestrator 說話」＋唯讀權限清單。
+  document.getElementById('rt-frames').remove();
+  document.getElementById('rt-tabs').remove();
+  document.getElementById('rt-notice').remove();
+  document.getElementById('rt-remote').hidden = false;
+  document.getElementById('rt-remote-why').textContent = LAYER === 'remote'
+    ? '這是遠端層（不是本機來源），這裡不畫終端。權限請到電腦上核可：核可一定要在終端裡按，別的 session 送的訊息不算核可。'
+    : '面板啟動時用 PANEL_TERMINAL=0 關閉了嵌入式終端。移除這個設定並重啟面板，或到電腦上的終端機核可。';
+}
+// 右欄第一格常駐誰：js/orch.js 問 /api/orch/primary，伺服器挑人（panel_orch.pick_primary）。
+// **這是 RIGHT.setOrchestrator 的唯一呼叫點**——沒有它右欄第一格就沒有 id 可用。
+// 空字串＝面板啟動時 PANEL_ORCH_ENTRY=0，那時伺服器也不放行自動連線（見 panel.py）。
+const ORCH_ENTRY = "__ORCH_ENTRY__";
+if (ORCH_ENTRY) {
+  PanelOrch.init({token: TOKEN,
+    // 說話框只在沒有終端時畫（遠端層／PANEL_TERMINAL=0）：有終端就在終端裡直接打字。
+    sayEl: TERM_LIVE ? null : document.getElementById('rt-orch-say'),
+    // 頂列「現任是哪一支、活著嗎」：不管有沒有終端都畫。可不可點由 js/orch.js 判定（title 講原因）。
+    // 點它：活著＝切到那一格；這一輪做完（wake）＝右欄第一格切到它並 attach（會叫醒它，2026-09-22）。
+    whoEl: document.getElementById('orch-who'),
+    onWho: it => {
+      setRightOpen(true);
+      if (!RIGHT) return;
+      if (it.wake) RIGHT.wakeOrchestrator(it);
+      else RIGHT.reveal(it.id);
+    },
+    // 未讀數跟說話框解耦：有終端時說話框不存在，計數不能跟著消失（2026-09-20 累積 3 則沒人知道）
+    badgeEl: document.getElementById('orch-inbox-badge'),
+    onPrimary: (it, why, data) => {
+      if (RIGHT) RIGHT.setOrchestrator(it);
+      // 沒有可常駐的：講伺服器給的理由（例如「登記的 orchestrator 都已結束」），不 attach 死掉的 id。
+      // 下一步只寫做得到的：現任只是做完一輪＝點頂列那一格；其餘情況面板上沒有入口（權限 chip 只開 worker）。
+      const empty = document.getElementById('rt-empty');
+      if (empty && !it) empty.textContent = (why || '登記檔裡沒有可以常駐的 orchestrator')
+        + (data && data.current && data.presence === 'idle' && data.attachable === true
+          ? '。要接上它：點上方頂列「orchestrator ' + data.current + '」那一格。'
+          : '。worker 的終端：點上方橫條的權限 chip。');
+    }});
+} else {
+  document.getElementById('orch-who').remove();
+  const say = document.getElementById('rt-orch-say');
+  if (say && say.previousElementSibling) say.previousElementSibling.remove();   // 「跟 orchestrator 說話」標題
+  if (say) say.remove();
+  const empty = document.getElementById('rt-empty');
+  if (empty) empty.textContent = 'orchestrator 入口已關閉（PANEL_ORCH_ENTRY=0）。worker 的終端：點上方橫條的權限 chip。';
+}
+
+/* ── 四層的接線 ────────────────────────────────────────────────
+ * 這個檔案現在只做兩件事：把後端狀態餵進四層，把四層吐出來的東西放進 DOM。
+ *
+ *   js/actions.js       (a) session 狀態 → 抽象動作         不碰 SVG／座標
+ *   js/actors-vector.js (b) 內建向量角色
+ *   js/appearance.js    (b) 抽象動作 → 外觀（圖檔優先）      不碰 session／座標
+ *   js/props-vector.js  (c) 內建擺設美術
+ *   js/world.js         (c) 載入三份 manifest 並驗證
+ *   js/stage.js         (c) 誰去用哪個擺設、站在哪            不碰 SVG
+ *
+ * **下面不應該再出現任何 SVG 字串、硬編座標、或「離某個點多近」的判斷。**
+ * 那三樣東西以前都在這裡，而它們正是「換一隻角色要改 render」的原因。
+ */
+const A = Actions;
+let WORLD = null, CATALOG = null, WORLD_ERRORS = [];
+let expandCollapsed = false;
+
+/* 使用者選了哪一組角色／擺設／場景／關係。存在 localStorage，
+ * 因為這是個人偏好，不是狀態——重整之後應該還是同一間店。 */
+const PICK_KEY = 'workroom-style-pick';
+const TRIO = ['chiikawa-motion-v1','hachiware-motion-v1','usagi-motion-v1'];
+const DEFAULT_PICK = {actor:'pocket-chibi', props:'pocket', scene:'pocket', relations:'pocket', actorMode:'single', actorPool:TRIO};
+function loadPick(){
+  let saved = {};
+  try{ saved = JSON.parse(localStorage.getItem(PICK_KEY) || '{}'); }catch(e){}
+  /* 網址參數蓋過存檔。這樣「?actor=classic-cat」可以直接分享一個組合，
+     也讓截圖驗證不用先去動 localStorage。 */
+  const q = new URLSearchParams(location.search), fromUrl = {};
+  ['actor','props','scene','relations','actorMode'].forEach(k => {
+    const v = q.get(k); if (v) fromUrl[k] = v;
+  });
+  return Object.assign({}, DEFAULT_PICK, saved, fromUrl);
+}
+function savePick(p){ try{ localStorage.setItem(PICK_KEY, JSON.stringify(p)); }catch(e){} }
+let PICK = loadPick();
+const ACTOR_KEY = 'workroom-task-actors-v1';
+function loadActorPreferences(){
+  try {
+    const data = JSON.parse(localStorage.getItem(ACTOR_KEY) || '{}');
+    const clean = value => Object.fromEntries(Object.entries(value && typeof value === 'object' && !Array.isArray(value) ? value : {}).filter(([id, actor]) => id && typeof actor === 'string'));
+    return {automatic:clean(data.automatic), overrides:clean(data.overrides)};
+  } catch(e) { return {automatic:{}, overrides:{}}; }
+}
+let ACTOR_PREFS = loadActorPreferences(), ACTOR_DEFS = {}, ACTIVE_ASSIGNMENTS = {};
+function saveActorPreferences(){
+  try { localStorage.setItem(ACTOR_KEY, JSON.stringify(ACTOR_PREFS)); }
+  catch(e) { document.getElementById('actor-save-status').textContent = '瀏覽器無法儲存角色設定，關閉頁面後可能重設。'; }
+}
+function mixedPool(){
+  return (Array.isArray(PICK.actorPool) ? PICK.actorPool : TRIO).filter(id => ACTOR_DEFS[id]);
+}
+function actorForTask(task){
+  const override = Object.hasOwn(ACTOR_PREFS.overrides, task.id) && ACTOR_PREFS.overrides[task.id];
+  if (ACTOR_DEFS[override]) return ACTOR_DEFS[override];
+  return PICK.actorMode === 'mixed' && ACTOR_DEFS[ACTIVE_ASSIGNMENTS[task.id]] || WORLD.actor;
+}
+
+function set(id,text,bad){const e=document.getElementById(id);e.textContent=text;
+  e.className=bad?'bad':'ok';}
+/* 跳脫只有一份實作，在 js/escape.js（契約與「它擋不住什麼」寫在那支檔頭）。
+   這裡留一個同名的短別名，呼叫端一個字都不用改。 */
+const esc = PanelEscape.esc;
+
+/* The panel has two complementary views of the same snapshot. The focus space is
+ * spatial; the work list is intentionally dense. Neither gets to invent state. */
+const OP_STATE_LABEL = {working:'工作中', waiting:'等你回覆', blocked:'等待授權',
+  delivered:'交件待看', stopped:'已停止', closed:'已結案', unknown:'狀態未知'};
+function operationalState(k){
+  if (k.pose === 'sign') return 'blocked';
+  return k.group || 'unknown';
+}
+/* 「在等什麼」那一句。waiting／delivered 的 note 是面板寫的固定文字（「有問題要問」「交件了，等你看…」），
+   原本排在 detail 前面，於是每支 worker 自己寫的那句摘要（「awaiting schema choice (A vs B)」）永遠被蓋掉，
+   要知道 N 支在等什麼就得開關抽屜 N 次（注意力研究 R4）。這兩群改成 detail 優先；
+   其他群的 note 帶有 detail 沒有的資訊（例：stopped 的「被 --wake 停下」），照舊。
+   detail 是 worker 的自由文字：只給人掃，不要在它上面建任何判斷。 */
+const DETAIL_FIRST = new Set(['waiting', 'delivered']);
+function stateMeta(k){
+  const said = (k.says || []).filter(Boolean).slice(-1)[0];
+  if (said) return said;
+  if (DETAIL_FIRST.has(k.group) && k.detail) return k.detail;
+  return k.note || k.detail || '尚無最近訊息';
+}
+/* 交了 NEXT_ACTION.json 的（panel_next_action.py）：`next_action.py check` 的判定。**只標，面板不執行**——
+   ready 的由 orchestrator 依常駐授權跑。這一格回答的是「這支是在等一個機械動作，還是在等你判斷」（研究 R2）。
+   三態分開講：卡住（前提查得到而且不成立）≠ 驗不動（驗證器讀不到）。checking（背景還沒跑完）不講。
+   刻意不用 risk 樣式：這是狀態不是警報。 */
+const NEXT_ACTION_TEXT = {
+  ready: n => '下一步已驗：' + n.actions.join('、') + '（orchestrator 執行）',
+  blocked: n => '下一步卡在 ' + n.failed.join('、'),
+  unknown: n => '下一步驗不動' + (n.unknown && n.unknown.length ? '：' + n.unknown.join('、') : ''),
+};
+function evidenceMeta(k){
+  const na = k.next_action, say = na && NEXT_ACTION_TEXT[na.verdict];
+  if (say) return {text: say({actions: na.actions || [], failed: na.failed || [], unknown: na.unknown || []}), risk:false};
+  if (k.failed && !k.failed.recovered) return {text:'近期錯誤', risk:true};
+  if (k.risk && (k.risk[0] || k.risk[1])) return {text:'有未提交或未推送內容', risk:true};
+  if (operationalState(k) === 'delivered') return {text:'尚待驗收', risk:false};
+  return {text:'已取得執行狀態', risk:false};
+}
+/* 背景喚醒（panel.py 的 waking）：registry 說沒動、行程表或 transcript 說在跑。
+   族群已經被後端搬進 working，這裡只把「為什麼它在工作中」講出來——
+   不然「registry 明明寫 stopped」跟「面板說在工作」看起來像面板錯了。 */
+function stateLabel(k){
+  return k.waking ? '工作中・背景喚醒' : OP_STATE_LABEL[operationalState(k)];
+}
+// 橫條每類最多幾顆 chip，多的收成「+N 查看全部」（→ 任務列表檢視，已套好篩選）。
+const CHIP_LIMIT = {blocked: 6, waiting: 4, delivered: 3, working: 3};
+function queueChip(k){
+  const state = operationalState(k);
+  // 權限類、而且右欄有終端：整顆 chip 是「右欄切到這一支」。其餘（含遠端層）照舊打開詳情。
+  const toTerm = state === 'blocked' && TERM_LIVE;
+  return '<button class="qchip '+state+'" '+(toTerm ? 'data-term-id' : 'data-queue-id')+'="'+esc(k.id)+'"'
+    + ' title="'+esc((k.name||k.id)+' · '+stateMeta(k))+'">'
+    + '<span class="state-dot"></span><span class="queue-title">'+esc(k.name||k.id)+'</span>'
+    + '<span class="queue-badge'+(k.waking?' waking':'')+'">'+esc(stateLabel(k))+'</span>'
+    + (toTerm ? '<span class="queue-term" aria-hidden="true">▸</span>' : '')
+    + '</button>';
+}
+function fillChips(id, items, state){
+  const more = items.length - CHIP_LIMIT[state];
+  document.getElementById(id).innerHTML = items.slice(0, CHIP_LIMIT[state]).map(queueChip).join('')
+    + (more > 0 ? '<button class="qmore" data-show-group="'+state+'">+'+more+' 查看全部</button>' : '');
+}
+/* 沒有終端的右欄（遠端層／PANEL_TERMINAL=0）：權限清單**唯讀**。textContent 組，不經 innerHTML。 */
+function renderPermList(blocked){
+  const box = document.getElementById('rt-perms');
+  if (!box || TERM_LIVE) return;
+  box.textContent = '';
+  if (!blocked.length) {
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = '目前沒有等核可的 session。';
+    box.append(p);
+    return;
+  }
+  blocked.forEach(k => {
+    const row = document.createElement('div'); row.className = 'rt-perm'; row.dataset.id = k.id;
+    const who = document.createElement('b'); who.textContent = (k.name || k.id) + '（' + k.id + '）';
+    const tool = document.createElement('code'); tool.textContent = k.pending_tool || '（讀不到它在等哪一次工具呼叫）';
+    const hint = document.createElement('span'); hint.className = 'muted'; hint.textContent = '到電腦上核可';
+    row.append(who, tool, hint);
+    box.append(row);
+  });
+}
+function renderOperationalViews(s){
+  const cats = (s.cats || []).slice();
+  const focus = document.activeElement;
+  const focusKey = focus && focus.dataset && (focus.dataset.queueId ? ['queueId', focus.dataset.queueId]
+    : focus.dataset.termId ? ['termId', focus.dataset.termId]
+    : focus.dataset.workId ? ['workId', focus.dataset.workId] : null);
+  const attention = cats.filter(k => ['waiting','blocked'].includes(operationalState(k)));
+  const blocked = attention.filter(k => operationalState(k) === 'blocked');
+  const waiting = attention.filter(k => operationalState(k) === 'waiting');
+  const delivered = cats.filter(k => operationalState(k) === 'delivered');
+  const active = cats.filter(k => operationalState(k) === 'working');
+  fillChips('blocked-list', blocked, 'blocked');
+  fillChips('attention-list', waiting, 'waiting');
+  fillChips('review-list', delivered, 'delivered');
+  fillChips('active-list', active, 'working');
+  renderPermList(blocked);
+  // 右欄分頁上的標題與「⚠ 等權限」跟著 state 走（orchestrator 不在板上，它那格不受影響）
+  if (RIGHT) RIGHT.setMeta(Object.fromEntries(cats.map(k => [k.id,
+    {label: k.name || k.id, waiting: operationalState(k) === 'blocked'}])));
+  document.getElementById('blocked-count').textContent = blocked.length;
+  document.getElementById('attention-count').textContent = waiting.length;
+  document.getElementById('review-count').textContent = delivered.length;
+  document.getElementById('active-count').textContent = active.length;
+  document.getElementById('queue-summary').textContent = attention.length + ' 待回覆 / ' + delivered.length + ' 待看';
+  document.getElementById('nav-attention').textContent = attention.length;
+  document.getElementById('nav-all').textContent = cats.length;
+  const order = {blocked:0, waiting:1, delivered:2, working:3, stopped:4, closed:5};
+  const search = document.getElementById('work-search').value.trim().toLocaleLowerCase();
+  const filter = document.getElementById('work-filter').value;
+  const rows = cats.filter(k => (!filter || (filter === 'attention'
+    ? ['waiting','blocked'].includes(operationalState(k)) : operationalState(k) === filter))
+    && (!search || [k.name,k.id,k.by,stateMeta(k)].join(' ').toLocaleLowerCase().includes(search)))
+    .sort((a,b) => (order[operationalState(a)] ?? 9) - (order[operationalState(b)] ?? 9)
+      || String(a.name||a.id).localeCompare(String(b.name||b.id)));
+  document.getElementById('list-summary').textContent = rows.length + ' / ' + cats.length + ' 項任務';
+  document.getElementById('work-table-body').innerHTML = rows.map(k => {
+    const state = operationalState(k), evidence = evidenceMeta(k);
+    return '<tr data-row-id="'+esc(k.id)+'"><td><button class="table-title" data-work-id="'+esc(k.id)+'">'+esc(k.name||k.id)
+      + '</button><span class="table-sub">'+esc(k.id)+'</span></td><td><span class="status-cell"><i class="status-dot '+state+'"></i>'
+      + '<span'+(k.waking?' class="waking"':'')+'>'+esc(stateLabel(k))+'</span></span></td><td>'+esc(stateMeta(k))+'</td><td>'
+      + esc(k.by || '未指定')+'</td><td><span class="evidence'+(evidence.risk?' risk':'')+'">'
+      + esc(evidence.text)+'</span></td></tr>';
+  }).join('') || '<tr><td colspan="5">沒有符合條件的任務。</td></tr>';
+  markInbox(cats);
+  if (focusKey) {
+    const match = [...document.querySelectorAll('[data-queue-id],[data-work-id],[data-term-id]')]
+      .find(el => el.dataset[focusKey[0]] === focusKey[1]);
+    if (match) match.focus({preventScroll:true});
+  }
+}
+function setView(view){
+  document.body.dataset.view = view;
+  if (view === 'list') document.body.dataset.expanded = 'false';
+  /* 訊息檢視換掉的是舞台那一格，而 #detail 就住在那一格上（grid-area:main）。
+     不關掉的話它會浮在訊息上面，而且看起來像是「那個對話的詳情」。
+     動態那一格（feed）與右欄終端（rt）是別的格子，**刻意不動**。 */
+  if ((view === 'msgs' || view === 'decisions') && typeof closeDetail === 'function'
+      && document.getElementById('detail').classList.contains('on')) closeDetail();
+  document.querySelectorAll('[data-view-select]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.viewSelect === view)));
+  document.getElementById('expand-toggle').setAttribute('aria-pressed', String(document.body.dataset.expanded === 'true'));
+  syncStatusStrip();
+  requestAnimationFrame(fitStage);
+}
+document.querySelectorAll('[data-view-select]').forEach(el => el.onclick = () => setView(el.dataset.viewSelect));
+function closeStatusDetails(except){
+  document.querySelectorAll('.status-strip details[open]').forEach(el => { if (el !== except) el.open = false; });
+}
+const STATUS_STRIP_KEY = 'workroom-status-strip-v1';
+let statusStripPreference = 'open';
+try {
+  const savedStatusStrip = localStorage.getItem(STATUS_STRIP_KEY);
+  if (savedStatusStrip === 'open' || savedStatusStrip === 'closed') statusStripPreference = savedStatusStrip;
+} catch(e) {}
+function syncStatusStrip(){
+  const strip = document.getElementById('status-strip');
+  const compact = document.getElementById('status-compact');
+  const toggle = document.getElementById('status-toggle');
+  const visible = statusStripPreference === 'open' && document.body.dataset.expanded !== 'true';
+  strip.hidden = !visible;
+  compact.hidden = visible || document.body.dataset.expanded === 'true';
+  document.body.dataset.status = visible ? 'open' : 'closed';
+  toggle.setAttribute('aria-expanded', String(visible));
+  const label = visible ? '收合狀態列' : '展開狀態列';
+  toggle.title = label;
+  toggle.setAttribute('aria-label', label);
+  if (!visible) closeStatusDetails();
+  requestAnimationFrame(fitStage);
+}
+document.getElementById('status-toggle').onclick = () => {
+  const open = document.getElementById('status-strip').hidden;
+  statusStripPreference = open ? 'open' : 'closed';
+  try { localStorage.setItem(STATUS_STRIP_KEY, statusStripPreference); } catch(e) {}
+  if (open && document.body.dataset.expanded === 'true') {
+    document.body.dataset.expanded = 'false';
+    document.getElementById('expand-toggle').setAttribute('aria-pressed', 'false');
+    document.getElementById('queue-toggle').setAttribute('aria-pressed', String(document.body.dataset.queue === 'open'));
+  }
+  syncStatusStrip();
+};
+syncStatusStrip();
+document.querySelectorAll('[data-status-open]').forEach(el => el.onclick = () => {
+  statusStripPreference = 'open';
+  try { localStorage.setItem(STATUS_STRIP_KEY, statusStripPreference); } catch(e) {}
+  syncStatusStrip();
+  const target = document.getElementById(el.dataset.statusOpen);
+  if (target && target.tagName === 'DETAILS') target.open = true;
+});
+document.querySelectorAll('.status-strip>details').forEach(el => el.addEventListener('toggle', () => {
+  if (el.open) closeStatusDetails(el);
+}));
+document.addEventListener('click', e => { if (!e.target.closest('.status-strip>details,[data-status-open]')) closeStatusDetails(); });
+['work-search','work-filter'].forEach(id => document.getElementById(id).addEventListener('input', () => {
+  if (window.__last) renderOperationalViews(window.__last);
+}));
+document.addEventListener('click', e => {
+  const termBtn = e.target.closest('[data-term-id]');
+  if (termBtn) { openTerm(termBtn.dataset.termId); return; }
+  const target = e.target.closest('[data-queue-id],[data-work-id],[data-row-id]');
+  if (target && window.__last) {
+    const id = target.dataset.queueId || target.dataset.workId || target.dataset.rowId;
+    const k = window.__last.cats.find(x => x.id === id);
+    if (k) openTask(k);
+  }
+  const more = e.target.closest('[data-show-group]');
+  if (more) {
+    document.getElementById('work-search').value = '';
+    document.getElementById('work-filter').value = more.dataset.showGroup;
+    setView('list');
+    if (window.__last) renderOperationalViews(window.__last);
+  }
+});
+function fitStage(){
+  const viewport = document.getElementById('stage-viewport');
+  if (!viewport.clientWidth || !viewport.clientHeight) return;
+  const scale = Math.min(viewport.clientWidth / 1100, viewport.clientHeight / 720, 1.4);
+  const frame = document.getElementById('stage-frame');
+  frame.style.width = 1100 * scale + 'px';
+  frame.style.height = 720 * scale + 'px';
+  frame.style.top = Math.max(0, (viewport.clientHeight - 720 * scale) / 2) + 'px';
+  document.getElementById('cafe').style.transform = 'scale('+scale+')';
+}
+new ResizeObserver(fitStage).observe(document.getElementById('stage-viewport'));
+document.getElementById('queue-toggle').onclick = e => {
+  const open = document.body.dataset.queue !== 'open';
+  document.body.dataset.queue = open ? 'open' : 'closed';
+  if (open) document.body.dataset.expanded = 'false';
+  e.currentTarget.setAttribute('aria-pressed', String(open));
+  document.getElementById('expand-toggle').setAttribute('aria-pressed', String(document.body.dataset.expanded === 'true'));
+  syncStatusStrip();
+};
+document.getElementById('expand-toggle').onclick = e => {
+  const expanded = document.body.dataset.expanded !== 'true';
+  document.body.dataset.expanded = String(expanded);
+  e.currentTarget.setAttribute('aria-pressed', String(expanded));
+  document.getElementById('queue-toggle').setAttribute('aria-pressed', String(!expanded && document.body.dataset.queue === 'open'));
+  syncStatusStrip();
+};
+document.getElementById('fullscreen-toggle').onclick = async () => {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch (e) { document.getElementById('stamp').textContent = '此瀏覽器未允許全螢幕，可使用展開工作區。'; }
+};
+document.addEventListener('fullscreenchange', () => {
+  const full = !!document.fullscreenElement, button = document.getElementById('fullscreen-toggle');
+  button.querySelector('use').setAttribute('href', full ? '#icon-minimize' : '#icon-maximize');
+  button.title = full ? '退出全螢幕' : '全螢幕';
+  button.setAttribute('aria-label', button.title);
+  fitStage();
+});
+
+let settingsOriginal = null;
+const THEME_PICKS = {
+  meadow:{actor:'chiikawa-motion-v1',props:'meadow',scene:'meadow',relations:'meadow'},
+  pocket:{actor:'pocket-chibi',props:'pocket',scene:'pocket',relations:'pocket'},
+  neo:{actor:'neo-cat',props:'neo',scene:'neo',relations:'neo'},
+  cafe:{actor:'soft-cat',props:'cafe',scene:'cafe',relations:'cafe'}
+};
+function settingsPreview(){
+  const el = document.getElementById('world-preview');
+  document.querySelectorAll('[name="world-theme"]').forEach(r => {
+    r.checked = Object.keys(THEME_PICKS[r.value]).every(k => PICK[k] === THEME_PICKS[r.value][k]);
+  });
+  document.getElementById('settings-error').textContent = WORLD_ERRORS.join('\n');
+  document.getElementById('settings-apply').disabled = !WORLD;
+  if (!WORLD) { el.textContent = '目前組合無法載入，請調整設定。'; return; }
+  const bg = WORLD.scene.background || {};
+  el.style.background = bg.image ? 'center/cover url("'+WORLD.scene.base+bg.image+'")' : bg.css || '#fff';
+  const actors = PICK.actorMode === 'mixed' ? mixedPool().map(id => ACTOR_DEFS[id]) : [WORLD.actor];
+  el.innerHTML = actors.slice(0,3).map((actor,i) => '<span class="preview-actor">'
+    + '<span class="preview-look">'+Appearance.drawActor(actor,['working','asking','idle'][i],'preview-'+i).html+'</span></span>').join('')
+    + '<span class="preview-caption">'+esc(PICK.actorMode === 'mixed' ? '混合角色 · '+actors.length+' 位' : WORLD.actor.label)+' / '+esc(WORLD.scene.label)+'</span>';
+  document.getElementById('settings-apply').disabled = PICK.actorMode === 'mixed' && !actors.length;
+}
+function openSettings(){
+  if (!CATALOG) { document.getElementById('stamp').textContent = '素材載入中，請稍候。'; return; }
+  settingsOriginal = {...PICK};
+  fillPickers(); settingsPreview();
+  document.getElementById('world-controls').showModal();
+  document.getElementById('world-toggle').setAttribute('aria-expanded','true');
+}
+function closeSettings(apply){
+  if (settingsOriginal && !apply) {
+    PICK = settingsOriginal; rebuildWorld();
+    if (window.__last) render(window.__last);
+  }
+  if (apply) {
+    savePick(PICK);
+    const url = new URL(location.href);
+    ['actor','props','scene','relations','actorMode'].forEach(key => url.searchParams.delete(key));
+    history.replaceState(null, '', url);
+  }
+  settingsOriginal = null;
+  if (apply && window.__last) render(window.__last);
+  document.getElementById('world-controls').close();
+  document.getElementById('world-toggle').setAttribute('aria-expanded','false');
+  document.getElementById('world-toggle').focus();
+}
+document.getElementById('world-toggle').onclick = openSettings;
+document.getElementById('settings-close').onclick = () => closeSettings(false);
+document.getElementById('settings-cancel').onclick = () => closeSettings(false);
+document.getElementById('settings-apply').onclick = () => closeSettings(true);
+document.getElementById('world-controls').addEventListener('cancel', e => {e.preventDefault();closeSettings(false);});
+document.querySelectorAll('[name="world-theme"]').forEach(r => r.onchange = () => {
+  PICK = {...PICK, ...THEME_PICKS[r.value]};
+  if (r.value === 'meadow') PICK = {...PICK, actorMode:'mixed', actorPool:TRIO.slice()};
+  fillPickers(); rebuildWorld(); settingsPreview();
+  if (window.__last) render(window.__last);
+});
+document.getElementById('resource-search').onsubmit = e => {
+  e.preventDefault();
+  const query = document.getElementById('resource-query').value.trim();
+  if (!query) return;
+  const kenney = document.getElementById('resource-source').value === 'kenney';
+  const url = new URL(kenney ? 'https://kenney.nl/assets' : 'https://opengameart.org/art-search');
+  url.searchParams.set(kenney ? 's' : 'keys',query);
+  PanelExternal.open(url.href);          // 外部連結的唯一出口：js/external.js
+};
+
+document.addEventListener('click', e => {
+  if (e.target && e.target.id === 'nest'){
+    if (['neo','pocket','meadow'].includes(PICK.relations)) {
+      document.getElementById('work-search').value = '';
+      document.getElementById('work-filter').value = 'stopped';
+      setView('list');
+      if (window.__last) renderOperationalViews(window.__last);
+      return;
+    }
+    expandCollapsed = !expandCollapsed;
+    if (window.__last) render(window.__last); }
+});
+
+/* ── 世界（角色／擺設／場景／關係）────────────────────────────── */
+
+async function loadCatalog(){
+  const j = await (await fetch('/api/world')).json();
+  CATALOG = j.catalog;
+  return j.errors || [];
+}
+
+function fillPickers(){
+  document.querySelectorAll('[name="actor-mode"]').forEach(r => {
+    r.checked = r.value === (PICK.actorMode === 'mixed' ? 'mixed' : 'single');
+    r.onchange = () => { PICK = {...PICK, actorMode:r.value}; fillPickers(); rebuildWorld(); settingsPreview(); if(window.__last) render(window.__last); };
+  });
+  document.getElementById('actor-pool-section').hidden = PICK.actorMode !== 'mixed';
+  const selectedPool = Array.isArray(PICK.actorPool) ? PICK.actorPool : TRIO;
+  document.getElementById('actor-pool').innerHTML = Object.values(CATALOG.actors).map(actor => '<label><input type="checkbox" value="'+esc(actor.id)+'"'+(selectedPool.includes(actor.id)?' checked':'')+'>'+esc(actor.label || actor.id)+'</label>').join('');
+  document.getElementById('actor-pool').onchange = () => {
+    PICK = {...PICK, actorPool:[...document.querySelectorAll('#actor-pool input:checked')].map(el => el.value)};
+    rebuildWorld(); settingsPreview(); if(window.__last) render(window.__last);
+  };
+  document.getElementById('pick-actor').closest('label').hidden = PICK.actorMode === 'mixed';
+  const kinds = [['actor','pick-actor','actors'], ['props','pick-props','props'],
+                 ['scene','pick-scene','scenes'], ['relations','pick-relations','relations']];
+  for (const [key, elId, bucket] of kinds){
+    const sel = document.getElementById(elId);
+    const items = CATALOG[bucket] || {};
+    const ids = Object.keys(items);
+    if (!ids.includes(PICK[key])) PICK[key] = ids[0];
+    /* 匯入的標「（自訂）」。這不是裝飾：內建素材與使用者素材的信任層級不同
+       （回應標頭都不一樣），畫面上分不出來就沒有人記得這件事。 */
+    sel.innerHTML = ids.map(id =>
+      '<option value="'+esc(id)+'"'+(id===PICK[key]?' selected':'')+'>'
+      + esc(items[id].label || id)
+      + (items[id].__source === 'imported' ? '（自訂）' : '') + '</option>').join('');
+    sel.onchange = () => { PICK[key] = sel.value; rebuildWorld();
+      if (settingsOriginal) settingsPreview(); else savePick(PICK);
+      if (window.__last) render(window.__last); };
+  }
+}
+
+function rebuildWorld(){
+  ACTOR_DEFS = Object.create(null);
+  Object.entries(CATALOG.actors).forEach(([id, raw]) => {
+    try { ACTOR_DEFS[id] = World.validateActor(raw, id); } catch(e) { /* Invalid optional actors are excluded from assignment. */ }
+  });
+  document.getElementById('actor-pool-status').textContent = mixedPool().length ? '' : '請至少選擇一位可用角色；目前暫用單一角色。';
+  const w = World.buildWorld(CATALOG, PICK);
+  WORLD_ERRORS = w.errors;
+  WORLD = (w.scene && w.props && w.relations && w.actor) ? w : null;
+  // 換世界＝整個舞台重畫。擺設的 DOM 要作廢，貓也要重新配位置。
+  const fx = document.getElementById('fixtures');
+  fx.dataset.key = ''; fx.innerHTML = '';
+  document.getElementById('cats').innerHTML = '';
+  applyScene();
+}
+
+/* 背景與地毯都是場景資料，不再寫死在 CSS 裡。 */
+function applyScene(){
+  const cafe = document.getElementById('cafe');
+  const rug = document.querySelector('.rug');
+  if (!WORLD || !WORLD.scene){ rug.style.display='none'; return; }
+  const bg = WORLD.scene.background || {};
+  cafe.dataset.theme = ['neo','pocket','meadow'].includes(PICK.scene) ? PICK.scene : 'custom';
+  document.body.dataset.world = PICK.scene;
+  document.body.dataset.skin = PICK.scene === 'neo' ? 'neo' : 'pocket';
+  document.querySelector('.theme-label').textContent = PICK.scene === 'pocket'
+    ? 'POCKET CHIBI / 21' : PICK.scene === 'meadow' ? 'CHIIKAWA / MEADOW' : PICK.scene === 'neo' ? 'NEO BRUTAL / 06' : 'CUSTOM WORLD';
+  document.querySelector('.brand-mark').innerHTML = ['pocket','meadow'].includes(PICK.scene)
+    ? Appearance.drawActor(WORLD.actor,'idle','brand-pocket').html : 'W';
+  document.getElementById('scene-title').textContent = WORLD.scene.label;
+  if (bg.image) cafe.style.background = 'center/cover no-repeat url("'
+    + (WORLD.scene.base||'') + bg.image + '")';
+  else if (bg.css) cafe.style.background = bg.css;
+  const r = WORLD.scene.rug;
+  if (r){ rug.style.display='block'; rug.style.left=r.x+'%'; rug.style.top=r.y+'%';
+    rug.style.width=r.w+'%'; rug.style.height=r.h+'%'; }
+  else rug.style.display='none';
+}
+
+function propArtHTML(prop){
+  if (prop.art.image)
+    return '<img src="'+esc((prop.base||'')+prop.art.image)+'" width="'+esc(prop.art.w||54)
+         + '" height="'+esc(prop.art.h||54)+'" alt="" draggable="false">';
+  const fn = PropArt.get(prop.art.vector);
+  return fn ? fn(prop.art) : '';
+}
+
+function drawProps(){
+  const fx = document.getElementById('fixtures');
+  const key = PICK.props + '|' + PICK.scene;
+  if (fx.dataset.key === key) return;          // 擺設不會每 4 秒變，不用重畫
+  /* x/y 有 js/world.js 的 isNum() 擋著，z 與 art.w/h **沒有**——
+     所以這裡照樣跳脫，不靠另一個檔的驗證來保證這一行安全。 */
+  fx.innerHTML = WORLD.props.list.map(p =>
+    '<div class="fixture" data-prop="'+esc(p.id)+'" style="left:'+esc(p.x)+'%;top:'+esc(p.y)+'%;z-index:'
+    + esc(p.z||0) + '">' + propArtHTML(p)
+    + (p.label ? '<div>'+esc(p.label)+'</div>' : '') + '</div>').join('');
+  fx.dataset.key = key;
+}
+
+/* ── 族群 ──────────────────────────────────────────────────────
+ * 族群名是後端的詞彙（panel.py 的 GROUPS），中文名是畫面的詞彙。
+ * 對照表只有這一張，跟 js/actions.js 的 POSE_TO_INTENT 同一個道理：
+ * 後端改字只改一個地方。 */
+const GROUP_LABEL = {working:'在工作', waiting:'等你回答', stopped:'被停下',
+                     delivered:'交件待看', closed:'已結案'};
+
+/* 這個場景收哪一群、**以及被擋在外面的有幾隻**。
+ *
+ * 第二件事才是這個丸子存在的理由。這一輪修的 bug 是「交件的貓從板子上消失」，
+ * 而修法本身（時間窗、場景只收某幾群）會製造出三種新的消失：
+ *   場外 —— 這個場景的 population 不收（切到夜間，交件的貓就不在了）
+ *   窗外 —— done 但超過 PANEL_DELIVERED_WINDOW_H，後端根本沒送出來
+ *   沒了 —— 帳本說已結案，但那支 session 已被 claude rm，畫不出來
+ * 三種都必須數得出來。**靜默截斷會被讀成「都看完了」**，那跟原本的 bug 是同一個。 */
+function scenePopulation(s, stage){
+  const el = document.getElementById('scene-pop');
+  const sc = WORLD.scene, g = s.groups || {};
+  const off = stage.offstage || [], hid = g.hidden || [], gone = g.missing || [];
+  const onStage = stage.placed.length + stage.hidden.length;
+
+  /* The metric is intentionally compact. The full account remains in its title so
+     * the overview stays scannable without hiding the off-stage or stale items. */
+  const bits = ['visible ' + onStage];
+  if (off.length) bits.push('off-stage ' + off.length);
+  if (hid.length) bits.push('older ' + hid.length);
+  if (gone.length) bits.push('missing ' + gone.length);
+  el.textContent = onStage;
+  document.getElementById('scope-summary').textContent = '場外 ' + off.length + ' / 較早 ' + hid.length + ' / 缺少 ' + gone.length;
+  el.className = 'pill' + (off.length || hid.length || gone.length ? '' : ' ok');
+
+  const lines = ['場景「' + sc.label + '」收：' + sc.population.join(' / ')
+    + (sc.populationDeclared ? '' : '（scene.json 沒宣告 population，用預設值）')];
+  if (off.length){
+    const by = {};
+    off.forEach(k => { by[k.group] = (by[k.group]||0) + 1; });
+    lines.push('', '場外（這個場景不收，換場景就看得到）：'
+      + Object.keys(by).map(k => (GROUP_LABEL[k]||k) + ' ' + by[k]).join('、'));
+  }
+  if (hid.length) lines.push('',
+    '窗外（交件超過 ' + g.window_h + ' 小時，後端沒送出來）共 ' + hid.length + ' 支：',
+    ...hid.slice(0,12).map(k => '  · ' + (k.name||k.id)
+      + (k.stale_h != null ? '（' + Math.round(k.stale_h) + 'h）' : '（算不出時間）')),
+    hid.length > 12 ? '  …還有 ' + (hid.length-12) + ' 支' : '',
+    '要看更早的：PANEL_DELIVERED_WINDOW_H=168 重開面板');
+  if (gone.length) lines.push('',
+    '帳本說已結案、但 session 已被 claude rm，畫不出來：' + gone.join(' '));
+  if (s.liveness_error) lines.push('',
+    '⚠️ 背景喚醒偵測失效（「沒有 ⏰」是不知道，不是沒有）：' + s.liveness_error);
+  el.title = lines.filter(x => x !== '').join('\n');
+  document.getElementById('scope-evidence').textContent = el.title;
+}
+
+/* ── 畫面 ──────────────────────────────────────────────────── */
+
+function render(s){
+  window.__last = s;
+  document.getElementById('stamp').textContent = '更新於 ' + s.at;
+  const c = s.capacity;
+  set('cap-worker', String(c.busy ?? '?'), false);
+  set('cap-load', (c.load ?? '?') + '×', c.load >= 1.2);
+  const over = c.max_awaiting && c.awaiting >= c.max_awaiting;
+  set('cap-wait', (c.awaiting ?? '?') + (c.max_awaiting ? ' / '+c.max_awaiting : ''), over);
+  set('cap-worker-compact', String(c.busy ?? '?'), false);
+  set('cap-load-compact', (c.load ?? '?') + '×', c.load >= 1.2);
+  set('cap-wait-compact', String(c.awaiting ?? '?'), over);
+  document.getElementById('resource-state').textContent = c.ok === false ? '容量受限' : c.ok === true ? '容量可用' : '狀態未知';
+  document.getElementById('resource-busy').textContent = c.busy ?? '–';
+  document.getElementById('resource-await').textContent = (c.awaiting ?? '–') + (c.max_awaiting ? ' / ' + c.max_awaiting : '');
+  document.getElementById('resource-reason').textContent = c.reason || '目前沒有額外的容量說明。';
+  renderOperationalViews(s);
+  refreshDetailInbox(s);
+  PanelNotes.renderOrphans(s);
+  PanelDecisions.names(s);
+
+  if (!WORLD){
+    // 驗不過就直接說是哪個檔的哪一條壞了，不要靜靜退化成空舞台。
+    return fail('世界載入失敗', WORLD_ERRORS.length ? WORLD_ERRORS.map(esc)
+      : ['worlds/ 底下沒有可用的角色／擺設／場景']);
+  }
+  drawProps();
+
+  const alive = s.cats.filter(Boolean);
+  ACTIVE_ASSIGNMENTS = PICK.actorMode === 'mixed'
+    ? World.assignActors(alive, mixedPool(), ACTOR_PREFS.automatic) : {};
+  if (PICK.actorMode === 'mixed' && !settingsOriginal && JSON.stringify(ACTIVE_ASSIGNMENTS) !== JSON.stringify(ACTOR_PREFS.automatic)) {
+    ACTOR_PREFS.automatic = ACTIVE_ASSIGNMENTS; saveActorPreferences();
+  }
+  const stage = Stage.resolveStage(alive, WORLD, {expandCollapsed, actorForSession:actorForTask});
+  scenePopulation(s, stage);
+
+  /* 收起來的那一群。牌子放在收合的那個擺設旁邊，不是浮在中間
+   * ——它代表的是那個位置的東西。 */
+  const nest = document.getElementById('nest');
+  if (stage.collapse && !stage.collapse.expanded){
+    nest.style.display = 'block';
+    nest.textContent = '💤 +' + stage.collapse.count + ' 隻在睡';
+    nest.title = stage.hidden.map(k => k.name || k.id).join('\n');
+  } else if (stage.collapse && stage.collapse.expanded){
+    nest.style.display = 'block';
+    nest.textContent = '💤 收起 ' + stage.collapse.count + ' 隻';
+    nest.title = '';
+  } else nest.style.display = 'none';
+
+  const box = document.getElementById('cats'); const seen = new Set();
+  stage.placed.forEach(spot => {
+    const k = spot.session;
+    seen.add(k.id);
+    let el = box.querySelector('[data-id="'+k.id+'"]');
+    if (!el){ el = document.createElement('div'); el.className='cat'; el.dataset.id=k.id;
+      el.tabIndex = 0; el.setAttribute('role', 'button');
+      el.style.left=spot.x+'%'; el.style.top=spot.y+'%'; box.appendChild(el); }
+
+    const look = Appearance.drawActor(spot.actor, spot.action, k.id);
+    el.dataset.actor = spot.actor.id;
+    const waiting = A.needsHuman(spot.intent);
+    const gated = spot.intent === A.ACTIONS.BLOCKED;
+
+    /* ❓／🔐 是**面板的狀態標記**，不是角色美術的一部分。
+     * 放在這裡而不是角色裡面，換皮才不用重畫這兩個字，
+     * 而且自訂的 GIF 角色不必自己準備問號也會有這個訊號。 */
+    const delivered = A.isDelivered(spot.intent);
+    /* ⏰＝背景喚醒：registry 說牠沒動，但牠在跑。跟一般工作中的貓分得開，
+       也跟睡著的分得開——後者正是這個標記要修的那個謊。 */
+    const mark = gated ? '🔐' : waiting ? '❓' : k.waking ? '⏰' : delivered ? '📬' : '';
+    const badges = (k.failed ? (k.failed.recovered?'🟡':'❌') : '')
+                 + (k.risk && (k.risk[0]||k.risk[1]) ? '🎒' : '');
+
+    el.classList.toggle('waiting', waiting);
+    el.classList.toggle('gated', gated);
+    /* 📬 而不是 ✅。**這隻貓沒有證明它做完了**——done 只代表 agent loop
+       正常結束（panel.py docstring ③ 的實測案例：done、34K tokens、零 commit），
+       所以標記只能說「有東西等你看」。🎒（未提交／未推）跟 ❌（近 48h 失敗過）
+       照樣掛在同一隻身上，那兩個才是拆穿自報的訊號。 */
+    el.classList.toggle('delivered', delivered);
+    el.style.left=spot.x+'%'; el.style.top=spot.y+'%';
+    el.style.transform = 'translate(-50%,-50%) scale('+(spot.scale || 1)+')';
+    el.setAttribute('aria-label', (k.name || k.id) + ' — ' + operationalState(k));
+    // 裝飾性的 say 只當 tooltip，**不進泡泡**——泡泡只放真的訊號。
+    el.title = spot.say || '';
+
+    /* 泡泡的內容只在**真的變了**才重畫。一直輪播會讓人以為有新進度，
+     * 那是假訊號——安靜代表牠還在做同一件事，那本身就是資訊。 */
+    const latest = (k.says || []).filter(Boolean).slice(-1)[0] || '';
+    const short = latest.length > 16 ? latest.slice(0, 16) + '…' : latest;
+    const old = el.querySelector('.bubble');
+    const same = old && old.dataset.full === latest;
+    /* 沒變的泡泡**整個節點**留在 DOM 裡：只清掉它以外的子節點，其餘部分接在後面。
+       原本是把 outerHTML 字串拼回去——每一輪都生一個新節點，`pop` 動畫跟著重跑，內容一字未變的泡泡
+       每次輪詢都「啵」一下（panel-verify-gaps 實測）。拔下來再插回去也不行：離開 DOM 動畫一樣重跑。 */
+    const keep = (old && latest && same) ? old : null;
+    [...el.childNodes].forEach(n => { if (n !== keep) n.remove(); });
+
+    const anim = [look.anim, spot.effect].filter(Boolean).join(' ');
+    el.insertAdjacentHTML('beforeend', ''
+      + (mark ? '<span class="mark">'+mark+'</span>' : '')
+      + '<span class="badge">'+badges+'</span>'
+      + (window.Tracking ? Tracking.catChip(k.id) : '')   // 任務追蹤的新動態牌子（js/tracking.js）
+      + '<div class="art '+anim+'">'+look.html+'</div>'
+      // coat.b 來自 manifest 的 coats（外部資料），而且這裡是 style 屬性值——要跳脫。
+      + '<div class="name" style="background:'+esc(look.coat.b)+'">'+esc(k.name||k.id)+'</div>');
+    if (latest && !keep){
+      const b = document.createElement('div');
+      b.className = 'bubble'; b.textContent = short; b.dataset.full = latest;
+      b.title = latest;
+      el.insertBefore(b, el.firstChild);
+    }
+    el.onclick = () => openTask(k);
+    el.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTask(k); }
+    };
+  });
+  [...box.children].forEach(el => { if (!seen.has(el.dataset.id)) el.remove(); });
+
+  applyDeepLink(s, stage);
+
+  /* 空畫面有兩種，講錯就等於騙人：
+     「一支 session 都沒有」與「有貓，但這個場景不收牠們」。
+     後者最會發生在剛切到已結案場景、而還沒有人按過「標記結案」的時候——
+     如果照樣顯示「店裡沒有貓」，人會以為面板壞了，或以為結案的單被弄丟了。 */
+  const em = document.getElementById('empty');
+  const onStage = stage.placed.length + stage.hidden.length;
+  if (!s.cats.length){ em.style.display='block';
+    em.innerHTML = '<b>店裡沒有貓</b><ul><li>後端有回應（不是壞掉），只是一支 session 都沒有</li>'
+      + '<li>派一支：<code>dispatch.sh &lt;slug&gt; &lt;name&gt; &lt;prompt檔&gt;</code></li></ul>';
+  } else if (!onStage){ em.style.display='block';
+    em.innerHTML = '<b>這個場景是空的，但貓沒有不見</b>'
+      + '<ul><li>「' + esc(WORLD.scene.label) + '」只收：<b>'
+      + esc(WORLD.scene.population.map(k => GROUP_LABEL[k]||k).join('、')) + '</b></li>'
+      + '<li>另外 ' + (stage.offstage||[]).length + ' 隻在別的族群，換場景（🏠）就看得到</li>'
+      + (WORLD.scene.population.indexOf('closed') >= 0
+          ? '<li>還沒有人按過「標記結案」。在任一隻的側邊欄按下去，牠就會走到這裡來</li>' : '')
+      + '</ul>';
+  } else em.style.display='none';
+}
+
+/* ── 從關係圖跳過來 ────────────────────────────────────────
+ * 形狀是 /#session=<id>。用 hash 而不是 query 的理由：hash 不會送到 server，
+ * 而這個 id 是外部輸入——面板的動作是封閉集合，多一個會進到 server 的參數
+ * 就多一個要防的東西。
+ *
+ * id 只拿來在**已經取得的** state 裡查找，絕不拿去組任何請求路徑。
+ * 格式也先擋一次：session id 在這個面板一律是 8 碼十六進位（panel.py 的 _valid_id
+ * 也是這樣定的），不長這樣就當作沒有。 */
+let DEEPLINK = { id: null, done: false };
+function readDeepLink(){
+  const m = /^#session=([0-9a-f]{6,12})$/.exec(location.hash || '');
+  return m ? m[1] : null;
+}
+function notice(title, html){
+  const el = document.getElementById('deeplink');
+  el.style.display = 'block';
+  el.innerHTML = '<b>' + title + '</b>' + html
+    + '<br><button onclick="this.parentElement.style.display=\'none\'">知道了</button>';
+}
+
+function applyDeepLink(s, stage){
+  if (DEEPLINK.done || !DEEPLINK.id) { DEEPLINK.done = true; return; }
+  const id = DEEPLINK.id;
+  /* 走到這裡代表 /api/state 已經回來了。**資料還沒到之前不要先開一個空的側邊欄**
+     ——那會讓人以為壞了。所以這個函式只從 render() 裡呼叫。 */
+  const cat = s.cats.find(k => k.id === id);
+  if (!cat){
+    DEEPLINK.done = true;
+    return notice('這支 session 已經不在店裡了',
+      '<code>' + esc(id) + '</code> 不在目前的名單上——可能已標記結案，'
+      + '或已經用 <code>claude rm</code> 刪掉。<br>'
+      + '安靜地什麼都不做，跟「點了沒反應」長得一樣，所以這裡明講。');
+  }
+  /* 牠在，只是被「+N 隻在睡」摺起來了。資料在、只是收合了，
+     所以先展開再開側邊欄——不然側邊欄講的那一隻在畫面上找不到。 */
+  if (!expandCollapsed && stage.hidden.some(k => k.id === id)){
+    expandCollapsed = true;
+    render(s);                 // 重畫一次，這次牠會在場上；done 仍是 false
+    return;
+  }
+  DEEPLINK.done = true;
+  openDetail(cat);
+  const el = document.querySelector('#cats [data-id="' + id + '"]');
+  if (el) el.classList.add('deeplinked');
+}
+
+function route(k){ return A.deliveryFor(k); }
+function describeRoute(k){
+  if (k.waking && route(k) === 'tell') return '牠正被背景喚醒（<code>--resume --print</code>）→ 訊息進 inbox。'
+    + '這條路徑的 Stop hook 會不會遞送<b>沒有驗證過</b>；不急的話等牠跑完、⏰ 消失後再送。'
+    + '（面板不會對牠再喚一次——同一個 session 會變成兩個行程。）';
+  if (k.waking) return '牠剛被背景喚醒過 → 送出時面板會先查行程表，<code>--resume</code> 還在跑就拒絕（避免兩個行程）';
+  return route(k)==='tell'
+  ? '牠正在工作 → 訊息進 inbox，牠<b>做完這一輪</b>才會看到（不打斷牠）'
+  : '牠停著 → 用 <code>dispatch.sh --wake</code> 接回<b>原本那一支</b>（同一個 id，約 15 秒），'
+    + '牠在背景回覆，回覆看下面的「完整紀錄」'; }
+/* ── 訊息還在等牠讀／看起來停了（panel_inbox.py）──────────────
+ * 後端只給計數與秒數，不給內容與路徑。新文字一律 textContent。 */
+function inboxCount(k){
+  const b = k && k.inbox;
+  const n = b && b.known ? Number(b.pending) : 0;
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+function waitedMinutes(secs){
+  const m = Math.round((Number(secs) || 0) / 60);
+  return m < 1 ? '不到 1 分' : m + ' 分';
+}
+function showInbox(k){
+  const n = inboxCount(k), line = document.getElementById('d-pending');
+  line.hidden = !n;
+  line.textContent = n ? '📨 ' + n + ' 則訊息等牠讀（已等 ' + waitedMinutes(k.inbox.oldest_age_s) + '）' : '';
+  const prog = document.getElementById('d-progress');
+  if (n && /^✅ 已投遞/.test(prog.textContent)) prog.textContent = '';   // 由 pending 接手
+  const stuck = !!(k.alive && k.alive.likely_stopped === true);
+  const canWake = stuck && LAYER === 'local';          // /api/wake 是本機層動作
+  document.getElementById('d-stuck').hidden = !stuck;
+  document.getElementById('d-stuck-wake').hidden = !canWake;
+  document.getElementById('d-stuck-text').textContent = stuck
+    ? '牠看起來停下了（' + waitedMinutes(k.alive.transcript_idle_s).replace(' 分', ' 分鐘') + '沒有動靜），訊息可能不會送達' : '';
+  document.getElementById('d-stuck-hint').textContent = canWake
+    ? '「叫醒並送出」會用上面輸入框目前的內容叫醒牠；舊訊息仍在 inbox，會在牠醒來後第一個回合結束時一起送達。'
+    : stuck ? '叫醒只能在本機層（這台電腦上的面板）操作。' : '';
+}
+/* 詳情開著時，每一輪輪詢用新資料更新這兩塊（抽屜其餘部分不重畫，免得清掉打到一半的字）。 */
+function refreshDetailInbox(s){
+  if (!CUR || !document.getElementById('detail').classList.contains('on')) return;
+  const fresh = (s.cats || []).find(x => x.id === CUR.id);
+  if (fresh) showInbox(fresh);
+}
+/* chip／任務列表的 📨N。chip 本體是既有的字串模板；標記在重畫後用 DOM 補上。 */
+function markInbox(cats){
+  const counts = new Map(cats.map(k => [k.id, inboxCount(k)]));
+  document.querySelectorAll('.qchip[data-queue-id],.qchip[data-term-id],.table-title[data-work-id]').forEach(el => {
+    const n = counts.get(el.dataset.queueId || el.dataset.termId || el.dataset.workId);
+    if (!n) return;
+    const tag = document.createElement('span');
+    tag.className = 'inbox-mark';
+    tag.textContent = '📨' + n;
+    tag.title = n + ' 則訊息等牠讀';
+    el.title = (el.title ? el.title + ' · ' : '') + tag.title;
+    el.append(tag);
+  });
+}
+function openDetail(k){
+  CUR = k;
+  const trigger = document.activeElement;
+  const workStatus = trigger && trigger.closest && trigger.closest('#work-status');
+  closeStatusDetails();
+  const actorSelect = document.getElementById('d-actor');
+  const override = Object.hasOwn(ACTOR_PREFS.overrides,k.id) ? ACTOR_PREFS.overrides[k.id] : '';
+  actorSelect.innerHTML = '<option value="">跟隨房間設定</option>' + Object.values(ACTOR_DEFS).map(actor => '<option value="'+esc(actor.id)+'">'+esc(actor.label || actor.id)+'</option>').join('');
+  actorSelect.value = ACTOR_DEFS[override] ? override : '';
+  document.getElementById('actor-save-status').textContent = override && !ACTOR_DEFS[override] ? '指定素材已無法使用，暫時跟隨房間設定。' : '';
+  document.getElementById('d-name').textContent = k.name || k.id;
+  document.getElementById('d-meta').textContent = k.id + ' · '
+    // 族群。它決定這隻貓出現在哪個場景，所以要講出來——
+    // 不然「我按了結案，牠不見了」跟「牠壞掉不見了」還是分不出來。
+    + (GROUP_LABEL[k.group] || k.group || '?') + (k.waking ? '（背景喚醒）' : '') + ' · '
+    + (k.tokens||0).toLocaleString() + ' tok'
+    // 派它的 orchestrator。v1/v2 共用同一個 fleet，這個欄位是唯一分得出來的地方。
+    // k.by 為 null＝意向書裡查無此筆（手動起的），**不要**猜成 v1。
+    + (k.by ? ' · 由 ' + k.by + ' 派' : '')
+    + (k.stale_h != null ? ' · 停滯 ' + k.stale_h.toFixed(0) + 'h' : '')
+    + (k.risk && (k.risk[0]||k.risk[1]) ? ' · 未提交 '+k.risk[0]+' / 未推 '+k.risk[1] : '');
+  document.getElementById('d-note').textContent = k.note || '';
+  document.getElementById('d-graph').href = '/graph#focus=' + encodeURIComponent(k.id);
+  document.getElementById('d-detail').textContent = k.detail || '（無）';
+  document.getElementById('d-how').innerHTML = describeRoute(k);
+  document.getElementById('d-progress').textContent = '';
+  showInbox(k);
+  document.getElementById('d-reply').style.display = 'none';
+  document.getElementById('d-hist').style.display = 'none';
+  document.getElementById('hist-body').innerHTML = '';
+  HIST = {oldest: null, more: true, loading: false};
+  document.getElementById('d-close-msg').textContent = '';
+  document.getElementById('d-term-row').hidden = !TERM_LIVE || k.group === 'closed';
+  if (POLL){ clearInterval(POLL); POLL = null; }
+  PanelNotes.show(k.id);           // 便條：自成一檔（js/notes.js）
+  if (window.Tracking) Tracking.showFor(k.id);   // 任務動態：自成一檔（js/tracking.js）
+  PanelRemove.show(k);
+  showRespawn(k);
+  const box = document.getElementById('detail');
+  if (!box.classList.contains('on')) DETAIL_RETURN = workStatus ? workStatus.querySelector('summary') : trigger;
+  box.classList.add('on');
+  panelStack('open', 'detail');
+  box.querySelector('.d-close').focus({preventScroll: true});
+}
+/* 關閉：焦點還給打開它的那個元素（chip、列表那一列、舞台上的貓）；那個元素已經被重畫掉就不硬塞。 */
+let DETAIL_RETURN = null;
+function closeDetail(){
+  PanelNotes.flush();
+  const box = document.getElementById('detail');
+  const wasOpen = box.classList.contains('on');
+  box.classList.remove('on');
+  panelStack('close', 'detail');
+  const back = sameTrigger(DETAIL_RETURN);
+  DETAIL_RETURN = null;
+  if (wasOpen && back && box.contains(document.activeElement)) back.focus({preventScroll: true});
+}
+// 橫條與列表每次輪詢都重畫（innerHTML），打開詳情的那顆按鈕可能已經換成新的一顆：照 data-* 找回同一支的那顆。
+function sameTrigger(el){
+  if (!el) return null;
+  if (el.isConnected) return el;
+  const d = el.dataset || {};
+  const key = d.queueId ? ['data-queue-id', d.queueId] : d.workId ? ['data-work-id', d.workId] : null;
+  return key ? document.querySelector('[' + key[0] + '="' + CSS.escape(key[1]) + '"]') : null;
+}
+document.addEventListener('keydown', e => {
+  /* 確認框那一類**強制回答**的 dialog 開著時 Esc 是它的；焦點在右欄終端 iframe 裡時鍵盤事件本來就到不了這裡。
+     #tracking-dialog 不算在內——2026-09-16 起它是 show()（非 modal）的一格版面，不是強制回答的東西，
+     它開著的時候詳情的 Esc 不能跟著失效（原本那條 `dialog[open]` 會把它一起算進去）。 */
+  if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]:not(#tracking-dialog)')) return;
+  const feed = document.getElementById('tracking-dialog'), detail = document.getElementById('detail');
+  const feedOn = !!(feed && feed.open), detailOn = detail.classList.contains('on');
+  const closeFeed = () => { if (window.Tracking) Tracking.close(); };
+  if (feedOn && feed.contains(document.activeElement)) return closeFeed();
+  if (detailOn && detail.contains(document.activeElement)) return closeDetail();
+  const last = PANEL_STACK.filter(x => x === 'feed' ? feedOn : detailOn).slice(-1)[0];
+  if (last === 'feed') closeFeed();
+  else if (last === 'detail') closeDetail();
+});
+
+/* ── 叫回（respawn）─────────────────────────────────────────
+ * 按鈕只在後端說 respawnable 時出現（沒有 pid、沒有 sessions 登記、沒有背景喚醒）。
+ * 檢查全在 orch.sh --respawn；**它回什麼就顯示什麼**，不改寫成「失敗」。
+ * 刻意沒有 --force 的按鈕。 */
+function showRespawn(k){
+  const box = document.getElementById('d-respawn-box'), proc = document.getElementById('d-proc');
+  box.hidden = !k.respawnable;
+  document.getElementById('d-respawn-meta').hidden = true;
+  document.getElementById('d-respawn-out').hidden = true;
+  const signals = k.proc || [];
+  proc.hidden = k.respawnable || k.group === 'working' || !signals.length;
+  proc.textContent = '沒有「叫回」按鈕：牠還有行程在跑 — ' + signals.join('；');
+}
+async function respawnAction(dryRun){
+  if (!CUR) return;
+  const k = CUR;
+  if (!dryRun && !await PanelConfirm.ask({
+        title: '叫回這一支？',
+        body: '要叫回「' + (k.name || k.id) + '」嗎？\n叫回後牠停在輸入框、不會自己做事；要交代工作請用「跟牠說話」。',
+        confirmLabel: '叫回', danger: true})) return;
+  const meta = document.getElementById('d-respawn-meta'), out = document.getElementById('d-respawn-out');
+  const buttons = [document.getElementById('d-respawn'), document.getElementById('d-respawn-check')];
+  buttons.forEach(b => { b.disabled = true; });
+  meta.hidden = false; meta.className = 'respawn-meta'; out.hidden = true;
+  meta.textContent = dryRun ? '檢查中…' : '叫回中…（orch.sh 會等最多約 60 秒，確認 pid 與 daemon.log）';
+  try{
+    const r = await fetch('/api/respawn', {method:'POST',
+      headers:{'Content-Type':'application/json','X-Panel-Token':TOKEN},
+      body: JSON.stringify({id: k.id, dry_run: dryRun})});
+    const j = await r.json();
+    if (!CUR || CUR.id !== k.id) return;
+    meta.className = 'respawn-meta' + (j.ok ? '' : ' bad');
+    meta.textContent = (j.ok ? '✅ ' : '⚠️ ') + (j.command ? j.command + ' → ' : '')
+      + (j.rc === undefined ? '沒有執行' : j.rc === null ? '逾時' : 'rc=' + j.rc);
+    out.hidden = false; out.textContent = j.message || j.error || ('HTTP ' + r.status + '（沒有輸出）');
+  }catch(e){
+    meta.className = 'respawn-meta bad'; meta.textContent = '⚠️ 連不上面板後端：' + (e.message || e);
+  }finally{
+    buttons.forEach(b => { b.disabled = false; });
+    if (!dryRun) tick();
+  }
+}
+document.getElementById('d-respawn-check').onclick = () => respawnAction(true);
+document.getElementById('d-respawn').onclick = () => respawnAction(false);
+document.getElementById('d-actor').onchange = e => {
+  if (!CUR) return;
+  if (e.target.value && ACTOR_DEFS[e.target.value]) ACTOR_PREFS.overrides[CUR.id] = e.target.value;
+  else delete ACTOR_PREFS.overrides[CUR.id];
+  document.getElementById('actor-save-status').textContent = '';
+  saveActorPreferences();
+  if (window.__last) render(window.__last);
+};
+async function pollReply(job){
+  const j = await (await fetch('/api/reply?job=' + encodeURIComponent(job))).json();
+  const prog = document.getElementById('d-progress'), out = document.getElementById('d-reply');
+  if (j.state === 'running'){
+    prog.innerHTML = '⏳ 接回中…已 ' + (j.elapsed||0) + ' 秒<br><span style="opacity:.7">'
+      + 'dispatch.sh 會先停下牠、等 12 秒再接回同一支（太快接會分岔出複本）</span>';
+    return;
+  }
+  clearInterval(POLL); POLL = null;
+  prog.textContent = (j.state==='done' ? '✅ 已接回（' + j.secs + ' 秒），牠在背景回覆——看「完整紀錄」'
+    : '⚠️ 沒有接回') + (j.rc != null ? '（dispatch.sh --wake rc=' + j.rc + '）' : '');
+  out.style.display='block'; out.textContent = j.text || '（無內容）';
+}
+document.getElementById('d-send').onclick = async () => {
+  if (!CUR) return;
+  const text = document.getElementById('d-text').value.trim();
+  if (!text){ document.getElementById('d-progress').textContent = '訊息是空的'; return; }
+  const path = route(CUR);
+  document.getElementById('d-reply').style.display='none';
+  document.getElementById('d-progress').textContent = '送出中…';
+  const j = await (await fetch('/api/'+path, {method:'POST',
+    headers:{'Content-Type':'application/json','X-Panel-Token':TOKEN},
+    body: JSON.stringify({id: CUR.id, text})})).json();
+  if (path === 'tell'){
+    document.getElementById('d-progress').textContent = (j.ok?'✅ ':'⚠️ ') + j.message;
+    if (j.ok){ document.getElementById('d-text').value = ''; tick(); }   // 下一輪就由「📨 等牠讀」接手
+    return;
+  }
+  followWake(j);
+};
+function followWake(j){
+  if (!j.ok){ document.getElementById('d-progress').textContent = '⚠️ ' + (j.message||'失敗'); return; }
+  document.getElementById('d-text').value = '';
+  if (POLL) clearInterval(POLL);
+  pollReply(j.job); POLL = setInterval(() => pollReply(j.job), 2000);
+}
+/* 「叫醒並送出」：看起來停了的那隻，用輸入框目前的內容走 /api/wake。舊訊息不讀出來（內容不出伺服器）。 */
+document.getElementById('d-stuck-wake').onclick = async () => {
+  if (!CUR || LAYER !== 'local') return;
+  const text = document.getElementById('d-text').value.trim();
+  const prog = document.getElementById('d-progress');
+  if (!text){ prog.textContent = '先在上面的輸入框寫要跟牠說的話，再按「叫醒並送出」'; return; }
+  document.getElementById('d-reply').style.display = 'none';
+  prog.textContent = '叫醒中…（舊訊息仍在 inbox，牠醒來後第一個回合結束時一起送達）';
+  try{
+    followWake(await (await fetch('/api/wake', {method:'POST',
+      headers:{'Content-Type':'application/json','X-Panel-Token':TOKEN},
+      body: JSON.stringify({id: CUR.id, text})})).json());
+  }catch(e){
+    prog.textContent = '⚠️ 連不上面板後端：' + (e.message || e);
+  }
+};
+// 抽屜蓋在右欄上面：切過去之後把抽屜關掉，終端才看得到。
+document.getElementById('d-term').onclick = () => { if (CUR) { const id = CUR.id; closeDetail(); openTerm(id); } };
+document.getElementById('d-attach').onclick = async () => {
+  if (!CUR) return;
+  const j = await (await fetch('/api/attach', {method:'POST',
+    headers:{'Content-Type':'application/json','X-Panel-Token':TOKEN},
+    body: JSON.stringify({id: CUR.id})})).json();
+  document.getElementById('d-note').textContent = j.message;
+};
+
+let HIST = {oldest: null, more: true, loading: false};
+
+// 把 markdown 的程式碼圍籬轉成可複製的區塊。**只處理圍籬**，不做完整 markdown——
+// 這裡要的是「能把片段抓出去用」，不是排版。
+// 迷你 markdown。**刻意只做 Claude Code 畫面上看得到的那幾種**：
+// 標題、粗體、行內程式碼、清單、引言、表格、圍籬。
+// 不做完整 markdown——這裡的目的是讀得懂，不是排版引擎。
+function md(src){
+  const lines = String(src).split('\n');
+  let out = '', list = null, tbl = null;
+  const inline = t => esc(t)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    // data-external：交給 js/external.js 的委派開，Tauri 時只要改那一個點
+    .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" data-external>$1</a>');
+  const closeList = () => { if (list){ out += '</' + list + '>'; list = null; } };
+  const closeTbl = () => { if (tbl){ out += '</table>'; tbl = null; } };
+  for (const raw of lines){
+    const t = raw.trim();
+    if (/^\|.*\|$/.test(t)){
+      const cells = t.slice(1, -1).split('|').map(c => c.trim());
+      if (/^[-: ]+$/.test(cells.join(''))) continue;      // 對齊列
+      closeList();
+      if (!tbl){ out += '<table>'; tbl = 'th'; }
+      const tag = tbl === 'th' ? 'th' : 'td'; tbl = 'td';
+      out += '<tr>' + cells.map(c => `<${tag}>${inline(c)}</${tag}>`).join('') + '</tr>';
+      continue;
+    }
+    closeTbl();
+    let m;
+    if ((m = t.match(/^(#{1,6})\s+(.*)$/))){ closeList(); out += `<h3>${inline(m[2])}</h3>`; }
+    else if ((m = t.match(/^[-*]\s+(.*)$/))){
+      if (list !== 'ul'){ closeList(); out += '<ul>'; list = 'ul'; }
+      out += `<li>${inline(m[1])}</li>`;
+    }
+    else if ((m = t.match(/^\d+[.)]\s+(.*)$/))){
+      if (list !== 'ol'){ closeList(); out += '<ol>'; list = 'ol'; }
+      out += `<li>${inline(m[1])}</li>`;
+    }
+    else if ((m = t.match(/^>\s?(.*)$/))){ closeList(); out += `<blockquote>${inline(m[1])}</blockquote>`; }
+    else if (!t){ closeList(); out += '<div style="height:.45em"></div>'; }
+    else { closeList(); out += `<div>${inline(t)}</div>`; }
+  }
+  closeList(); closeTbl();
+  return out;
+}
+
+function renderBody(text){
+  const parts = String(text).split(/```/);
+  return parts.map((seg, i) => {
+    if (i % 2 === 0) return md(seg);
+    const nl = seg.indexOf('\n');
+    const code = nl >= 0 ? seg.slice(nl + 1) : seg;
+    return '<div class="code"><button class="copy">複製</button><pre>' + esc(code) + '</pre></div>';
+  }).join('');
+}
+
+function renderMsg(m){
+  const who = m.role === 'user' ? '你' : '🐱';
+  const tools = (m.tools || []).map(t =>
+    `<div class="tool"><b>${esc(t.name)}</b><span>${esc(t.arg)}</span></div>`).join('');
+  return `<div class="msg ${m.role}">
+      <div class="who">${who} <span class="ts">${esc(m.ts)}</span></div>
+      ${m.text ? '<div class="body">' + renderBody(m.text) + '</div>' : ''}
+      ${tools}</div>`;
+}
+
+async function loadHistory(){
+  if (!CUR || HIST.loading || !HIST.more) return;
+  HIST.loading = true;
+  const box = document.getElementById('d-hist'), body = document.getElementById('hist-body');
+  const top = document.getElementById('hist-top');
+  box.style.display = 'block';
+  top.textContent = '載入中…';
+  const first = (HIST.oldest == null);
+  const prevH = box.scrollHeight;
+  try{
+    const u = '/api/history?id=' + encodeURIComponent(CUR.id)
+            + (HIST.oldest != null ? '&before=' + HIST.oldest : '');
+    const j = await (await fetch(u)).json();
+    const ms = j.messages || [];
+    if (!ms.length && HIST.oldest == null){ top.textContent = '（讀不到紀錄）'; HIST.more = false; return; }
+    // 往上插入：舊的接在最前面，捲動位置要補回去，否則會跳
+    body.insertAdjacentHTML('afterbegin', ms.map(renderMsg).join(''));
+    HIST.oldest = j.oldest_idx;
+    HIST.more = j.has_more;
+    top.innerHTML = j.has_more
+      ? '↑ 往上捲載入更早的　<button id="hist-more" style="font-size:10.5px;padding:1px 7px">載入更早</button>'
+      : (j.truncated_at_source ? '（已到快取起點；更早的沒有載入）' : '（已經是最早的）');
+    // 第一次載入要停在**最新**那則（最下面），之後往上捲才是「看更早的」。
+    // 第一版停在頂端＝一打開就在最舊的位置，往上捲什麼都不會發生
+    // ——而且看起來像壞掉（2026-09-07 測出來的）。
+    if (first) box.scrollTop = box.scrollHeight;
+    else box.scrollTop += box.scrollHeight - prevH;   // 往上插入後補回捲動位置，避免跳動
+  }catch(e){ top.textContent = '讀取失敗：' + e; }
+  finally{ HIST.loading = false; }
+}
+
+document.getElementById('d-hist-btn').onclick = () => { HIST = {oldest:null, more:true, loading:false};
+  document.getElementById('hist-body').innerHTML = ''; loadHistory(); };
+
+// 捲到頂端就載入更早的。**同時保留一個明確按鈕**——
+// 內容若短到不能捲，scroll 事件永遠不會來，那時只有按鈕救得了。
+document.getElementById('d-hist').addEventListener('scroll', e => {
+  if (e.target.scrollTop < 40) loadHistory();
+});
+document.getElementById('d-hist').addEventListener('click', e => {
+  if (e.target.id === 'hist-more') loadHistory();
+});
+
+// 複製鈕（事件委派：內容是動態插入的）
+document.getElementById('d-hist').addEventListener('click', async e => {
+  if (!e.target.classList.contains('copy')) return;
+  const code = e.target.parentElement.querySelector('pre').textContent;
+  try{ await navigator.clipboard.writeText(code); e.target.textContent = '已複製'; }
+  catch(err){ e.target.textContent = '複製失敗'; }
+  setTimeout(() => { e.target.textContent = '複製'; }, 1400);
+});
+
+/* id 要在按下去的當下就抓住：確認框是非同步的，等使用者按確定的期間 CUR 可能已經換人，
+   拿 CUR.id 會停到別隻身上。 */
+async function endAction(path, id){
+  if (!id) return;
+  const j = await (await fetch(path, {method:'POST',
+    headers:{'Content-Type':'application/json','X-Panel-Token':TOKEN},
+    body: JSON.stringify({id})})).json();
+  document.getElementById('d-close-msg').textContent = (j.ok?'✅ ':'⚠️ ') + j.message;
+  tick();
+}
+document.getElementById('d-close').onclick = () => endAction('/api/close', CUR && CUR.id);
+document.getElementById('d-stop').onclick = async () => {
+  if (!CUR) return;
+  const k = CUR;
+  if (await PanelConfirm.ask({
+        title: '停止這一支？',
+        body: '要停止「' + (k.name||k.id) + '」嗎？\nworktree 與 job state 會保留，之後可用 --wake 繼續。',
+        confirmLabel: '停止', danger: true}))
+    endAction('/api/stop', k.id);
+};
+
+function fail(title, lines){
+  const em = document.getElementById('empty'); em.style.display='block';
+  em.innerHTML = '<b>'+title+'</b><ul>' + lines.map(l=>'<li>'+l+'</li>').join('') + '</ul>';
+}
+async function tick(){
+  if (location.protocol === 'file:'){
+    document.getElementById('stamp').textContent = '⚠️ 用 file:// 開的';
+    return fail('這是直接開檔案，沒有後端',
+      ['貓是後端算出來的，<code>file://</code> 拿不到 <code>/api/state</code>',
+       '請改開 <b><code>http://127.0.0.1:8787/</code></b>']);
+  }
+  try{
+    const r = await fetch('/api/state');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    render(await r.json());
+  }catch(e){
+    document.getElementById('stamp').textContent = '⚠️ 讀不到';
+    fail('連不上後端', ['錯誤：<code>'+esc(String(e.message||e))+'</code>',
+      '面板服務可能沒在跑 → <code>dispatch.sh --panel</code>']);
+  }
+}
+/* 先把世界載起來再開始輪詢。順序不能反——
+   render() 需要 WORLD 才知道擺設在哪、誰去用什麼。 */
+async function boot(){
+  DEEPLINK.id = readDeepLink();
+  if (location.protocol === 'file:'){ tick(); return; }
+  try{
+    const errs = await loadCatalog();
+    fillPickers();
+    rebuildWorld();
+    WORLD_ERRORS = errs.concat(WORLD_ERRORS);
+    if (WORLD_ERRORS.length) console.warn('世界載入警告：', WORLD_ERRORS);
+    warnIndistinct();
+  }catch(e){
+    WORLD = null; WORLD_ERRORS = ['讀不到 /api/world：' + (e.message || e)];
+  }
+  tick(); setInterval(tick, 4000);
+}
+
+/* 「宣告了新互動但畫出來跟預設一樣」的檢查搬進 js/world.js 了——
+   它屬於驗證層，而且搬過去之後 dev-preview.html 才斷言得到。 */
+function warnIndistinct(){
+  const dull = World.indistinctActions(WORLD);
+  if (dull.length)
+    console.warn('這些動作沒有專屬外觀，畫出來會跟預設姿勢一樣：' + dull.join(', '));
+  window.__dullActions = dull;
+}
+/* ── 匯入 ──────────────────────────────────────────────────────
+ * 這一段只做三件事：收表單、把檔案讀成 base64、POST。
+ * **不產生 manifest**——那由伺服器做（panel_import.py 開頭寫了理由：
+ * fallback / identity / coats 三個不變量交給使用者寫，寫錯的症狀是
+ * 「整個世界載不進來」或「畫面上八隻長得一模一樣」）。
+ *
+ * 也**不內嵌任何使用者的 SVG**。預覽走的是 Appearance.drawActor()，
+ * 而它對 sprite 角色輸出的是 <img src>——與場上那條路完全同一條。
+ */
+const IMPORT_ACTIONS = ['default','working','asking','blocked','sleeping',
+                        'drinking','eating','playing','scratching','sniffing',
+                        'basking','hiding'];
+
+function openImport(){
+  if (document.getElementById('world-controls').open) closeSettings(false);
+  document.getElementById('import').classList.add('on'); fillImportPickers();
+}
+/* `?import=1` 直接展開匯入抽屜。與 `?actor=…` 同一個用途：讓截圖驗證
+   不用先去模擬點擊，也讓「打開匯入」這件事分享得出去。 */
+if (new URLSearchParams(location.search).get('import'))
+  window.addEventListener('load', () => setTimeout(openImport, 60));
+function closeImport(){ document.getElementById('import').classList.remove('on'); }
+document.getElementById('open-import').onclick = openImport;
+
+document.querySelectorAll('.imp-tab').forEach(btn => btn.onclick = () => {
+  document.querySelectorAll('.imp-tab').forEach(b => b.classList.toggle('on', b === btn));
+  ['actor','prop','scene'].forEach(t =>
+    document.getElementById('imp-' + t).hidden = (t !== btn.dataset.tab));
+});
+
+function fillImportPickers(){
+  const opts = (bucket, onlyUser) => Object.keys(CATALOG[bucket] || {})
+    .filter(id => !onlyUser || CATALOG[bucket][id].__source === 'imported')
+    .map(id => '<option value="'+esc(id)+'">'+esc(CATALOG[bucket][id].label||id)+'</option>').join('');
+  document.getElementById('ip-from').innerHTML = opts('props', false);
+  document.getElementById('is-from').innerHTML = opts('scenes', false);
+  const mine = opts('props', true);
+  document.getElementById('ip-set').innerHTML =
+    '<option value="">＋ 建立一組新的自訂擺設</option>' + mine;
+  document.getElementById('ip-set').onchange = () =>
+    document.getElementById('ip-newset').hidden = !!document.getElementById('ip-set').value;
+  document.getElementById('ip-newset').hidden = false;
+}
+
+/* FileReader → base64。**不送檔名**：伺服器自己產生檔名（frame-<action>.<ext>），
+   所以 client 送來的檔名根本沒有被讀到的機會——這比「把 ../ 濾掉」乾淨。 */
+function readAsset(input){
+  const f = input.files && input.files[0];
+  if (!f) return Promise.resolve(null);
+  const ext = (f.name.split('.').pop() || '').toLowerCase();
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onerror = () => rej(new Error('讀不到 ' + f.name));
+    r.onload = () => res({ext, data: String(r.result).split(',')[1] || '', _name: f.name});
+    r.readAsDataURL(f);
+  });
+}
+
+function addFrameRow(action){
+  const wrap = document.getElementById('ia-frames');
+  const div = document.createElement('div');
+  div.className = 'imp-frame';
+  div.innerHTML = '<select>' + IMPORT_ACTIONS.map(a =>
+      '<option'+(a===action?' selected':'')+'>'+a+'</option>').join('') + '</select>'
+    + '<input type="file" accept=".svg,.png,.gif,.webp,.jpg,.jpeg">'
+    + '<button style="font-size:11px;padding:2px 7px">✕</button>';
+  div.querySelector('button').onclick = () => { div.remove(); renderCollarPreview(); };
+  div.querySelector('input').onchange = renderCollarPreview;
+  wrap.appendChild(div);
+}
+document.getElementById('ia-add').onclick = () => addFrameRow('working');
+addFrameRow('default');
+
+/* 項圈預覽。**用截圖驗，不要用 DOM 值驗**——上一輪的教訓是六色毛色
+   在 DOM 上 fill 各不相同，畫面上一模一樣。所以這裡並排畫四個不同身分，
+   而且底色用木地板，因為淺色項圈在白底上看得出來、在木地板上不一定。 */
+let PREVIEW_URL = null;
+function renderCollarPreview(){
+  const box = document.getElementById('imp-preview');
+  const first = document.querySelector('#ia-frames input[type=file]');
+  if (PREVIEW_URL){ URL.revokeObjectURL(PREVIEW_URL); PREVIEW_URL = null; }
+  const f = first && first.files && first.files[0];
+  if (!f){ box.innerHTML = '<span style="color:#fff;font-size:12px;text-shadow:0 1px 2px rgba(0,0,0,.55)">'
+    + '選一張圖之後這裡會出現預覽</span>'; return; }
+  const ext = (f.name.split('.').pop() || 'png').toLowerCase();
+  PREVIEW_URL = URL.createObjectURL(f);
+  const num = id => Number(document.getElementById(id).value);
+  /* 組一個 actor 定義丟給既有的第 (b) 層畫，**不為預覽另外寫一份畫圖程式碼**——
+     另外寫一份正是「兩條路各畫各的、有一天分岔」那類 bug 的來源。
+     drawSprite() 組出來的 src 是 base + frames[action]，而且對 frames 的值套
+     FRAME_EXT 副檔名白名單。所以把 blob URL 放進 base（結尾加 `#`），
+     檔名放一個**真的帶副檔名**的字串——白名單照樣過，不是繞過去的。
+     coats 用 pixel-cat 那組高對比色，與伺服器產生 manifest 時填的同一組
+     （panel_import.DEFAULT_COATS）。 */
+  const def = {
+    id: '__preview', kind: 'sprite', size: {w: 66, h: 62},
+    base: PREVIEW_URL + '#', frames: {default: 'preview.' + ext},
+    fallback: 'vector:soft-cat',
+    anims: {default: ''},
+    identity: {mode:'collar', x: num('ia-cx'), y: num('ia-cy'), w: num('ia-cw'), h: num('ia-ch')},
+    coats: ((CATALOG && CATALOG.actors && CATALOG.actors['pixel-cat']) || {}).coats || null
+  };
+  box.innerHTML = ['a','b','c','d'].map(seed =>
+    '<div>' + Appearance.drawActor(def, 'default', seed).html + '</div>').join('');
+}
+['ia-cx','ia-cy','ia-cw','ia-ch'].forEach(id =>
+  document.getElementById(id).oninput = renderCollarPreview);
+renderCollarPreview();
+
+async function post(url, body, msgId){
+  const el = document.getElementById(msgId);
+  el.className = 'imp-msg'; el.textContent = '送出中…';
+  try{
+    const j = await (await fetch(url, {method:'POST',
+      headers:{'Content-Type':'application/json','X-Panel-Token':TOKEN},
+      body: JSON.stringify(body)})).json();
+    el.className = 'imp-msg' + (j.ok ? '' : ' bad');
+    let t = (j.ok ? '✅ ' : '⚠️ ') + (j.message || '');
+    if (j.ok && (j.indistinct || []).length)
+      t += '\n\n⚠️ 這些動作你沒給圖，畫面上會跟發呆長得一樣：\n  '
+         + j.indistinct.join('、') + '\n（不是錯誤，是「看的人分不出來」的提醒。）';
+    el.textContent = t;
+    if (j.ok){
+      const errs = await loadCatalog();      // 重新掃目錄，下拉才會多一個選項
+      if (j.kind === 'actors') PICK.actor = j.id;
+      if (j.kind === 'props'){ PICK.props = j.id; if (j.relations) PICK.relations = j.relations; }
+      if (j.kind === 'scenes') PICK.scene = j.id;
+      savePick(PICK); fillPickers(); fillImportPickers();
+      rebuildWorld(); WORLD_ERRORS = errs.concat(WORLD_ERRORS);
+      if (window.__last) render(window.__last);
+      warnIndistinct();
+    }
+    return j;
+  }catch(e){
+    el.className = 'imp-msg bad'; el.textContent = '⚠️ ' + (e.message || e);
+    return {ok:false};
+  }
+}
+
+document.getElementById('ia-go').onclick = async () => {
+  const frames = [];
+  for (const row of document.querySelectorAll('#ia-frames .imp-frame')){
+    const a = await readAsset(row.querySelector('input[type=file]'));
+    if (a) frames.push(Object.assign({action: row.querySelector('select').value}, a));
+  }
+  const num = id => Number(document.getElementById(id).value);
+  await post('/api/import/actor', {
+    id: document.getElementById('ia-id').value.trim(),
+    label: document.getElementById('ia-label').value.trim(),
+    overwrite: document.getElementById('ia-over').checked,
+    identity: {x: num('ia-cx'), y: num('ia-cy'), w: num('ia-cw'), h: num('ia-ch')},
+    frames
+  }, 'ia-msg');
+};
+
+document.getElementById('ip-go').onclick = async () => {
+  const asset = await readAsset(document.getElementById('ip-file'));
+  if (!asset){ document.getElementById('ip-msg').textContent = '⚠️ 要選一張圖'; return; }
+  const num = id => Number(document.getElementById(id).value);
+  const chosen = document.getElementById('ip-set').value;
+  const action = document.getElementById('ip-action').value.trim();
+  await post('/api/import/prop', {
+    setId: chosen || document.getElementById('ip-setid').value.trim(),
+    fromProps: chosen ? '' : document.getElementById('ip-from').value,
+    fromRelations: chosen ? '' : PICK.relations,
+    sceneId: PICK.scene,
+    prop: Object.assign({
+      id: document.getElementById('ip-id').value.trim(),
+      label: document.getElementById('ip-label').value.trim(),
+      x: num('ip-x'), y: num('ip-y'), w: num('ip-w'), h: num('ip-h'), z: num('ip-z')
+    }, asset),
+    gives: action ? {action, seats: [{dx: num('ip-dx'), dy: num('ip-dy')}]} : {}
+  }, 'ip-msg');
+};
+
+document.getElementById('is-go').onclick = async () => {
+  const asset = await readAsset(document.getElementById('is-file'));
+  if (!asset){ document.getElementById('is-msg').textContent = '⚠️ 要選一張圖'; return; }
+  await post('/api/import/scene', Object.assign({
+    id: document.getElementById('is-id').value.trim(),
+    label: document.getElementById('is-label').value.trim(),
+    fromScene: document.getElementById('is-from').value,
+    overwrite: document.getElementById('is-over').checked
+  }, asset), 'is-msg');
+};
+
+/* 已經在這一頁時改 hash（上一頁／再點一次關係圖的連結）也要重新展開。 */
+window.addEventListener('hashchange', () => {
+  const id = readDeepLink();
+  if (!id) return;
+  DEEPLINK = { id: id, done: false };
+  if (window.__last) render(window.__last);
+});
+/* ── 每支 session 的資源與 token 用量（GET /api/resources）────────────────
+ * 契約：~/lab/experiments/2026-09-15-panel-resource-telemetry/RESOURCE-TELEMETRY.md §6
+ * 後端在 panel_proctree.py／panel_tokens.py／panel_resources.py（2026-09-15，commit d7a537a）。
+ * 那輪把 UI 劃給別人做，端點做好之後**前端一直沒有接**——這一段就是那塊。
+ *
+ * 四件事刻意這樣做：
+ *   1. **不把缺欄位畫成 0。** `available:false` 的物件只有 `id`／`reason`／`tokens`，
+ *      讀不到的那幾格就不畫，整條換成原因（README 原則②：「不知道」與「零」是兩件事）。
+ *      資源的 `available` 與 `tokens.available` 各自獨立——行程結束的 session
+ *      通常資源讀不到、token 仍讀得到（歷史用量），所以兩邊各自判斷。
+ *   2. **不動上面的容量三格。** 那三格是 `/api/state` 的 `capacity`（還能不能再派工），
+ *      跟資源是兩件事。這塊接在它下面，兩塊各自更新、互不覆蓋。
+ *   3. **抽屜關著不輪詢**（§6 明講）；`sampled_at` 沒變不重畫（伺服器快取 4 秒）。
+ *   4. **只畫白名單欄位**，而且一律 textContent。後端已有 leaks() 把關不送 PID／路徑，
+ *      前端這道是第二層：就算哪天後端多送了什麼，這裡也畫不出來。
+ */
+const RES_POLL_MS = 5000;             // §6 建議值：伺服器快取 4 秒，更密只會拿到同一份
+let RES_TIMER = null, RES_SEEN = '';
+/* 「只剩歷史用量」那顆 <details> 開著還是收著，要**記在重畫之外**。
+   不記的症狀：人點開它，4–5 秒後 sampled_at 一變、列表重建，它自己關回去
+   （真實取樣的 sampled_at 每 4 秒就換一份，所以這不是邊角情況，是每次都會發生）。 */
+let RES_FOLD_OPEN = false;
+window.__resRenders = 0;              // 重畫次數，給瀏覽器測試斷言「沒變不重畫」
+/* resTick 被呼叫的次數。這個計數存在的理由不只是「好測」：關起抽屜之後
+   **連 timer 都不該再跳**（§6 的重點是省掉那次 ps，不是省掉一次 fetch）。
+   少了它，「忘了 clearInterval」這個漏掉的 timer 從外面看不出來——
+   resTick 的守門會把 fetch 擋掉，畫面完全正常，timer 卻永遠在跳。 */
+window.__resTicks = 0;
+
+/* reason 是**封閉集合**（§6 列了七條資源 reason、三條 token reason）。
+   這裡只翻譯，對不上的**照原字串顯示**——不自己造新說法，
+   看到沒翻到的英文就知道後端加了新 reason。 */
+const RES_REASON = {
+  'session process is not running': '行程已經結束',
+  'registry PID now belongs to a different process (start time differs)': '登記的行程已經換人（啟動時間不符）',
+  'registry PID is not a Claude process': '登記的行程不是 Claude',
+  'more than one foreground --resume process targets this session': '同一支有多個前景行程，算不準',
+  'root process is already attributed to another session': '根行程已經算給另一支了',
+};
+const RES_TOKEN_REASON = {
+  'transcript not found': '找不到 transcript',
+  'transcript format not recognised': 'transcript 格式不認得',
+};
+const RES_REASON_RE = [
+  [/^ps failed \((.+)\)$/, m => 'ps 讀不到（' + m[1] + '）'],
+  [/^ps exited with rc=(\d+)$/, m => 'ps 回 rc=' + m[1]],
+  [/^transcript not readable \((.+)\)$/, m => '讀不到 transcript（' + m[1] + '）'],
+];
+/* `warnings` 是**口徑說明，不是錯誤**（固定兩條＋條件式）。前綴寫「口徑」就是這個意思。 */
+const RES_WARN = {
+  'rss_bytes is approximate and double-counts shared pages': '記憶體是近似值，共享頁會被重複計算',
+  // ⚠️ 這兩把 key 是 panel_resources.py 的 WARN_RSS／WARN_CPU **原字串**（2026-09-17 對過）。
+  // §6 只寫了「固定兩條（CPU／RSS 口徑）」，照那個描述猜的 key 會對不上、退化成英文原句。
+  'cpu_percent is ps\'s point-in-time estimate (macOS: decaying average), not a rate over the poll interval':
+    'CPU 是 ps 的瞬時估計（macOS 是衰減平均），不是這段輪詢間隔的速率',
+};
+
+function resReason(raw, table){
+  const s = String(raw == null ? '' : raw);
+  if (table && table[s]) return table[s];
+  if (RES_REASON[s]) return RES_REASON[s];
+  for (const [re, fn] of RES_REASON_RE){ const m = s.match(re); if (m) return fn(m); }
+  return s;
+}
+function resBytes(n){
+  if (typeof n !== 'number' || !isFinite(n) || n < 0) return '';
+  const unit = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0, v = n;
+  while (v >= 1024 && i < unit.length - 1){ v /= 1024; i++; }
+  return (i === 0 ? String(v) : v.toFixed(v >= 100 ? 0 : 1)) + ' ' + unit[i];
+}
+function resTokens(n){
+  if (typeof n !== 'number' || !isFinite(n) || n < 0) return '';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1) + 'k';
+  return String(n);
+}
+function resPct(v){
+  return typeof v === 'number' && isFinite(v) ? (Math.round(v * 10) / 10) + '%' : '';
+}
+function resCell(cls, text, title){
+  const el = document.createElement('span');
+  el.className = cls;
+  el.textContent = text;                       // 一律 textContent：reason 是外部字串
+  if (title) el.title = title;
+  return el;
+}
+/* token 那一格。`tokens.available` 自己判斷——資源讀不到不代表 token 讀不到。 */
+function resTokenCell(t){
+  if (t && t.available === true)
+    return resCell('res-tok', 'token ' + (resTokens(t.total) || '算不出來'),
+                   t.last_turn_at ? '最後一筆計入的回應時間：' + t.last_turn_at : '');
+  return resCell('res-tok', 'token ' + (resReason(t && t.reason, RES_TOKEN_REASON) || '讀不到'));
+}
+function resRow(s, cats){
+  const row = document.createElement('div');
+  row.className = 'res-row';
+  row.dataset.resId = s.id;
+  const k = cats.find(c => c.id === s.id);
+  const label = k ? (k.name || s.id) : s.id;
+  const name = resCell('res-name', label, label);
+  // 名單是 registry ∪ 板上的 cat id，所以**會**有不在板上的（orchestrator 自己、
+  // 已結案但行程還在的）。照畫但標出來——它們一樣在吃這台機器的資源。
+  // 板上的名字很多本來就以 id 開頭（真實取樣看得到），那種不再補一次。
+  if (!k || label.indexOf(s.id) < 0){
+    const tag = document.createElement('i');
+    tag.textContent = k ? '  ' + s.id : '  不在板上';
+    name.appendChild(tag);
+  }
+  row.appendChild(name);
+
+  if (s.available === true){
+    const cpu = resCell('res-num', resPct(s.cpu_percent), 'CPU：樹內 %cpu 加總，ps 的瞬時估計');
+    if (typeof s.cpu_percent === 'number' && s.cpu_percent >= 100) cpu.classList.add('hot');
+    row.appendChild(cpu);
+    row.appendChild(resCell('res-num', resBytes(s.rss_bytes), '記憶體：近似值，共享頁會被重複計算'));
+  } else {
+    // 這裡是原則②的落點：不畫 0、不畫「–」硬湊格子，整條換成原因。
+    row.appendChild(resCell('res-out', resReason(s.reason) + '（資源讀不到）'));
+  }
+
+  const sub = document.createElement('span');
+  sub.className = 'res-sub';
+  const bits = [];
+  if (s.available === true){
+    if (typeof s.process_count === 'number') bits.push(s.process_count + ' 支行程');
+    if (s.top_process) bits.push('主要是 ' + s.top_process);
+  }
+  if (bits.length) sub.appendChild(document.createTextNode(bits.join(' · ') + ' · '));
+  sub.appendChild(resTokenCell(s.tokens));
+  row.appendChild(sub);
+  return row;
+}
+/* 最上面那一行合計。Leon 要這塊的理由是「一眼看出誰在吃資源」——
+   誰最吃是下面第一列，這一行回答的是另一半：現在總共吃掉多少。
+   只加還在跑的那幾支（資源讀不到的沒有數字可加，加了就是在編）。 */
+function resSum(live){
+  const cpu = live.reduce((a, s) => a + (typeof s.cpu_percent === 'number' ? s.cpu_percent : 0), 0);
+  const rss = live.reduce((a, s) => a + (typeof s.rss_bytes === 'number' ? s.rss_bytes : 0), 0);
+  const proc = live.reduce((a, s) => a + (typeof s.process_count === 'number' ? s.process_count : 0), 0);
+  const p = resNote('在跑 ' + live.length + ' 支 · CPU 合計 ' + resPct(cpu)
+    + ' · 記憶體合計 ' + resBytes(rss) + ' · ' + proc + ' 支行程');
+  p.className = 'res-sum';
+  return p;
+}
+function resTotal(s){
+  return s.tokens && s.tokens.available === true && typeof s.tokens.total === 'number' ? s.tokens.total : -1;
+}
+function resStamp(at){
+  const d = at ? new Date(at) : null;
+  if (!at) return '';
+  return '取樣於 ' + (d && !isNaN(d.getTime()) ? d.toTimeString().slice(0, 8) : String(at));
+}
+function resNote(text){
+  const p = document.createElement('p');
+  p.className = 'res-note';
+  p.textContent = text;
+  return p;
+}
+function renderResources(data){
+  window.__resRenders += 1;
+  const list = document.getElementById('resource-session-list');
+  list.textContent = '';
+  document.getElementById('resource-sampled').textContent = resStamp(data.sampled_at);
+  const warns = Array.isArray(data.warnings) ? data.warnings : [];
+  document.getElementById('resource-warnings').textContent = warns.length
+    ? 'ⓘ 口徑：' + warns.map(w => RES_WARN[w] || String(w)).join('；') : '';
+
+  /* 遠端層（ADR-0013，已 Accepted）：`/api/resources` 屬本機層，非 loopback 只拿得到
+     `system`。要把 `sessions_reason` 講出來——「手機上看不到」與「沒有資料」是兩件事。 */
+  if (data.sessions_available === false){
+    list.appendChild(resNote('這些細節只在本機看得到（' +
+      (data.sessions_reason || 'session details are local-only') + '）。上面的系統負載照舊。'));
+    return;
+  }
+  const all = Array.isArray(data.sessions) ? data.sessions.filter(s => s && typeof s === 'object') : [];
+  // 邊界驗證：id 就是板上那種 8 碼十六進位。不是的不畫，但要說少畫了幾支，不靜靜吞掉。
+  const sessions = all.filter(s => /^[0-9a-f]{8}$/.test(String(s.id)));
+  const cats = ((window.__last && window.__last.cats) || []).filter(Boolean);
+  const live = sessions.filter(s => s.available === true)
+    .sort((a, b) => (b.cpu_percent || 0) - (a.cpu_percent || 0) || (b.rss_bytes || 0) - (a.rss_bytes || 0));
+  const dark = sessions.filter(s => s.available !== true)
+    .sort((a, b) => resTotal(b) - resTotal(a));
+  if (!sessions.length) list.appendChild(resNote('這一輪一支 session 都沒有（registry 與板上都是空的）。'));
+  if (live.length) list.appendChild(resSum(live));
+  live.forEach(s => list.appendChild(resRow(s, cats)));
+  /* 真實取樣（2026-09-17 11:27）是 174 支裡只有 12 支還在跑——剩下的 162 支
+     全部攤開會把「誰在吃資源」埋掉，所以歷史用量那一群收在一顆 <details> 裡。
+     列還是照樣畫進 DOM（順序不變），只是預設收著。 */
+  if (dark.length > 3){
+    const fold = document.createElement('details');
+    fold.className = 'res-fold';
+    fold.open = RES_FOLD_OPEN;                       // 重畫不要把人打開的東西關回去
+    fold.addEventListener('toggle', () => { RES_FOLD_OPEN = fold.open; });
+    const sum = document.createElement('summary');
+    sum.textContent = '另有 ' + dark.length + ' 支資源讀不到（多半是行程已結束，只剩歷史用量）';
+    fold.appendChild(sum);
+    dark.forEach(s => fold.appendChild(resRow(s, cats)));
+    list.appendChild(fold);
+  } else {
+    dark.forEach(s => list.appendChild(resRow(s, cats)));
+  }
+  if (sessions.length !== all.length)
+    list.appendChild(resNote('有 ' + (all.length - sessions.length) + ' 筆的 id 不是 8 碼，沒有畫出來。'));
+}
+async function resTick(){
+  window.__resTicks += 1;
+  const box = document.getElementById('resource-status');
+  if (!box || !box.open) return;                       // 關著不取樣（§6）
+  try{
+    const r = await fetch('/api/resources');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    if (!data || typeof data !== 'object') throw new Error('回應不是一個物件');
+    if (data.sampled_at && data.sampled_at === RES_SEEN) return;   // 同一份，不重畫
+    RES_SEEN = data.sampled_at || '';
+    renderResources(data);
+  }catch(e){
+    RES_SEEN = '';                                     // 下一輪重新畫，不要卡在錯誤畫面
+    const list = document.getElementById('resource-session-list');
+    list.textContent = '';
+    list.appendChild(resNote('讀不到 /api/resources：' + (e.message || e)));
+  }
+}
+/* 開／關抽屜就開／停輪詢。重新打開時清掉 RES_SEEN——不然會被上一次的
+   sampled_at 擋掉，人打開卻看到舊的一份。 */
+function resWatch(){
+  const box = document.getElementById('resource-status');
+  if (!box) return;
+  box.addEventListener('toggle', e => {
+    // details 的 toggle 照規格不冒泡，但裡面還有一顆 <details>（只剩歷史用量那群），
+    // 所以這裡明寫一次：只有這顆抽屜自己的開關才動輪詢。
+    if (e.target !== box) return;
+    if (RES_TIMER){ clearInterval(RES_TIMER); RES_TIMER = null; }
+    if (!box.open) return;
+    RES_SEEN = '';
+    resTick();
+    RES_TIMER = setInterval(resTick, RES_POLL_MS);
+  });
+}
+resWatch();
+boot();
+</script>
+</body>
+</html>

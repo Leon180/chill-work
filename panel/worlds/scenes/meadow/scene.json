@@ -1,0 +1,8 @@
+{
+  "id": "meadow",
+  "label": "淡綠草地小天地",
+  "background": {"image": "meadow.png"},
+  "bounds": {"x": [8, 94], "y": [10, 92]},
+  "population": ["working", "waiting", "stopped", "delivered"],
+  "roam": [{"x": 53, "y": 26}, {"x": 60, "y": 46}, {"x": 82, "y": 43}, {"x": 44, "y": 57}]
+}

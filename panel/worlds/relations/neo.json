@@ -1,0 +1,202 @@
+{
+  "id": "neo",
+  "label": "06 / 工作室互動",
+  "propGives": [
+    {
+      "prop": "sofa",
+      "gives": [
+        "asking",
+        "blocked"
+      ],
+      "layout": {
+        "mode": "column",
+        "x": 43,
+        "centerOnY": 36,
+        "gap": 12,
+        "maxSpan": 38,
+        "minGap": 11
+      }
+    },
+    {
+      "prop": "water-bowl",
+      "gives": [
+        "drinking"
+      ],
+      "seats": [
+        {
+          "dx": 2,
+          "dy": 5
+        },
+        {
+          "dx": 8,
+          "dy": 0
+        },
+        {
+          "dx": 5,
+          "dy": -5
+        }
+      ]
+    },
+    {
+      "prop": "food-bowl",
+      "gives": [
+        "eating"
+      ],
+      "seats": [
+        {
+          "dx": 0,
+          "dy": 5
+        },
+        {
+          "dx": -7,
+          "dy": 1
+        }
+      ]
+    },
+    {
+      "prop": "tower",
+      "gives": [
+        "playing"
+      ],
+      "seats": [
+        {
+          "dx": -1,
+          "dy": 6
+        },
+        {
+          "dx": -8,
+          "dy": 2
+        }
+      ]
+    },
+    {
+      "prop": "scratcher",
+      "gives": [
+        "scratching"
+      ],
+      "seats": [
+        {
+          "dx": -6,
+          "dy": 3
+        },
+        {
+          "dx": 6,
+          "dy": 3
+        }
+      ]
+    },
+    {
+      "prop": "plant",
+      "gives": [
+        "sniffing"
+      ],
+      "effect": "sniff",
+      "seats": [
+        {
+          "dx": -5,
+          "dy": 5
+        }
+      ]
+    },
+    {
+      "prop": "ball",
+      "gives": [
+        "playing"
+      ],
+      "seats": [
+        {
+          "dx": -4,
+          "dy": 4
+        },
+        {
+          "dx": 5,
+          "dy": 2
+        }
+      ]
+    },
+    {
+      "prop": "window-sill",
+      "gives": [
+        "basking"
+      ],
+      "effect": "bask",
+      "seats": [
+        {
+          "dx": -6,
+          "dy": 1
+        },
+        {
+          "dx": -13,
+          "dy": 4
+        }
+      ]
+    },
+    {
+      "prop": "box",
+      "gives": [
+        "hiding"
+      ],
+      "effect": "peek",
+      "seats": [
+        {
+          "dx": 0,
+          "dy": -3.2
+        }
+      ]
+    },
+    {
+      "prop": "counter",
+      "gives": [
+        "delivered"
+      ],
+      "effect": "present",
+      "layout": {
+        "mode": "grid",
+        "perRow": 9,
+        "gap": 9,
+        "rowGap": 13,
+        "originX": 12,
+        "originY": 68,
+        "maxRows": 2,
+        "maxSpan": 82
+      }
+    },
+    {
+      "prop": "bed-right",
+      "gives": [
+        "archived"
+      ],
+      "effect": "bask",
+      "layout": {
+        "mode": "grid",
+        "perRow": 6,
+        "gap": 5.6,
+        "rowGap": 8,
+        "originX": 48,
+        "originY": 58
+      }
+    },
+    {
+      "prop": "bed-left",
+      "gives": [
+        "sleeping"
+      ],
+      "layout": {
+        "mode": "grid",
+        "perRow": 8,
+        "gap": 8,
+        "rowGap": 12,
+        "originX": 26,
+        "originY": 91
+      },
+      "collapseAfter": 3
+    }
+  ],
+  "actorUses": [
+    {
+      "actor": "*",
+      "prop": "*",
+      "can": true
+    }
+  ]
+}

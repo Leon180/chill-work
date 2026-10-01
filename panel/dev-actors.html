@@ -1,0 +1,158 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>角色驗收表（開發用）</title>
+<!--
+  為什麼要多這一頁，而 dev-preview.html 不夠：
+
+  dev-preview.html 的對照表把要畫哪幾隻**寫死在 rows 裡**，所以新增一個角色看不到；
+  它的房間預覽（?actor=…&only=room）雖然任何角色都吃，但那是**真實尺寸**——
+  「asking 的耳朵立起來了沒」「blocked 的眉毛還在不在」在那個尺寸下判不出來，
+  而那正是這一頁要判的事。
+
+  所以這一頁只做一件 dev-preview 沒做的事：**把四種狀態放大到看得清楚，並列**。
+  它不重寫任何邏輯，畫的是同一個 Appearance.drawActor()、讀的是同一份 worlds/ manifest。
+
+  跑法（要 http://，不能 file://）：
+      python3 -m http.server 8792 --directory <repo>
+      http://127.0.0.1:8792/dev-actors.html
+      http://127.0.0.1:8792/dev-actors.html?ids=soft-cat,bold-pup&zoom=4
+-->
+<style>
+  body{margin:0;padding:22px 26px;background:#f3e3c8;color:#3b2f2a;
+       font-family:-apple-system,"Noto Sans TC",sans-serif}
+  h1{font-size:19px;margin:0 0 6px}
+  .note{font-size:12px;color:#6b5744;line-height:1.7;margin-bottom:18px;max-width:900px}
+  table{border-collapse:collapse;background:#fffaf0;border:3px solid #3b2f2a;border-radius:8px}
+  th,td{border:1px solid #d8c6a8;padding:6px 4px;text-align:center;font-size:12px}
+  th{background:#efe0c4;font-weight:600;white-space:nowrap}
+  th.row{text-align:left;padding:6px 12px;background:#e8d6b6}
+  .cell{position:relative;display:inline-block}
+  /* 放大只動 transform，不動 SVG 的 width/height——
+     要看的是「真正會被畫出來的那個東西」，不是另一份為了看清楚而重畫的版本。 */
+  .art{display:inline-block;transform-origin:50% 100%}
+  .mark{position:absolute;top:-10px;left:50%;transform:translateX(-50%);font-size:15px;
+        filter:drop-shadow(0 1px 0 #fff)}
+  .waiting{filter:drop-shadow(0 0 7px rgba(255,196,80,.95))}
+  .via{display:block;font-size:9px;color:#a08c72;margin-top:2px}
+  .err{color:#b03a2e;font-size:13px;white-space:pre-wrap}
+  .actor-img{display:block}
+  .collar{position:absolute;left:0;top:0;pointer-events:none}
+</style>
+<h1>角色驗收表（開發用）</h1>
+<div class="note">
+  每一欄是一個抽象動作，每一列是一個角色。<b>同一格都是同一個
+  <code>Appearance.drawActor(角色, 動作, 身分)</code> 呼叫</b>，沒有任何 if。<br>
+  ❓／🔐 是<b>面板的狀態標記，不是角色美術的一部分</b>——畫在角色外面（<code>.mark</code>），
+  所以換皮不必自己準備一個問號。判「四種狀態分不分得出來」時請<b>先遮住它們</b>。<br>
+  每一格用不同的身分字串，所以同一列的顏色不同——這是在看
+  <b>「毛色／項圈在畫面上真的分得出來嗎」</b>，不是在看 DOM 上的 fill 值不同。
+</div>
+<div id="err" class="err"></div>
+<div id="out"></div>
+
+<script src="./js/escape.js"></script><!-- appearance.js 從這裡拿 esc()，要先載 -->
+<script src="./js/actions.js"></script>
+<script src="./js/actors-vector.js"></script>
+<script src="./js/appearance.js"></script>
+<script src="./js/props-vector.js"></script>
+<script src="./js/world.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+const IDS  = (Q.get('ids') || 'soft-cat,classic-cat,soft-sprite,bold-pup,pixel-cat').split(',');
+const ZOOM = Number(Q.get('zoom') || 3);
+
+/* 四種狀態擺前面——它們是這個面板唯一「非分出來不可」的那組。
+   後面幾個是擺設給的動作，順帶看有沒有畫得跟預設一模一樣。 */
+const ACTIONS = ['working','asking','blocked','sleeping',
+                 'drinking','eating','playing','grooming','sniffing','idle'];
+
+/* 固定的身分字串。要固定才比較得出「我改之前 vs 改之後」。 */
+const IDENTITIES = ['a1b2c3d4','9f8e7d6c','deadbeef','01234567','feedface','0badc0de'];
+
+async function getJSON(u){
+  const r = await fetch(u);
+  if(!r.ok) throw new Error(u + ' → HTTP ' + r.status);
+  return r.json();
+}
+
+/** 內建向量角色優先；不是的話就讀真的那份 manifest，並且走真的那套驗證。 */
+async function loadActor(id){
+  const built = VectorActors.get(id);
+  if (built) return built;
+  const raw = await getJSON('./worlds/actors/' + id + '/actor.json');
+  raw.__base = '/worlds/actors/' + id + '/';
+  return World.validateActor(raw, '角色 ' + id);
+}
+
+function cell(def, action, identity){
+  const look = Appearance.drawActor(def, action, identity);
+  const waiting = Actions.needsHuman(action);
+  const mark = action === 'blocked' ? '🔐' : (waiting ? '❓' : '');
+  return '<span class="cell' + (waiting ? ' waiting' : '') + '">'
+    + (mark ? '<span class="mark">' + mark + '</span>' : '')
+    + '<span class="art ' + look.anim + '" style="transform:scale(' + ZOOM + ')">'
+    + look.html + '</span></span>'
+    + '<span class="via">' + look.via + '</span>';
+}
+
+async function main(){
+  const rows = [];
+  const bad = [];
+  for (const id of IDS){
+    try { rows.push({id, def: await loadActor(id)}); }
+    catch (e) { bad.push(id + '：' + (e.message || e)); }
+  }
+  if (bad.length) document.getElementById('err').textContent = '讀不到：\n' + bad.join('\n');
+
+  // 每一格要留得下放大後的圖，所以列高直接照 zoom 算，不用手調。
+  // 放大後的角色大約 66×62，加上 ❓ 與 z 會往上長，所以留 1.35 倍高。
+  // 第一版乘 0.62 的結果是上下兩列疊在一起——比對表疊起來就等於沒有比對表。
+  const cw = Math.round(70 * ZOOM);
+  const ch = Math.round(62 * ZOOM * 1.35);
+  let h = '<table><tr><th class="row">角色 ＼ 動作</th>'
+        + ACTIONS.map(a => '<th>' + a + '</th>').join('') + '</tr>';
+  rows.forEach((r, ri) => {
+    h += '<tr><th class="row">' + (r.def.label || r.id) + '<br><code>' + r.id + '</code></th>'
+      + ACTIONS.map((a, ci) =>
+          '<td style="height:' + ch + 'px;min-width:' + cw + 'px;vertical-align:bottom">'
+          + cell(r.def, a, IDENTITIES[(ri + ci) % IDENTITIES.length]) + '</td>').join('')
+      + '</tr>';
+  });
+  document.getElementById('out').innerHTML = h + '</table>';
+
+  /* 「宣告了新互動，但畫出來跟預設姿勢一模一樣」的偵測器，跑在**真實的 relations 上**。
+     這一段是這一頁存在的第二個理由：上面的表格是給眼睛看的，這一段是可以斷言的。
+
+     **先跑對照組**——拿一個已知會命中的角色確認偵測器射得到。
+     零命中如果是因為偵測器壞了，看起來跟「全部都畫得出來」一模一樣。 */
+  const probe = {
+    kind: 'vector', anims: {}, poses: {}, distinct: ['sleeping'],
+    id: '__probe__', label: '對照組'
+  };
+  const probeRel = {propGives: [{prop: 'x', gives: ['sleeping', '__nobody_draws_this__']}]};
+  const probeHit = World.indistinctActions({relations: probeRel, actor: probe, props: {}});
+
+  let rel = null, relNote = '';
+  try {
+    rel = World.validateRelations(await getJSON('./worlds/relations/cafe.json'),
+      {byId: new Proxy({}, {get: () => ({})})}, 'relations');
+  } catch (e) { relNote = '（讀不到真實 relations：' + (e.message || e) + '）'; }
+
+  let s = '<h2>「宣告了但畫出來一樣」偵測器</h2><ul>'
+    + '<li>' + (probeHit.length === 1 && probeHit[0] === '__nobody_draws_this__' ? '✅' : '❌')
+    + ' 對照組：只認得 sleeping 的角色，應該剛好抓到另一個動作'
+    + '（實際抓到：<code>' + JSON.stringify(probeHit) + '</code>）</li></ul>';
+  if (rel) {
+    s += '<ul>' + rows.map(r => {
+      const miss = World.indistinctActions({relations: rel, actor: r.def, props: {}});
+      return '<li>' + (miss.length ? '⚠️' : '✅') + ' <code>' + r.id + '</code>：'
+        + (miss.length ? '在真實 relations 下分不出來的動作 → <b>' + miss.join('、') + '</b>'
+                       : '真實 relations 宣告的動作全部畫得出來') + '</li>';
+    }).join('') + '</ul>';
+  } else {
+    s += '<div class="err">' + relNote + '</div>';
+  }
+  document.getElementById('out').innerHTML += s;
+}
+main().catch(e => { document.getElementById('err').textContent = String(e.message || e); });
+</script>

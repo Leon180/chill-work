@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720">
+  <rect width="1100" height="720" fill="#fffbf7"/>
+  <path d="M0 0H1100V195Q820 185 550 195T0 195Z" fill="#f3f6fb"/>
+  <path d="M0 195Q270 205 550 195T1100 195" fill="none" stroke="#e4dce3" stroke-width="2"/>
+  <path d="M0 383Q290 370 550 380T1100 380 M0 578Q290 567 550 577T1100 577" fill="none" stroke="#f4eae3" stroke-width="1.5"/>
+  <path d="M190 198L155 720 M540 196L540 720 M884 196L919 720" stroke="#f4eae3" stroke-width="1.5"/>
+  <path d="M0 710Q45 690 75 710Q109 692 145 720H0Z" fill="#e8efdf"/>
+  <path d="M966 720Q989 686 1020 708Q1065 685 1100 705V720Z" fill="#e8efdf"/>
+  <g stroke="#c9c0cb" stroke-width="1.4">
+    <path d="M60 17L86 7L112 17" fill="none"/>
+    <rect x="55" y="16" width="63" height="65" rx="4" fill="#fffaf6"/>
+  </g>
+  <path d="M76 43Q71 31 63 40Q58 50 76 59Q94 49 89 40Q81 31 76 43Z" fill="#efccd6" transform="translate(9 0)"/>
+  <path d="M980 13L1013 13 M996 0V27" stroke="#cfdce9" stroke-width="3" stroke-linecap="round"/>
+  <text x="30" y="436" fill="#a28d98" font-size="13" font-family="sans-serif">交件待看</text>
+  <path d="M103 432H1056" stroke="#e0cdd9" stroke-width="1.4" stroke-dasharray="3 9" stroke-linecap="round"/>
+</svg>

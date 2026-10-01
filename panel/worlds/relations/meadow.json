@@ -1,0 +1,11 @@
+{
+  "id": "meadow",
+  "label": "草地小天地互動",
+  "propGives": [
+    {"prop": "table", "gives": ["working", "asking", "blocked"], "layout": {"mode": "column", "x": 39, "centerOnY": 35, "gap": 13, "maxSpan": 36, "minGap": 12}},
+    {"prop": "vase", "gives": ["sniffing"], "effect": "sniff", "seats": [{"dx": -9, "dy": 5}, {"dx": 8, "dy": 6}]},
+    {"prop": "counter", "gives": ["delivered"], "layout": {"mode": "grid", "perRow": 6, "gap": 11, "rowGap": 14, "originX": 36, "originY": 73, "maxRows": 2, "maxSpan": 57}},
+    {"prop": "bed", "gives": ["sleeping", "archived"], "layout": {"mode": "grid", "perRow": 6, "gap": 10, "rowGap": 12, "originX": 31, "originY": 88}, "collapseAfter": 3}
+  ],
+  "actorUses": [{"actor": "*", "prop": "*", "can": true}]
+}

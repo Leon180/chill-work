@@ -1,0 +1,28 @@
+{
+  "id": "soft-sprite",
+  "label": "軟軟貓（圖檔版）",
+  "kind": "sprite",
+
+  "_comment": "圖檔角色的樣板。要換成自己的素材：把 GIF／PNG／WebP／動畫 SVG 丟進這個資料夾，改下面的 frames 指到檔名。frames 只收檔名，不收路徑（不能有 / 或 ..）。沒宣告的動作用 frames.default；連 default 都沒有就必須寫 fallback，否則載入時會被擋下來——這是為了不讓『新增一個擺設』把某隻角色變成一格空白。",
+
+  "size": { "w": 66, "h": 62 },
+
+  "frames": {
+    "default": "idle.svg",
+    "working": "working.svg",
+    "asking": "asking.svg",
+    "blocked": "blocked.svg",
+    "sleeping": "sleeping.svg",
+    "drinking": "drinking.svg"
+  },
+
+  "_comment_missing": "eating / playing / scratching 刻意沒有給圖——它們會退到 frames.default（idle.svg）。把 default 拿掉才會退到下面的 fallback。",
+
+  "fallback": "vector:soft-cat",
+
+  "_comment_anims": "動畫已經在圖檔裡（SVG 內建 CSS 動畫／GIF 自己的影格），所以這裡一律不套面板的 CSS 動畫，免得動兩次。",
+  "anims": { "default": "" },
+
+  "_comment_identity": "圖檔沒有毛色，而毛色是這個面板唯一『一眼分得出誰是誰』的欄位。所以由面板在圖上疊一條毛色項圈。x/y/w/h 是相對於角色框的百分比。",
+  "identity": { "mode": "collar", "x": 50, "y": 74, "w": 40, "h": 11 }
+}

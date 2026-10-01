@@ -1,0 +1,32 @@
+{
+  "id": "cafe",
+  "label": "咖啡廳擺設",
+  "_comment": "擺設只管『擺在哪、長什麼樣』。它提供什麼互動寫在 worlds/relations/ 裡——分開是為了讓同一組家具可以配不同的互動規則。art 可以是 {\"vector\":\"內建美術名\"} 或 {\"image\":\"檔名.png\",\"w\":54,\"h\":76}。",
+  "props": [
+    { "id": "sofa",       "x": 38, "y": 52, "label": "",        "art": { "vector": "sofa" }, "z": 1 },
+    { "id": "water-bowl", "x": 14, "y": 26, "label": "水碗",     "art": { "vector": "bowl", "color": "#7fb7d8" } },
+    { "id": "food-bowl",  "x": 25, "y": 19, "label": "飯碗",     "art": { "vector": "bowl", "color": "#d8a77f" } },
+    { "id": "tower",      "x": 86, "y": 22, "label": "貓跳台",   "art": { "vector": "tower" } },
+    { "id": "bed-right",  "x": 78, "y": 76, "label": "貓窩",     "art": { "vector": "bed" } },
+    { "id": "bed-left",   "x": 24, "y": 86, "label": "貓窩",     "art": { "vector": "bed" } },
+    { "id": "scratcher",  "x": 68, "y": 34, "label": "抓板",     "art": { "vector": "scratcher" } },
+
+    { "_why": "這一筆與下面 relations 的對應那一筆，是「加一個設施不用改任何 js」的證據：圖是同一個資料夾裡的 plant.svg，位置在這裡，提供什麼互動在 relations.json。三個地方都是資料。",
+      "id": "plant",      "x": 58, "y": 20, "label": "盆栽",     "art": { "image": "plant.svg", "w": 46, "h": 58 } },
+
+    { "_why": "紙箱。第二次走純資料路徑，這一次是為了填右下角那片空木地板（原本 x>60 且 y>45 的範圍一隻貓都沒有）。z:3 讓箱子蓋在貓上面，貓才像鑽在箱子裡；滑鼠移上去 .cat:hover 的 z-index:4 又會把整隻貓連名牌翻到前面來。",
+      "id": "box",        "x": 74, "y": 63, "label": "紙箱",     "art": { "image": "box.svg", "w": 62, "h": 52 }, "z": 3 },
+
+    { "_why": "交件檯。給「交件待看」那一群（state:done 但還沒人看）站的地方。位置是截圖改出來的不是算出來的：沙發(38,52)是『你』，等你回話的貓排在 x=52 的直欄上，交件的貓要在同一個視線範圍內、但不能跟那一欄搶位置，所以壓到下緣；再往左偏到 46 是因為右下角已經有紙箱(74,63)與貓窩(78,76)。貓的網格從 y=73 起排三列，檯子在它們上面一點。左邊的 x<30 讓給貓窩(24,86)那一區的睡貓網格（originX 15.5）。",
+      "id": "counter",    "x": 46, "y": 68, "label": "交件檯",   "art": { "image": "counter.svg", "w": 68, "h": 58 } },
+
+    { "_why": "以下三個用內建向量美術（js/props-vector.js），所以那個檔是這一批唯一動到的 .js。全部擺在右半：貓跳台(86,22) 與抓板(68,34) 之外，x>60 的地方原本什麼都沒有。",
+      "id": "ball",       "x": 70, "y": 45, "label": "玩具球",   "art": { "vector": "ball" } },
+
+    { "_why": "窗台放在最右邊當「牆」。x=90 超出 bounds 的 88 是刻意的——擺設可以站在活動範圍外緣（驗證允許 bounds±12），貓被 clamp 在 88 以內，看起來就是靠著窗邊而不是站在窗戶上。",
+      "id": "window-sill", "x": 90, "y": 40, "label": "窗台",    "art": { "vector": "window" } },
+
+    { "_why": "**這個沒有 gives，是刻意的純裝飾**——relations/cafe.json 裡找不到 coffee-machine 那一筆。一間咖啡廳沒有咖啡機說不過去，但「貓在操作咖啡機」是假訊號：畫面上每一隻貓在做什麼都應該說得出來源，湊數的互動會把這件事弄壞。裝飾與家具的差別要看得出來是刻意的，所以這句話同時寫在這裡、js/props-vector.js 與報告裡。",
+      "id": "coffee-machine", "x": 88, "y": 64, "label": "咖啡機", "art": { "vector": "coffee" } }
+  ]
+}

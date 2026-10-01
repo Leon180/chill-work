@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="62" height="52" viewBox="0 0 62 52">
+  <!-- 紙箱。跟 plant.svg 一樣走純資料路徑：**完全沒有動到任何 .js**——
+       圖是這個檔、位置在 props.json、提供什麼互動（hiding + peek 動畫）
+       在 relations.json。
+
+       畫成「前板比後板高」是有理由的：props.json 給它 z:3，讓箱子蓋在貓
+       上面，貓才像是**在箱子裡**而不是站在箱子前面。滑鼠移上去時
+       .cat:hover 的 z-index:4 又會把整隻貓連名牌一起翻到箱子前面，
+       所以「看不到名字」只是預設狀態，不是資訊不見了。 -->
+  <!-- 後方兩片打開的翻蓋 -->
+  <path d="M10 20 L2 8 h16 l4 10 Z" fill="#d9b58a" stroke="#3b2f2a" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M52 20 L60 8 h-16 l-4 10 Z" fill="#d9b58a" stroke="#3b2f2a" stroke-width="2.6" stroke-linejoin="round"/>
+  <!-- 箱身前板 -->
+  <path d="M7 18 h48 l-3 30 h-42 Z" fill="#e0bd93" stroke="#3b2f2a" stroke-width="3" stroke-linejoin="round"/>
+  <!-- 上緣：貓從這條線後面探出來 -->
+  <path d="M7 18 h48" stroke="#3b2f2a" stroke-width="3" stroke-linecap="round"/>
+  <!-- 封箱膠帶與紙箱的摺線 -->
+  <rect x="26" y="18" width="10" height="30" fill="#c9a274" opacity=".75"/>
+  <path d="M14 26 h14" stroke="#b8935f" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M14 33 h9" stroke="#b8935f" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

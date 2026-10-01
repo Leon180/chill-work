@@ -1,0 +1,43 @@
+{
+  "id": "pixel-cat",
+  "label": "像素貓（圖檔版）",
+  "kind": "sprite",
+
+  "_comment": "純資料角色：這個資料夾以外，整個 repo 沒有一行 .js 為它而改。加一個這種角色的完整步驟只有兩步——放一份 actor.json、把圖檔丟進同一個資料夾——header 的 🐾 下拉會自動多一個選項（panel.py 的 world_catalog() 掃 worlds/actors/ 這層目錄）。",
+
+  "size": { "w": 66, "h": 62 },
+
+  "frames": {
+    "default": "idle.svg",
+    "working": "working.svg",
+    "asking": "asking.svg",
+    "blocked": "blocked.svg",
+    "sleeping": "sleeping.svg",
+    "drinking": "drinking.svg",
+    "eating": "eating.svg",
+    "playing": "playing.svg",
+    "scratching": "scratching.svg",
+    "sniffing": "sniffing.svg"
+  },
+
+  "_comment_frames": "這裡把 worlds/relations/cafe.json 現在宣告的動作全部備齊了（asking / blocked / drinking / eating / playing / scratching / sniffing / sleeping）＋ working ＋ default。備齊的理由不是完美主義：沒宣告的動作會退到 frames.default，畫面上就跟發呆一模一樣，而資料上看起來一切正常——那正是 World.indistinctActions() 存在要抓的那種錯。",
+
+  "fallback": "vector:soft-cat",
+  "_comment_fallback": "萬一之後有人新增一個擺設、提供一個這裡沒備圖的動作，會先退到 frames.default；把 default 拿掉才會走到這條 fallback。留著是為了不開天窗。",
+
+  "anims": { "default": "" },
+  "_comment_anims": "動畫寫在每張 SVG 自己的 <style> 裡（而且用 steps()，像素角色連續位移會糊掉），所以這裡一律不套面板的 CSS 動畫，免得動兩次。",
+
+  "coats": [
+    { "b": "#fdf6ea", "e": "#e8615c" },
+    { "b": "#fdf6ea", "e": "#f0a02e" },
+    { "b": "#fdf6ea", "e": "#4f9a5f" },
+    { "b": "#fdf6ea", "e": "#3f7fbf" },
+    { "b": "#fdf6ea", "e": "#9a6bc4" },
+    { "b": "#fdf6ea", "e": "#5f6472" }
+  ],
+  "_comment_coats": "沒寫這一欄的話，world.js 會借 soft-cat 的六色當預設——而 soft-cat 那組是為了『偏白偏柔』調的低彩度色，項圈用的又只有強調色 coat.e，六條裡有三條落在相近的粉／橘。第一版就是這樣，截圖上八隻有五隻的項圈看起來同一個顏色。所以這裡自己給一組：六個色相拉到最開，而且都比身體（#fdf6ea）暗，才壓得住淺色的身體與木頭地板。b 全部等於身體色，是因為圖檔角色吃不到 b，寫在這裡只是讓人看得懂這組色是配著誰調的。",
+
+  "identity": { "mode": "collar", "x": 50, "y": 62, "w": 46, "h": 12 },
+  "_comment_identity": "圖檔角色沒有毛色，而毛色是這個面板唯一『一眼分得出誰是誰』的欄位，所以由面板在圖上疊一條毛色項圈。x/y/w/h 是相對於角色框的百分比：y=62 對到第 14〜15 列那個脖子的位置，w=46 對到身體的寬度（11 格 / 25 格）。身體刻意留亮（#fdf6ea），項圈才讀得出來。h 從 9 加到 12，是因為在真實尺寸的房間截圖裡，全身同一個白色的八隻並排時，一條細帶子撐不起『一眼分得出誰是誰』——這是圖檔角色的結構性弱點（身體本身不吃身分色），只能靠把僅有的那條線索畫大來補。"
+}

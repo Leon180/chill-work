@@ -1,0 +1,47 @@
+{
+  "id": "neo",
+  "label": "06 / Neo Brutal 工作室",
+  "background": {
+    "image": "room.svg"
+  },
+  "rug": {
+    "x": 25,
+    "y": 37,
+    "w": 26,
+    "h": 24
+  },
+  "bounds": {
+    "x": [
+      8,
+      94
+    ],
+    "y": [
+      9,
+      94
+    ]
+  },
+  "population": [
+    "working",
+    "waiting",
+    "stopped",
+    "delivered"
+  ],
+  "roam": [
+    {
+      "x": 54,
+      "y": 23
+    },
+    {
+      "x": 60,
+      "y": 47
+    },
+    {
+      "x": 80,
+      "y": 32
+    },
+    {
+      "x": 12,
+      "y": 46
+    }
+  ]
+}

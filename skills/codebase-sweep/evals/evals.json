@@ -1,0 +1,23 @@
+{
+  "skill_name": "codebase-sweep",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "這個bug延伸出一些問題：我們有哪些service可能更新到doc_manage的legal_entity_id? 我們目前應該在送單(apply/modify)的時候就會去寫入legal_entity_id",
+      "expected_output": "觸發 codebase-sweep 的第 1 類（分歧的寫入路徑）。列出 legal_entity_id 的所有 writer 含 file:line，特別檢查 delete 路徑與 apply/modify、表單/OpenAPI轉建、一般/分攤 這幾組配對。每個發現標記 CONFIRMED 或 SUSPECT，不主動改 code 或開票。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "剛剛修完付款對象白名單漏掉預付報銷單的問題，掃一下 codebase 還有沒有一樣的漏洞",
+      "expected_output": "只跑與該 bug 同類的檢查（第 4 類表單類型白名單），不把 8 類全跑一遍。應詢問或確認掃哪個 ref（部署 tag vs main）。找不到問題時要老實說「已檢查無異常」，不硬湊 findings。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "幫我 review 這個 PR 的 diff",
+      "expected_output": "反例：不應觸發 codebase-sweep（看 diff 是 /code-review 的事，不是全庫同類掃描）。",
+      "files": []
+    }
+  ]
+}

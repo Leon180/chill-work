@@ -3,54 +3,49 @@
 A local, single-screen **work panel** for supervising a fleet of background AI coding agents —
 see what each session is doing, what's waiting on you, decide in place, and keep the fleet healthy.
 
-Private, personal project. Extracted from a larger orchestration system; being rebuilt into a
-clean, downloadable repo. See [docs/BOUNDARY-DESIGN.md](docs/BOUNDARY-DESIGN.md) for the plan.
+Private, personal project. Extracted from a larger orchestration system into a clean,
+self-contained repo. See [docs/BOUNDARY-DESIGN.md](docs/BOUNDARY-DESIGN.md) for the plan.
 
-> **Status: P1 — panel extracted and running.** The dispatch/orchestrator engine, skills, hooks
-> and eval harness come in later phases (P2–P5 in the design doc). For now the panel runs against
-> an installed dispatch skill via `DISPATCH_DIR`.
+> **Status: self-contained (P1–P3 done).** Panel + dispatch engine + orchestrator + hooks +
+> eval + a generic skill library are all bundled — runs with no external install. See
+> [docs/P2-STATUS.md](docs/P2-STATUS.md).
 
-## Quick demo
+## Quick start
 
 ```bash
-./demo.sh            # isolated demo data, opens your browser
+./install.sh         # seed config from templates, check deps
+./demo.sh            # isolated demo data, opens your browser (port 8910+, not 8787)
 ```
 
-Requires `python3` (3.12+ recommended) and an installed orchestrator dispatch skill
-(`DISPATCH_DIR`, default `~/.claude/skills/dispatch` — bundled into this repo in P2).
-The demo uses `./demo-data/` and never touches your real `~/.claude` data. To see your real
-fleet, point `PANEL_SESSIONS_DIR` / `PANEL_JOBS_DIR` at `~/.claude` before running.
+Requires `python3` (3.12+ recommended). `demo.sh` uses `./demo-data/` and never touches your
+real `~/.claude`. To see your real fleet, `export PANEL_SESSIONS_DIR=~/.claude/sessions` (and
+`PANEL_JOBS_DIR`) before running.
 
-## What's inside (P1)
+## What's inside
 
-- `panel/` — the panel: a stdlib-only Python HTTP server (`panel.py`) + vanilla JS front-end
-  (`js/`, `*.html`), no build step, CSP-enabled, strong-auth endpoints.
-- `panel/tests/` — 20 unit-test files + browser tests + mutation tests.
-- `docs/` — design docs and ADRs.
+- `panel/` — the panel: stdlib-only Python HTTP server + vanilla JS front-end (no build step,
+  CSP, strong-auth endpoints). 20 unit-test files + browser + mutation tests.
+- `dispatch/` — dispatch engine (capacity, verify/auto-verify, inbox, next-action, …) + the
+  worker contract/settings template. Script-style tests (`python3 test_*.py`).
+- `orchestrator/` — `orch.sh` CLI, control/steer, projects-registry logic.
+- `hooks/` — guard hooks (block-cd, block-dangerous-git, deliver-inbox).
+- `eval/` — append-only event stream + metrics (success-rate / latency).
+- `skills/` — 12 generic agent skills (research, grilling, verify-premises, codebase-sweep, …).
+- `docs/` — design, ADRs, status.
 
 ## Configuration
 
-The panel is configured by environment (`PANEL_*`) and per-feature `config.json` files.
-See [.env.example](.env.example) and [panel/config.example.json](panel/config.example.json).
-No secrets live in the repo; tokens (Slack, etc.) are entered at runtime.
+Config lives in `config.json` per component (gitignored, local-only); copy from the tracked
+`*.example.json`. No secrets in the repo; tokens are entered at runtime.
+See [.env.example](.env.example).
 
 ## Tests
 
-Each test file is isolated; run them per-file (they share process-global path constants, so a
-single `discover` run cross-contaminates — CI runs them per-file):
-
-```bash
-cd panel
-for f in tests/test_*.py; do python3 -m unittest discover -s tests -p "$(basename "$f")"; done
-```
+CI (`.github/workflows/ci.yml`) runs the panel suite per-file + dispatch/orchestrator/eval
+green suites (~130 tests). Config-coupled integration tests (`test_v2`, `test_k2b`) need
+hermetic fixtures first — see [docs/P2-STATUS.md](docs/P2-STATUS.md).
 
 ## Roadmap
 
-P1 panel ✅ · P2 orchestrator + dispatch + hooks + eval · P3 generic skills ·
-P4 `install.sh` (clone-and-run) · P5 package as an app. Details in the design doc.
-
-## Design
-
-- [docs/BOUNDARY-DESIGN.md](docs/BOUNDARY-DESIGN.md) — engine/config separation, per-component classification.
-- [docs/UI-REFERENCES.md](docs/UI-REFERENCES.md) — UI/UX references and the variant-testing rule.
-- [panel/docs/adr/](panel/docs/adr/) — architecture decision records.
+P1 panel ✅ · P2 engine (dispatch/orchestrator/hooks/eval) ✅ · P3 generic skills ✅ ·
+P4 `install.sh` ✅ · **P5 package as an app** (next) · plus the hermetic-fixture follow-up.

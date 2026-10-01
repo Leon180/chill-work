@@ -60,7 +60,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 #
 # 找不到 dispatch 時直接失敗，不要退化成「畫得出來但數字是空的」——
 # 那正是這支檔案一路在對抗的東西。
-DISPATCH = os.environ.get("DISPATCH_DIR", os.path.expanduser("~/.claude/skills/dispatch"))
+DISPATCH = os.environ.get("DISPATCH_DIR") or os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "dispatch"))
 if not os.path.isdir(DISPATCH):
     sys.exit(f"找不到 dispatch skill：{DISPATCH}\n"
              f"用 DISPATCH_DIR=<path> 指定，或先安裝 example-org/orchestrator。")

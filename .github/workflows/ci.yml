@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: ["main", "feat/**", "fix/**"]
+    branches: ["main", "p1-panel", "feat/**", "fix/**", "p2-**"]
   pull_request:
 
 permissions:
@@ -25,9 +25,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # Test modules bake PANEL_* paths into process-global constants at import time
-      # ("first importer wins"), so a single `discover` run cross-contaminates. Each file
-      # passes alone, so run them in isolated processes. (See docs/BOUNDARY-DESIGN.md.)
+      # Test modules bake PANEL_* paths into process-global constants at import
+      # ("first importer wins"), so a single discover run cross-contaminates. Run per-file.
       - name: Run unit tests per-file
         run: |
           set -euo pipefail
@@ -38,3 +37,33 @@ jobs:
             echo "::endgroup::"
           done
           exit $rc
+
+  engine-tests:
+    name: Engine tests (dispatch / orchestrator / eval)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # config.json is gitignored (local); seed it from the tracked template so modules import.
+      - name: Seed config from templates
+        run: |
+          cp dispatch/config.example.json dispatch/config.json
+          cp orchestrator/config.example.json orchestrator/config.json
+      - name: eval
+        run: python3 -m unittest discover -s eval -p 'test_eval.py'
+      - name: dispatch (script-style tests)
+        working-directory: dispatch
+        run: |
+          set -euo pipefail
+          for t in test_k2.py test_next_action.py test_wake_stuck.py test_regression.py; do
+            echo "::group::$t"; python3 "$t"; echo "::endgroup::"
+          done
+      - name: orchestrator
+        working-directory: orchestrator
+        run: python3 test_k2_orch.py
+      # NOTE: test_v2.py and dispatch/test_k2b.py are config-coupled integration tests
+      # (assert against a real projects registry / repos). They need hermetic fixtures
+      # before they can run in CI — tracked in docs/P2-STATUS.md.

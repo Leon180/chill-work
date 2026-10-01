@@ -1,0 +1,32 @@
+{
+  "_comment": "Copy to config.json and fill in your own values. config.json is gitignored. v2 schema: a `projects` registry keyed by name; `repo.*` aliases projects[default_project]. See config.py.",
+  "_version": 2,
+  "default_project": "example-repo",
+  "v1": { "lib_dir": "" },
+  "projects": {
+    "example-repo": {
+      "root": "~/example-repo",
+      "slug": "example-org/example-repo",
+      "main_branch": "main",
+      "dev_branch": "develop",
+      "hotfix_line": "hotfix/vX.Y.Z",
+      "branch_owner": "example-org",
+      "ci": {}
+    }
+  },
+  "capacity": {
+    "max_active_workers": 4,
+    "max_awaiting_human": 8,
+    "load_ratio_ceiling": 2.0,
+    "reserved_cores_for_orchestrator": 2,
+    "worker_gomaxprocs": 2
+  },
+  "control": {
+    "constrain": { "enabled": true },
+    "steer": { "enabled": true, "cooldown_minutes": 15 },
+    "stop": { "enabled": true }
+  },
+  "deploy": { "approval_envs": [] },
+  "append_points": { "files": [] },
+  "hooks": { "watched_roots": ["~/example-repo"] }
+}

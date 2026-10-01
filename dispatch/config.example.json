@@ -1,0 +1,26 @@
+{
+  "_comment": "Copy to config.json and fill in your own values. config.json is gitignored (it holds your local paths + identifiers); only this .example is tracked. See config.py — missing keys fall back to safe defaults.",
+  "repo": {
+    "root": "~/example-repo",
+    "slug": "example-org/example-repo",
+    "wiki": "https://github.com/example-org/example-repo/wiki",
+    "main_branch": "main",
+    "dev_branch": "develop"
+  },
+  "clickup": {
+    "workspace_id": "00000000",
+    "team": "00000000",
+    "user": "00000000",
+    "bug_web_list_id": "000000"
+  },
+  "capacity": {
+    "max_active_workers": 4,
+    "max_awaiting_human": 8,
+    "load_ratio_ceiling": 2.0,
+    "reserved_cores_for_orchestrator": 2,
+    "worker_gomaxprocs": 2
+  },
+  "append_points": { "files": [] },
+  "hooks": { "watched_roots": ["~/example-repo"] },
+  "regression": {}
+}

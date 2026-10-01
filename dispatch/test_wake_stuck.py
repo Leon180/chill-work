@@ -1,0 +1,384 @@
+#!/usr/bin/env python3
+"""dispatch.sh --wake 的「看起來在工作其實停住」旁路。端到端跑 dispatch.sh，
+`claude` 與 `ps` 都是 PATH 前置的假貨，HOME 指到暫存目錄。
+
+**絕不碰真的 session**：PATH 只放 stub 目錄與系統目錄，開跑前斷言 stub 以外找不到 claude。
+
+  python3 test_wake_stuck.py            跑全部案例
+  python3 test_wake_stuck.py --mutate   另外跑突變：每個突變都必須讓至少一個案例失敗
+
+風格沿用 test_regression.py：直接建構危險輸入，斷言守門的輸出。
+"""
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SID = "ab12cd34"
+UUID = "ab12cd34-0000-4000-8000-000000000001"
+ORCH = "8e45a158"
+ORCH_UUID = "8e45a158-0000-4000-8000-000000000002"
+ROOT_PID, CHILD_PID, OTHER_PID = 4242, 4243, 5000
+START = "Tue Sep 15 06:32:14 2026"          # UTC，與 procStart 同格式
+START_LOCAL = "Tue Sep 15 14:32:14 2026"    # 沒設 TZ=UTC0 時 ps 會吐的本地時間
+
+CLAUDE_STUB = r"""#!/bin/bash
+printf '%s\n' "$*" >> "$FIX/claude.log"
+case "$1" in
+  agents) cat "$FIX/agents.json" ;;
+  stop)   echo "stopped $2" ;;
+  --bg)   printf 'backgrounded · \033[36m%s\033[39m\n' "$(cat "$FIX/resume_id")" ;;
+esac
+"""
+
+# 依呼叫次數吐 ps.1、ps.2…；TZ 不是 UTC0 就把 lstart 換成本地時間（重現 8 小時差的真實坑）。
+PS_STUB = r"""#!/bin/bash
+n=$(( $(cat "$FIX/ps.count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$FIX/ps.count"
+[ -f "$FIX/ps.rc" ] && exit "$(cat "$FIX/ps.rc")"
+f="$FIX/ps.$n"; [ -f "$f" ] || f="$FIX/ps.last"
+if [ "${TZ:-}" = "UTC0" ]; then cat "$f"; else sed "s/06:32:14/14:32:14/" "$f"; fi
+"""
+
+SLEEP_STUB = "#!/bin/bash\necho \"$*\" >> \"$FIX/sleep.log\"\n"
+
+CONFIG_PY = "def render_worker_settings():\n    pass\n\ndef get(key, default=''):\n    return default\n"
+
+SETTINGS = {"permissions": {"defaultMode": "acceptEdits", "deny": [
+    "Bash(rm:*)", "Bash(curl:*)", "Bash(git push:*)",
+    "Write(/Users/me/.claude/settings.json)",
+    "Write(/Users/me/.claude/hooks/**)",
+    "Write(/Users/me/.claude/skills/**)"]}}
+
+
+def _write(path, text, mode=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as handle:
+        handle.write(text)
+    if mode:
+        os.chmod(path, mode)
+
+
+def ps_line(pid, ppid, cpu, start=START):
+    return f"{pid:5d} {ppid:5d} {start}  {cpu:5.1f}\n"
+
+
+class World:
+    """一個假 HOME：skill 目錄、jobs、sessions、transcript、stub。"""
+
+    def __init__(self, sources):
+        self.home = tempfile.mkdtemp(prefix="wake-stuck-")
+        self.fix = os.path.join(self.home, "fix")
+        self.bin = os.path.join(self.home, "bin")
+        skill = os.path.join(self.home, ".claude", "skills", "dispatch")
+        for name, text in sources.items():
+            _write(os.path.join(skill, name), text, 0o755)
+        _write(os.path.join(skill, "config.py"), CONFIG_PY)
+        _write(os.path.join(skill, "worker-settings.json"), json.dumps(SETTINGS))
+        _write(os.path.join(self.bin, "claude"), CLAUDE_STUB, 0o755)
+        _write(os.path.join(self.bin, "ps"), PS_STUB, 0o755)
+        _write(os.path.join(self.bin, "sleep"), SLEEP_STUB, 0o755)
+        _write(os.path.join(self.home, ".claude", "dispatch-orchestrators"),
+               f"# 註解\n{ORCH}  # orchestrator\n")
+        os.makedirs(os.path.join(self.home, ".claude", "sessions"))
+        self.cwd = os.path.join(self.home, "wt")
+        os.makedirs(self.cwd)
+        self.msg = os.path.join(self.home, "msg.md")
+        _write(self.msg, "醒來看一下\n")
+        self.session(SID, UUID, "working")
+
+    def session(self, sid, uuid, state, idle_s=1200, sub_idle_s=None, transcript=True,
+                registry=((ROOT_PID, START),)):
+        _write(os.path.join(self.fix, "agents.json"), json.dumps(
+            [{"id": sid, "sessionId": uuid, "state": state, "cwd": self.cwd, "name": "測試貓"}]))
+        _write(os.path.join(self.fix, "resume_id"), sid)
+        path = os.path.join(self.home, ".claude", "projects", "-wt", uuid + ".jsonl")
+        _write(os.path.join(self.home, ".claude", "jobs", sid, "state.json"),
+               json.dumps({"linkScanPath": path}))
+        if transcript:
+            self._aged(path, idle_s)
+            if sub_idle_s is not None:
+                self._aged(os.path.join(path[:-6], "subagents", "agent-1.jsonl"), sub_idle_s)
+        for i, (pid, start) in enumerate(registry):
+            _write(os.path.join(self.home, ".claude", "sessions", f"{pid}.json"),
+                   json.dumps({"pid": pid, "sessionId": uuid, "procStart": start, "kind": "bg"}))
+        self.ps(ps_line(1, 0, 3.0) + ps_line(OTHER_PID, 1, 90.0) + ps_line(ROOT_PID, 1, 0.0)
+                + ps_line(CHILD_PID, ROOT_PID, 0.0))
+
+    def _aged(self, path, age_s):
+        _write(path, '{"type":"assistant"}\n')
+        then = time.time() - age_s
+        os.utime(path, (then, then))
+
+    def ps(self, *snapshots):
+        for i, text in enumerate(snapshots, 1):
+            _write(os.path.join(self.fix, f"ps.{i}"), text)
+        _write(os.path.join(self.fix, "ps.last"), snapshots[-1])
+
+    def run(self, sid=SID):
+        env = {"HOME": self.home, "FIX": self.fix, "LANG": "en_US.UTF-8",
+               "PATH": os.pathsep.join([self.bin, os.path.dirname(shutil.which("python3")),
+                                        "/usr/bin", "/bin", "/usr/sbin", "/sbin"]),
+               "DISPATCH_WAKE_STUCK_GAP_S": "0"}
+        _assert_no_real_claude(env["PATH"], self.bin)
+        script = os.path.join(self.home, ".claude", "skills", "dispatch", "dispatch.sh")
+        run = subprocess.run([script, "--wake", sid, self.msg], env=env, capture_output=True,
+                             text=True, timeout=60)
+        self.rc, self.out = run.returncode, run.stdout + run.stderr
+        return self
+
+    def log(self, name):
+        try:
+            with open(os.path.join(self.fix, name)) as handle:
+                return handle.read()
+        except FileNotFoundError:
+            return ""
+
+    def stopped(self):
+        return any(line.startswith("stop ") for line in self.log("claude.log").splitlines())
+
+    def resumed(self):
+        return "--resume" in self.log("claude.log")
+
+    def close(self):
+        shutil.rmtree(self.home, ignore_errors=True)
+
+
+def _assert_no_real_claude(path, stub_dir):
+    # dispatch.sh 會再前置這兩個目錄
+    for d in ["/opt/homebrew/bin", "/usr/local/bin"] + path.split(os.pathsep):
+        if d != stub_dir and os.path.exists(os.path.join(d, "claude")):
+            raise SystemExit(f"中止：{d}/claude 存在，stub 可能被真的 claude 蓋過")
+
+
+# ── 案例 ─────────────────────────────────────────────────────
+CASES = []
+
+
+def case(name):
+    def wrap(fn):
+        CASES.append((name, fn))
+        return fn
+    return wrap
+
+
+def _allowed(w):
+    assert w.rc == 0, f"應放行，rc={w.rc}\n{w.out}"
+    assert w.stopped() and w.resumed(), f"應 stop＋resume，log={w.log('claude.log')!r}"
+
+
+def _refused(w, *needles):
+    assert w.rc == 2, f"應拒絕 rc=2，得到 rc={w.rc}\n{w.out}"
+    assert not w.stopped() and not w.resumed(), f"拒絕時不得 stop/resume，log={w.log('claude.log')!r}"
+    for needle in needles:
+        assert needle in w.out, f"輸出缺 {needle!r}\n{w.out}"
+    assert "`" not in w.out, "訊息不得含反引號"
+
+
+@case("1 working＋閒置 20 分＋CPU 0＋root 在 → 放行，stop 後等 12 秒再 resume")
+def _(w):
+    w.run()
+    _allowed(w)
+    assert "20 分鐘" in w.out and "0.0%／0.0%" in w.out and f"root PID {ROOT_PID} 在" in w.out, w.out
+    assert "12" in w.log("sleep.log"), f"應 sleep 12，得到 {w.log('sleep.log')!r}"
+    assert w.log("ps.count").strip() == "2", f"ps 應呼叫 2 次，得到 {w.log('ps.count')!r}"
+
+
+@case("2 working＋閒置 3 分 → 拒絕，訊息含實際分鐘數；ps 不必呼叫")
+def _(w):
+    w.session(SID, UUID, "working", idle_s=180)
+    w.run()
+    _refused(w, "transcript 最後動靜 3 分鐘前（門檻 15 分鐘）", "--tell")
+
+
+@case("3 working＋閒置 20 分＋CPU 第一次 0、第二次 8% → 拒絕")
+def _(w):
+    idle = ps_line(ROOT_PID, 1, 0.0) + ps_line(CHILD_PID, ROOT_PID, 0.0)
+    busy = ps_line(ROOT_PID, 1, 0.5) + ps_line(CHILD_PID, ROOT_PID, 7.5)
+    w.ps(idle, busy)
+    w.run()
+    _refused(w, "行程樹 CPU 0.0%／8.0%（門檻 1）")
+
+
+@case("3b 對照：CPU 在子孫行程（root 0、子行程 12.5）也算進去 → 拒絕")
+def _(w):
+    busy = ps_line(ROOT_PID, 1, 0.0) + ps_line(CHILD_PID, ROOT_PID, 12.5)
+    w.ps(busy, busy)
+    w.run()
+    _refused(w, "12.5%／12.5%")
+
+
+@case("4 主 transcript 閒置 20 分但 subagent 1 分鐘前有動 → 拒絕")
+def _(w):
+    w.session(SID, UUID, "working", idle_s=1200, sub_idle_s=60)
+    w.run()
+    _refused(w, "transcript 最後動靜 1 分鐘前")
+
+
+@case("4b 對照：subagent 也閒置 20 分 → 放行")
+def _(w):
+    w.session(SID, UUID, "working", idle_s=1500, sub_idle_s=1200)
+    w.run()
+    _allowed(w)
+
+
+@case("5 transcript 不存在 → 拒絕（讀不到不猜）")
+def _(w):
+    # 不要在這裡重建 World：它會改用未突變的 SOURCES，突變測試因此抓不到（實際踩過一次）
+    shutil.rmtree(os.path.join(w.home, ".claude", "projects"))
+    w.run()
+    _refused(w, "讀不到 transcript")
+
+
+@case("5b ps 失敗 → 拒絕")
+def _(w):
+    _write(os.path.join(w.fix, "ps.rc"), "1")
+    w.run()
+    _refused(w, "讀不到行程表")
+
+
+@case("6 root PID procStart 對不上（PID 重用、那支在跑 50%）→ 不當成它；找不到 root → 條件 2 成立 → 放行")
+def _(w):
+    w.session(SID, UUID, "working", registry=((ROOT_PID, "Mon Sep 14 01:00:00 2026"),))
+    w.ps(ps_line(ROOT_PID, 1, 50.0))
+    w.run()
+    _allowed(w)
+    assert "root PID 不在" in w.out and f"PID {ROOT_PID} procStart 對不上" in w.out, w.out
+
+
+@case("6b 對照：procStart 相符、那支在跑 50% → 拒絕（證明上一條是靠 procStart 分辨）")
+def _(w):
+    w.ps(ps_line(ROOT_PID, 1, 50.0))
+    w.run()
+    _refused(w, "50.0%／50.0%")
+
+
+@case("6c PID 重用＋閒置只有 3 分 → 仍拒絕（條件 1 仍要成立）")
+def _(w):
+    w.session(SID, UUID, "working", idle_s=180, registry=((ROOT_PID, "Mon Sep 14 01:00:00 2026"),))
+    w.ps(ps_line(ROOT_PID, 1, 50.0))
+    w.run()
+    _refused(w, "3 分鐘前")
+
+
+@case("6d PID 重用＋transcript 不存在 → 仍拒絕（條件 3 仍要成立）")
+def _(w):
+    shutil.rmtree(os.path.join(w.home, ".claude", "projects"))
+    w.session(SID, UUID, "working", transcript=False, registry=((ROOT_PID, "Mon Sep 14 01:00:00 2026"),))
+    w.run()
+    _refused(w, "讀不到 transcript")
+
+
+@case("6e 登記檔完全沒有（行程已結束）＋閒置＋ps 正常 → 放行")
+def _(w):
+    shutil.rmtree(os.path.join(w.home, ".claude", "sessions"))
+    os.makedirs(os.path.join(w.home, ".claude", "sessions"))
+    w.run()
+    _allowed(w)
+    assert "root PID 不在（行程已結束）" in w.out, w.out
+
+
+@case("7 orchestrator id（working 且三條件都成立）→ 一律拒絕")
+def _(w):
+    w.session(ORCH, ORCH_UUID, "working")
+    w.run(ORCH)
+    _refused(w, "是 orchestrator")
+
+
+@case("7b orchestrator id 即使 state=idle 也拒絕")
+def _(w):
+    w.session(ORCH, ORCH_UUID, "idle")
+    w.run(ORCH)
+    _refused(w, "是 orchestrator")
+
+
+@case("8 state=idle → 原流程：stop＋resume，不做停住判定（ps 沒被呼叫）")
+def _(w):
+    w.session(SID, UUID, "idle", idle_s=5)
+    w.run()
+    _allowed(w)
+    assert w.log("ps.count") == "", "idle 不該跑 ps"
+
+
+@case("8b state=stopped → 原流程：不 stop、不 sleep，直接 resume")
+def _(w):
+    w.session(SID, UUID, "stopped", idle_s=5)
+    w.run()
+    assert w.rc == 0 and w.resumed() and not w.stopped(), f"rc={w.rc} log={w.log('claude.log')!r}\n{w.out}"
+    assert w.log("sleep.log") == "" and w.log("ps.count") == ""
+
+
+def run_cases(sources, only=None, quiet=False):
+    failed = []
+    for name, fn in CASES:
+        if only and not name.split()[0] in only:
+            continue
+        w = World(sources)
+        try:
+            fn(w)
+            quiet or print(f"  ✅ {name}")
+        except AssertionError as error:
+            failed.append(name)
+            quiet or print(f"  ❌ {name}：{error}")
+        finally:
+            w.close()
+    return failed
+
+
+def _read(name):
+    with open(os.path.join(HERE, name)) as handle:
+        return handle.read()
+
+
+SOURCES = {"dispatch.sh": _read("dispatch.sh"), "wake_stuck.py": _read("wake_stuck.py")}
+
+# (說明, 檔名, 原字串, 突變後, 預期會抓到它的案例)
+MUTATIONS = [
+    ("拿掉 subagent mtime", "wake_stuck.py",
+     'SUBAGENT_DIR = "subagents"', 'SUBAGENT_DIR = "no-such-dir"', {"4"}),
+    ("拿掉第二次 CPU 取樣", "wake_stuck.py", "SAMPLES = 2", "SAMPLES = 1", {"3"}),
+    ("讀不到 transcript 改成放行", "wake_stuck.py",
+     'return False, [REFUSE + "讀不到 transcript', 'return True, [REFUSE + "讀不到 transcript', {"5", "6d"}),
+    ("ps 失敗改成當 0", "wake_stuck.py",
+     "            return False, [REFUSE + \"讀不到行程表", "            continue\n            return False, [REFUSE + \"讀不到行程表", {"5b"}),
+    ("不驗 procStart", "wake_stuck.py",
+     'proc["start"] == start', "True", {"6"}),
+    ("ps 不設 TZ=UTC0", "wake_stuck.py", '"TZ": "UTC0", ', "", {"6b", "1"}),
+    ("不聚合子孫", "wake_stuck.py",
+     "stack.extend(k for k in kids.get(pid, ()) if k != pid)", "pass", {"3", "3b"}),
+    ("閒置門檻比較反向", "wake_stuck.py", "if idle < idle_min:", "if idle > idle_min:", {"2"}),
+    ("拿掉 orchestrator 守門", "dispatch.sh",
+     'python3 wake_stuck.py guard-orchestrator "$_id" || exit 2', ":", {"7", "7b"}),
+    ("working 回到一律放行", "dispatch.sh",
+     'if ! python3 wake_stuck.py check "$_id" "$_uuid"; then', "if false; then", {"2"}),
+]
+
+
+def run_mutations():
+    survived = 0
+    for desc, fname, old, new, expect in MUTATIONS:
+        src = SOURCES[fname]
+        assert src.count(old) == 1, f"突變錨點不唯一或不存在：{desc}（{src.count(old)} 次）"
+        mutated = {**SOURCES, fname: src.replace(old, new)}
+        caught = set(n.split()[0] for n in run_cases(mutated, only=expect, quiet=True))
+        missed = expect - caught
+        if missed:
+            survived += 1
+        print(f"  {'✅ 抓到' if not missed else '❌ 存活'} 突變「{desc}」→ 失敗案例 {sorted(caught)}"
+              + (f"，預期卻沒失敗 {sorted(missed)}" if missed else ""))
+    return survived
+
+
+if __name__ == "__main__":
+    failed = run_cases(SOURCES)
+    print(f"\n{len(CASES) - len(failed)}/{len(CASES)} 通過")
+    survived = 0
+    if "--mutate" in sys.argv:
+        print("\n突變：")
+        survived = run_mutations()
+        print(f"\n{len(MUTATIONS) - survived}/{len(MUTATIONS)} 突變被抓到")
+    sys.exit(1 if failed or survived else 0)

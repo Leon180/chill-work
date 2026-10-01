@@ -16,3 +16,6 @@ CLAIMS.jsonl
 *.bak-*
 *.bak
 node_modules/
+
+# build artifacts (absolute paths)
+**/worker-settings.json

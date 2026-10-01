@@ -1,0 +1,8 @@
+# 真值與本機產物，不進版控。
+config.json
+worker-settings.json
+__pycache__/
+*.pyc
+
+# 這個 skill 自己的 worktree 與本機 settings，不進版控。
+.claude/

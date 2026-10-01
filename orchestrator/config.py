@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""orchestrator v2 的設定讀取層。
+
+與 v1（~/.claude/skills/dispatch/config.py）的介面**刻意完全相容**——
+`get()` / `REPO` / `APPEND_POINTS` / `WATCHED_ROOTS` / `render_worker_settings()`
+簽章與語意都一樣。理由：v2 借用 v1 的 inbox.py / capacity.py / verify.py 等模組
+（唯讀，永不修改），那些模組寫的是 `import config`，靠 sys.path 順序解析到這一份。
+介面一旦不相容，借用就會在 runtime 才爆，而且爆在別人的檔案裡。
+
+v2 的差別只有一個，但它是整個 v2 的理由：
+
+    v1: config.json 有單數 "repo"，config.REPO 是 import 時算好的 module-level 常數
+    v2: config.json 有複數 "projects"，"repo.*" 是 projects[default_project] 的**別名**
+
+別名怎麼運作：`get("repo.root")` 會先照原路找 `config["repo"]["root"]`，找不到
+就轉去 `config["projects"][default_project]["root"]`。所以 v1 的模組完全不必改
+也拿得到值，而新程式碼可以直接用 projects。
+
+⚠️ `REPO` 這個 module-level 常數在 v2 仍然存在，**但它只是預設專案的捷徑**。
+新程式碼一律走 `project(name)`；沿用 `config.REPO` 的地方（v1 的 record.py /
+evidence.py / sync.py / reconcile.py）行為與 v1 一致，不多不少。
+branch_rules.py 是唯一被 v2 改寫掉這個依賴的模組——因為那裡的單例是真 bug。
+"""
+import json
+import os
+
+_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+_cache = None
+
+
+def load():
+    global _cache
+    if _cache is None:
+        try:
+            with open(_PATH) as handle:
+                _cache = json.load(handle)
+        except (OSError, ValueError) as error:
+            raise RuntimeError(f"讀不到 orchestrator v2 config：{_PATH}（{error}）") from error
+    return _cache
+
+
+def _walk(node, parts):
+    for part in parts:
+        if not isinstance(node, dict) or part not in node:
+            return None, False
+        node = node[part]
+    return node, True
+
+
+def get(path, default=None):
+    """以 'repo.root' 這種點號路徑取值。取不到回 default，不臆測。
+
+    v2 額外規則：`repo.X` 在本體查不到時，改查 `projects[default_project].X`。
+    這條就是「repo.* 保留為 projects[default] 的別名」（研究 §⑤階段 1）。
+    """
+    parts = path.split(".")
+    value, found = _walk(load(), parts)
+    if found:
+        return value
+    if parts[0] == "repo":
+        name = default_project()
+        alias, found = _walk(load(), ["projects", name] + parts[1:])
+        if found:
+            return alias
+    return default
+
+
+# --------------------------------------------------------------------------
+# projects 登記表
+# --------------------------------------------------------------------------
+
+def default_project():
+    return load().get("default_project") or ""
+
+
+def projects():
+    """回 {name: dict}。root 一律展開成絕對路徑，呼叫端不必再 expanduser。"""
+    out = {}
+    for name, spec in (load().get("projects") or {}).items():
+        spec = dict(spec)
+        spec["name"] = name
+        spec["root"] = os.path.expanduser(spec.get("root") or "")
+        out[name] = spec
+    return out
+
+
+class UnknownProject(KeyError):
+    """查無此專案。**刻意不 fallback 到預設專案**——靜默用錯專案的規則正是
+    v1 `branch_rules.py` 單例造成的那個 bug，這裡不要重演一次。"""
+
+    def __str__(self):
+        # KeyError 的預設 __str__ 是 repr()，會把換行變成字面的 \n，
+        # 讓一段特地寫成多行的錯誤訊息在終端機變成一坨。
+        return self.args[0] if self.args else ""
+
+
+def project(name=None):
+    """取一個專案的登記資料。name 可以是登記名、絕對路徑、或 None（預設專案）。"""
+    table = projects()
+    if name is None:
+        name = default_project()
+    if name in table:
+        return table[name]
+    # 允許用路徑找：dispatch --repo <path> 那條路傳進來的是路徑不是名字
+    wanted = os.path.realpath(os.path.expanduser(str(name)))
+    for spec in table.values():
+        if os.path.realpath(spec["root"]) == wanted:
+            return spec
+    raise UnknownProject(
+        f"登記表沒有這個專案：{name}\n"
+        f"  已登記：{', '.join(sorted(table))}\n"
+        f"  用 `orch.sh --projects --scan` 看有沒有漏登記的。"
+    )
+
+
+def project_for_path(path):
+    """路徑（含 worktree 底下的路徑）→ 專案。找不到回 None，不猜。"""
+    real = os.path.realpath(os.path.expanduser(path))
+    best = None
+    for spec in projects().values():
+        root = os.path.realpath(spec["root"])
+        if real == root or real.startswith(root + os.sep):
+            # 取最長前綴：~/example/auth/example-auth 不能被 ~/example 之類的短前綴搶走
+            if best is None or len(root) > len(os.path.realpath(best["root"])):
+                best = spec
+    return best
+
+
+# --------------------------------------------------------------------------
+# v1 相容常數
+# --------------------------------------------------------------------------
+
+REPO = os.path.expanduser(get("repo.root", ""))
+APPEND_POINTS = frozenset(get("append_points.files", []))
+WATCHED_ROOTS = tuple(get("hooks.watched_roots", []))
+
+V1_LIB = os.path.expanduser(os.environ.get("ORCH_V1_LIB") or get("v1.lib_dir", "")) or \
+    os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "dispatch"))
+
+
+def shared_path(key, default=""):
+    """共用狀態檔的絕對路徑（intent / closed / queue / active_marker）。"""
+    return os.path.expanduser(get(f"shared_state.{key}", default))
+
+
+def render_worker_settings():
+    """把樣板的 {home} 換成實際家目錄，產出可直接餵給 --settings 的檔案。
+
+    輸出落在 **v2 自己的目錄**（`os.path.dirname(__file__)`），不會碰到 v1 的那一份。
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    template_path = os.path.join(here, "worker-settings.template.json")
+    output_path = os.path.join(here, "worker-settings.json")
+    with open(template_path) as handle:
+        rendered = handle.read().replace("{home}", os.path.expanduser("~"))
+    with open(output_path, "w") as handle:
+        handle.write(rendered)
+    return output_path
+
+
+if __name__ == "__main__":
+    print(f"version         {load().get('_version')}")
+    print(f"default project {default_project()}")
+    print(f"repo.root       {REPO}   ← 別名解析結果，應等於預設專案的 root")
+    print(f"repo.slug       {get('repo.slug')}")
+    print(f"repo.wiki       {get('repo.wiki')}")
+    print(f"v1 lib          {V1_LIB}")
+    print(f"append points   {len(APPEND_POINTS)} 個")
+    print(f"watched roots   {WATCHED_ROOTS}")
+    print(f"projects        {len(projects())} 個：{', '.join(sorted(projects()))}")

@@ -14,12 +14,12 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 PANEL="$HERE/panel"
 
-: "${DISPATCH_DIR:=$HOME/.claude/skills/dispatch}"
+: "${DISPATCH_DIR:=$HERE/dispatch}"   # P2 起內建；設 DISPATCH_DIR 可指向外部安裝
 if [ ! -d "$DISPATCH_DIR" ]; then
-  echo "找不到 dispatch skill：$DISPATCH_DIR" >&2
-  echo "用 DISPATCH_DIR=<path> 指定（P2 會把它內建進本 repo）。" >&2
-  exit 1
+  echo "找不到 dispatch：$DISPATCH_DIR" >&2; exit 1
 fi
+# config.json 是本機產物（gitignore，含你的路徑／識別碼）；第一次跑從範本複製一份
+[ -f "$DISPATCH_DIR/config.json" ] || cp "$DISPATCH_DIR/config.example.json" "$DISPATCH_DIR/config.json"
 
 # 面板用 PORT，嵌入式終端用 PORT+1，兩個都要空。預設從 8910 起（刻意避開你真實面板的 8787），
 # 往上找到連號兩個都空的。設 PANEL_PORT 可自訂。

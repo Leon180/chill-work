@@ -14,17 +14,110 @@ v2 有兩個指令在真實環境下回「零命中」：
 
 跑法：python3 ~/orchestrator/test_v2.py
 """
+import atexit
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
+import unittest
 
 sys.path[:] = [p for p in sys.path if p not in ("", ".", os.getcwd())]
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import config          # noqa: E402
+
+# ─────────────────────────────────────────────────────────────────────
+# 密封 fixture —— 在 import 其他模組**之前**把 config 指到暫存檔。
+#
+# 這支的對照組（拿掉專案 → unregistered、登記錯 base → branch_drift、constrain/stop
+# 標成未啟用）都在對「登記表＋實體 repo 的實況」下斷言。若靠機器上恰好存在的
+# config.json 與 repo，換一台（CI）就全紅。所以自己搭一份暫存 config ＋ 兩個帶
+# origin/HEAD 的暫存 git repo，斷言才與環境無關。只碰 config 的 _PATH／_cache 與
+# import 時算好的相容常數，不改任何 production 邏輯。
+# ─────────────────────────────────────────────────────────────────────
+_FIX_BASE = tempfile.mkdtemp(prefix="v2fix-")
+atexit.register(lambda: shutil.rmtree(_FIX_BASE, ignore_errors=True))
+
+_GIT_ENV = {**os.environ, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0",
+            "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+
+def _git_fix(*args, cwd=None):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, env=_GIT_ENV)
+
+
+def _make_repo(path, branch, url):
+    """搭一個帶 origin/HEAD 的真 git repo。projects.scan 用 `.git` 是否為目錄分辨
+    repo／worktree；base 與 branch_drift 的實況從 refs/remotes/origin/HEAD 讀。"""
+    os.makedirs(path, exist_ok=True)
+    _git_fix("init", "-q", path)
+    with open(os.path.join(path, "README.md"), "w") as handle:
+        handle.write("fixture\n")
+    _git_fix("add", "-A", cwd=path)
+    _git_fix("commit", "-qm", "init", cwd=path)
+    _git_fix("branch", "-M", branch, cwd=path)
+    _git_fix("remote", "add", "origin", url, cwd=path)
+    _git_fix("update-ref", f"refs/remotes/origin/{branch}", "HEAD", cwd=path)
+    _git_fix("symbolic-ref", "refs/remotes/origin/HEAD",
+             f"refs/remotes/origin/{branch}", cwd=path)
+    return path
+
+
+# example-repo：預設專案，base=main（對照組 C 會把它登記成錯的 base 看 drift 響）。
+# example-auth：巢狀路徑（測最長前綴）、base=master（≠origin/main，證明 v1 會給錯）、
+#               無 hotfix 線（測 hotfix_base 明講不適用）。
+_REPO_ROOT = _make_repo(os.path.join(_FIX_BASE, "example-repo"), "main",
+                        "git@github.com:example-org/example-repo.git")
+_AUTH_ROOT = _make_repo(os.path.join(_FIX_BASE, "example", "auth", "example-auth"), "master",
+                        "git@github.com:example-org/example-auth.git")
+_STATE_DIR = os.path.join(_FIX_BASE, "state")
+
+_FIX_CONFIG = {
+    "_version": 2,
+    "default_project": "example-repo",
+    "repo": {},
+    "v1": {"lib_dir": ""},
+    "projects": {
+        "example-repo": {"root": _REPO_ROOT, "slug": "example-org/example-repo",
+                         "main_branch": "main", "dev_branch": "develop",
+                         "hotfix_line": "hotfix/vX.Y.Z", "branch_owner": "example-org", "ci": {}},
+        "example-auth": {"root": _AUTH_ROOT, "slug": "example-org/example-auth",
+                         "main_branch": "master", "dev_branch": "develop",
+                         "branch_owner": "example-org", "ci": {}},
+    },
+    "scan": {"roots": [_FIX_BASE], "max_depth": 6, "exclude_path_contains": []},
+    "capacity": {"max_active_workers": 4, "max_awaiting_human": 8,
+                 "load_ratio_ceiling": 2.0, "reserved_cores_for_orchestrator": 2,
+                 "worker_gomaxprocs": 2},
+    "control": {"constrain": {"enabled": False},
+                "steer": {"enabled": True, "cooldown_minutes": 15},
+                "stop": {"enabled": False}},
+    "deploy": {"approval_envs": []},
+    "append_points": {"files": []},
+    "hooks": {"watched_roots": [_REPO_ROOT]},
+    "shared_state": {"intent": os.path.join(_STATE_DIR, "intent.json"),
+                     "closed": os.path.join(_STATE_DIR, "closed.json"),
+                     "active_marker": os.path.join(_STATE_DIR, "active")},
+    "spawn_requests": {"auto_execute": False, "dir": os.path.join(_FIX_BASE, "requests")},
+}
+
+_FIX_CONFIG_PATH = os.path.join(_FIX_BASE, "config.json")
+with open(_FIX_CONFIG_PATH, "w") as _handle:
+    json.dump(_FIX_CONFIG, _handle)
+
+config._PATH = _FIX_CONFIG_PATH
+config._cache = None
+# REPO / APPEND_POINTS / WATCHED_ROOTS 是 import 時算好的 module-level 常數；指到暫存
+# config 後要在 import branch_rules **之前**重算，branch_rules.REPO 才會抓到一致的值。
+config.REPO = os.path.expanduser(config.get("repo.root", ""))
+config.APPEND_POINTS = frozenset(config.get("append_points.files", []))
+config.WATCHED_ROOTS = tuple(config.get("hooks.watched_roots", []))
+
 import projects        # noqa: E402
 import branch_rules    # noqa: E402
 import active          # noqa: E402
@@ -291,4 +384,15 @@ if FAIL:
     print("失敗項目：")
     for name in FAIL:
         print(f"  ✗ {name}")
-sys.exit(1 if FAIL else 0)
+
+
+class V2Regression(unittest.TestCase):
+    """讓 `python3 -m unittest discover -p test_v2.py` 收斂成一個測試結果。
+    所有 check() 在 import 本模組時就跑完了，這裡把累積的 FAIL 轉成斷言。"""
+
+    def test_no_failures(self):
+        self.assertEqual(FAIL, [], "；".join(FAIL))
+
+
+if __name__ == "__main__":
+    sys.exit(1 if FAIL else 0)

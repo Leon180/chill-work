@@ -63,7 +63,17 @@ jobs:
           done
       - name: orchestrator
         working-directory: orchestrator
-        run: python3 test_k2_orch.py
-      # NOTE: test_v2.py and dispatch/test_k2b.py are config-coupled integration tests
-      # (assert against a real projects registry / repos). They need hermetic fixtures
-      # before they can run in CI — tracked in docs/P2-STATUS.md.
+        run: |
+          set -euo pipefail
+          python3 test_k2_orch.py
+          python3 -m unittest discover -s . -p 'test_v2.py'
+      # NOTE: dispatch/test_k2b.py stays excluded — NOT a hermeticity gap. Its fixture is
+      # already self-contained (temp HOME, builds its own panel repo). Its 2 red cases
+      # (K3, R13) are blocked by a scrub inconsistency between two production constants:
+      #   next_action.PANEL_REPO      = "example-org/chill-work"   (matches the documented
+      #                                 cat-cafe-panel → chill-work scrub)
+      #   verify_rules.LOCAL_MERGE_REPOS keyed on "example-org/example-panel" (~/example-panel/.git)
+      # A panel_merge_restart can never satisfy both A0.repo (origin slug) and A4.target
+      # (PANEL_REPO) at once. The one-line production fix is to re-point LOCAL_MERGE_REPOS at
+      # "example-org/chill-work": "~/chill-work/.git". Left to Leon (test-files-only task).
+      # Tracked in docs/P2-STATUS.md.

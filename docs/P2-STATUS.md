@@ -24,14 +24,27 @@ Green (in CI):
 - panel: 20 unit-test files (per-file).
 - dispatch: `test_k2` (23), `test_next_action` (51), `test_wake_stuck` (17),
   `test_regression` (13).
-- orchestrator: `test_k2_orch` (6).
+- orchestrator: `test_k2_orch` (6), `test_v2` (56, via `unittest discover`).
 - eval: `test_eval` (9).
+
+`test_v2.py` is now hermetic: it builds its own temp `config.json` + two temp git repos
+(with `origin/HEAD`) in `setUp` before importing the engine modules, so the projects
+registry, branch-drift, and control-flag assertions hold regardless of the machine's
+`config.json`. It is wrapped in a `unittest.TestCase` so `discover` reports a real result.
 
 ## Known follow-ups (not yet in CI)
 
-- **`orchestrator/test_v2.py`** (3 assertions) and **`dispatch/test_k2b.py`** (2 of 27) are
-  **config-coupled integration tests** — they assert against a real projects registry,
-  branch-drift state, and control flags. With the generic `config.example`, those specific
-  scenarios don't hold. They need **hermetic fixtures** (each test sets up its own temp
-  config + repos) before they can run in CI. Tracked here; excluded from CI meanwhile.
+- **`dispatch/test_k2b.py`** (25 of 27 green) is blocked by a **scrub inconsistency in
+  production**, not a hermeticity gap — its fixture already uses a temp HOME and builds its
+  own panel repo. Two hardcoded constants disagree on the panel repo's name:
+  - `next_action.PANEL_REPO = "example-org/chill-work"` (matches the documented
+    `cat-cafe-panel → chill-work` scrub), enforced by gate rule `A4.target`;
+  - `verify_rules.LOCAL_MERGE_REPOS` is keyed on `"example-org/example-panel"`
+    (`~/example-panel/.git`), consulted by gate rule `A0.repo` / `no_unpushed`.
+
+  A `panel_merge_restart` can never satisfy both `A0.repo` (checks the git origin slug) and
+  `A4.target` (checks `PANEL_REPO`) with a single `action["repo"]`, so cases **K3** and
+  **R13** can't go green. The one-line production fix is to re-point `LOCAL_MERGE_REPOS` at
+  `"example-org/chill-work": "~/chill-work/.git"`; with that, the existing fixture passes
+  27/27. Left for Leon (this task was test-files-only). Excluded from CI meanwhile.
 - Bringing in the generic skills (P3) and `install.sh` (P4) are the next phases.

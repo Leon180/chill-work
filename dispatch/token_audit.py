@@ -49,7 +49,9 @@ from datetime import datetime, timedelta, timezone
 
 HOME = os.path.expanduser("~")
 PROJECTS = os.path.join(HOME, ".claude", "projects")
-COST_LOG = os.path.join(HOME, ".claude", "example-board-cost.jsonl")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import config  # noqa: E402  狀態檔前綴集中在 config.state_path
+COST_LOG = config.state_path("board-cost.jsonl")
 GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                       "fixtures", "token_audit_golden.json")
 

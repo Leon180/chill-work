@@ -18,7 +18,7 @@ import time
 
 import config
 
-POOL = os.path.expanduser("~/.claude/example-pool.json")
+POOL = config.state_path("pool.json")
 
 # 標題前綴是這個團隊實際在用的訊號（實測 2026-08-31）
 # 只認 [BUG] 與 [CFxxx]。原本連 [117] 這種純數字也吃，但那是 Product Group

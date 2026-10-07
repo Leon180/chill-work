@@ -12,7 +12,6 @@ import os
 import sys
 import time
 
-EVENTS = os.path.expanduser("~/.claude/example-board-events.jsonl")
 
 # hook 註冊在全域 settings.json，會在每個 session 觸發（Stop 更是每輪都發）。
 # 只記錄與這份工作相關的 session，否則個人專案的雜訊會淹沒事件檔。
@@ -20,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 
 WATCHED_ROOTS = config.WATCHED_ROOTS
+EVENTS = config.state_path("board-events.jsonl")
 
 
 def in_scope(payload):

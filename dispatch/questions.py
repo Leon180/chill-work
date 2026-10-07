@@ -20,7 +20,7 @@ import config
 
 import time
 
-QUEUE = os.path.expanduser("~/.claude/example-question-queue.json")
+QUEUE = config.state_path("question-queue.json")
 _NOW_MS = int(time.time() * 1000)
 FETCH = os.path.expanduser("~/.claude/skills/ticket-triage/fetch_unanswered.sh")
 

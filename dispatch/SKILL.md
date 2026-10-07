@@ -32,7 +32,7 @@ b = board.build(clickup_status_by_ticket=statuses,
                 keywords_by_ticket={"86eykpqd1": ["ArchivedRecipient", "use_status"]})
 ```
 
-`board.build()` 回傳 `items / sessions / contention / relations / deploy / branch_violations / issues_without_ticket`，並自動把本次成本寫進 `~/.claude/example-board-cost.jsonl`。
+`board.build()` 回傳 `items / sessions / contention / relations / deploy / branch_violations / issues_without_ticket`，並自動把本次成本寫進 `~/.claude/<state.prefix>-board-cost.jsonl`（見 `config.state_path`）。
 
 `build()` 零參數即可跑：不給單號就自己從分支名與 issue 標題蒐集後去查，不給關鍵字就用 `config.json` 的迴歸案例。
 

@@ -13,6 +13,10 @@
     "user": "00000000",
     "bug_web_list_id": "000000"
   },
+  "state": {
+    "_comment": "~/.claude 底下狀態檔的前綴（<prefix>-board-events.jsonl 等）。從既有安裝切過來時設成舊前綴，沿用舊檔。",
+    "prefix": "chill"
+  },
   "capacity": {
     "max_active_workers": 4,
     "max_awaiting_human": 8,

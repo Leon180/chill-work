@@ -33,6 +33,8 @@ git update-ref -d refs/heads/gm-base
 git push --force origin main
 git -C /p push -f origin main
 git push origin :main
+git push origin main
+git push origin HEAD:master
 cd /x && /usr/bin/git -C /y branch -D z
 CASES
 
@@ -58,7 +60,7 @@ git clean -n
 git add .
 git diff -- .
 git commit -m "docs: update"
-git push origin main
+git push origin fix/LeonLi/x
 git push --set-upstream origin fix/x
 git log --oneline --graph
 git worktree list

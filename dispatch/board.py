@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "hoo
 import _common as hook_events
 
 REPO = branch_rules.REPO
-COST_LOG = os.path.expanduser("~/.claude/example-board-cost.jsonl")
+COST_LOG = config.state_path("board-cost.jsonl")
 _PROVABLE_ENVS = frozenset()
 TICKET_RE = re.compile(r"\b(?:CU-)?(86[a-z0-9]{7})\b")
 # cd.yml 自動開的部署核准 issue，是部署證據、不是待辦

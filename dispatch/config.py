@@ -6,6 +6,7 @@
 """
 import json
 import os
+import re
 
 _PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
 _cache = None
@@ -30,6 +31,19 @@ def get(path, default=None):
             return default
         node = node[part]
     return node
+
+
+def state_path(name):
+    """~/.claude 底下的狀態檔路徑：`<prefix>-<name>`。
+
+    prefix 來自 `CHILL_STATE_PREFIX` 環境變數 → config 的 `state.prefix` → 預設 "chill"。
+    抽取時把各檔名的前綴改成了範例值；集中成一個設定，cutover 時把 prefix 設成
+    既有安裝用的那個，就沿用舊的事件／成本／佇列檔，不會從零開始。
+    """
+    prefix = os.environ.get("CHILL_STATE_PREFIX") or get("state.prefix", "chill")
+    if not isinstance(prefix, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", prefix):
+        raise RuntimeError(f"state.prefix 不合法（只收英數與 ._-）：{prefix!r}")
+    return os.path.join(os.path.expanduser("~"), ".claude", f"{prefix}-{name}")
 
 
 REPO = os.path.expanduser(get("repo.root", ""))

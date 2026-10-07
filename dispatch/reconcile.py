@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 HOME = os.path.expanduser("~")
 PROJECTS = os.path.join(HOME, ".claude", "projects")
-BOARD_PATH = os.path.join(HOME, ".claude", "example-board.json")
+BOARD_PATH = config.state_path("board.json")
 import config
 
 REPO = config.REPO

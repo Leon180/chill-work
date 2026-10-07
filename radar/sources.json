@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "user_agent": "lab-tech-radar/0.1 (+weekly, primary sources only)",
+  "timeout_seconds": 30,
+  "first_run_lookback_days": 30,
+  "first_run_max_items": 3,
+  "shrink_ratio": 0.5,
+  "sources": [
+    {"id": "anthropic-engineering", "kind": "html_links",
+     "url": "https://www.anthropic.com/engineering",
+     "base": "https://www.anthropic.com", "link_pattern": "href=\"(/engineering/[a-z0-9\\-]+)\"",
+     "why": "worker/orchestrator 規則多數出自這裡；沒有官方 RSS，用連結集合 diff"},
+    {"id": "claude-code-releases", "kind": "github_releases", "repo": "anthropics/claude-code",
+     "why": "hook/權限/Stop hook 行為繫在 CC 版本上"},
+    {"id": "claude-code-changelog", "kind": "markdown_sections",
+     "url": "https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md",
+     "heading": "## ", "dated": false,
+     "why": "補 releases API 漏掉的版本"},
+    {"id": "claude-platform-release-notes", "kind": "markdown_sections",
+     "url": "https://platform.claude.com/docs/en/release-notes/overview.md",
+     "heading": "### ", "dated": true,
+     "why": "API/SDK 新功能影響成本線與 worker 能力"},
+    {"id": "claude-platform-docs-index", "kind": "llms_index",
+     "url": "https://platform.claude.com/llms.txt",
+     "why": "偵測新增的文件頁；只 diff 索引，成本固定"},
+    {"id": "swe-agent-releases", "kind": "github_releases", "repo": "SWE-agent/SWE-agent",
+     "why": "研究文件 A6 自修上限的出處"},
+    {"id": "openhands-releases", "kind": "github_releases", "repo": "OpenHands/OpenHands",
+     "why": "研究文件 A8 Stuck Detector 的出處"},
+    {"id": "aider-releases", "kind": "github_releases", "repo": "Aider-AI/aider",
+     "why": "研究文件 A5 lint/test 自修迴圈的出處"},
+    {"id": "arxiv-self-repair", "kind": "arxiv", "max_results": 25,
+     "query": "(abs:\"coding agent\" OR abs:\"software engineering agent\" OR abs:\"code agent\") AND (abs:\"self-repair\" OR abs:\"self-debug\" OR abs:\"self-correction\" OR abs:\"self-refine\")",
+     "why": "對應 G1 自修無上限"},
+    {"id": "arxiv-verification", "kind": "arxiv", "max_results": 25,
+     "query": "(abs:\"coding agent\" OR abs:\"LLM agent\" OR abs:\"software engineering agent\") AND (abs:verification OR abs:verifier OR abs:\"test oracle\")",
+     "why": "對應 false_done、verify 不符、G2"},
+    {"id": "arxiv-orchestration", "kind": "arxiv", "max_results": 25,
+     "query": "abs:\"multi-agent\" AND (abs:orchestration OR abs:orchestrator OR abs:coordination) AND (abs:software OR abs:coding)",
+     "why": "對應 orchestrator、派工、wake 分岔"}
+  ],
+  "painpoints": {
+    "eval_cycles_globs": [
+      "~/lab/orch-tools/state/cycles/*.json",
+      "~/lab/.claude/worktrees/evalversioning/orch-tools/state/cycles/*.json"
+    ],
+    "retractions": "~/lab/RETRACTIONS.md",
+    "retractions_recent": 12,
+    "verify_log": "~/.claude/dispatch-verify/log.jsonl",
+    "verify_window_days": 14,
+    "gap_docs": [
+      "~/lab/.claude/worktrees/researchplanverify/research/2026-10-02-plan-verify-failure-handling.md"
+    ]
+  },
+  "prefilter": {
+    "terms": ["agent", "agentic", "subagent", "orchestrat", "verif", "verifier", "self-repair",
+              "self-debug", "self-correct", "retry", "stuck", "loop", "hook", "permission",
+              "sandbox", "background", "headless", "worktree", "session", "resume", "compact",
+              "context", "cache", "caching", "token", "cost", "eval", "test", "claim", "stop",
+              "tool use", "tool call", "multi-agent", "harness", "long-running"]
+  },
+  "llm": {
+    "screen_model": "claude-haiku-4-5-20251001",
+    "deep_model": "claude-sonnet-5-5",
+    "max_screen_items": 40,
+    "max_deep_items": 8,
+    "screen_text_chars": 6000,
+    "deep_text_chars": 60000,
+    "digest_max": 5
+  }
+}

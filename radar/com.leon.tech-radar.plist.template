@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 技術雷達：每週一 09:30（本地時間）跑一輪。由 install-radar.sh 渲染 @…@ 佔位後安裝；範本本身不 load。 -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.leon.tech-radar</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>@RADAR_DIR@/run_radar.sh</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key>
+    <integer>1</integer>
+    <key>Hour</key>
+    <integer>9</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>@PATH@</string>
+    <key>HOME</key>
+    <string>@HOME@</string>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>@RADAR_DIR@/out/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>@RADAR_DIR@/out/launchd.err.log</string>
+  <key>RunAtLoad</key>
+  <false/>
+</dict>
+</plist>

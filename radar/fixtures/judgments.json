@@ -1,0 +1,25 @@
+{
+  "screen": {
+    "fx-releases::v2.0.0": {"relevant": true, "painpoint_ids": ["gap:G1"],
+      "quote": "stops the agent loop after the same failing tool call repeats three times in a row", "why": "自修上限"},
+    "fx-arxiv::2610.00001": {"relevant": true, "painpoint_ids": ["gap:G1"],
+      "quote": "retry the same failing test more than twice without new feedback rarely recover", "why": "自修上限實證"},
+    "fx-notes::September 30, 2026": {"relevant": true, "painpoint_ids": ["eval:falsedone-verify_wrong_repo"],
+      "quote": "agents can verify their claims using an outside checker", "why": "改寫過的引句，應被擋"},
+    "fx-eng::/engineering/new-harness-article": {"relevant": true, "painpoint_ids": ["gap:G4", "nonexistent:pain"],
+      "quote": "the harness runs the same checks a reviewer would run", "why": "含不存在的痛點 id，應被擋"},
+    "fx-changelog::9.9.2": {"relevant": true, "painpoint_ids": ["gap:G4"],
+      "quote": "Fixed Stop hook being skipped when a background session resumes with --resume", "why": "markdown 反引號被去掉也要比對得上"}
+  },
+  "deep": {
+    "fx-releases::v2.0.0": {"title_zh": "同一失敗連三次就停", "slug": "stuck-stop-rule",
+      "quote": "Added a stuck detector that stops the agent loop after the same failing tool call repeats three times in a row.",
+      "painpoint_ids": ["gap:G1"], "expected_effect": "同一不符重複收工次數下降",
+      "experiment": "shadow：在 verify log 上回放，計算規則會在第幾次擋下", "risks": "誤停", "cost": "契約一段文字", "confidence": 0.7},
+    "fx-arxiv::2610.00001": {"title_zh": "有界自修", "slug": "bounded-self-repair",
+      "quote": "retry the same failing test more than twice without new feedback rarely recover",
+      "painpoint_ids": ["gap:G1"], "expected_effect": "x", "experiment": "x", "risks": "x", "cost": "x", "confidence": 0.9},
+    "fx-changelog::9.9.2": {"title_zh": "缺欄位", "slug": "missing-fields",
+      "quote": "Fixed Stop hook being skipped", "painpoint_ids": ["gap:G4"], "confidence": 0.5}
+  }
+}

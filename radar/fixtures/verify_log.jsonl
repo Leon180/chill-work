@@ -1,0 +1,6 @@
+{"job": "a", "at": "2026-10-04T12:00:00", "status": "fail", "detail": "1/3 條不符且不可延後：['#1 grep_absent /Users/x/wt/fi（self-reachable——worker 自己就做得到，不符就是不符）']", "trigger": "stop-hook"}
+{"job": "b", "at": "2026-10-04T13:00:00", "status": "fail", "detail": "1/10 條不符且不可延後：['#9 checks_green 7622（沒有排定 push）']", "trigger": "stop-hook"}
+{"job": "c", "at": "2026-10-04T14:00:00", "status": "fail", "detail": "1/2 條不符且不可延後：['#2 checks_green 7700（沒有排定 push）']", "trigger": "stop-hook"}
+{"job": "d", "at": "2026-10-04T15:00:00", "status": "pass", "detail": "ok", "trigger": "stop-hook"}
+{"job": "e", "at": "2025-01-01T00:00:00", "status": "fail", "detail": "['#1 file_exists /x（太舊）']", "trigger": "stop-hook"}
+not json

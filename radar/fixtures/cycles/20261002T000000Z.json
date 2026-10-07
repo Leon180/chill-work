@@ -1,0 +1,5 @@
+{"status": "ok", "proposal": {"topic": "falsedone-verify_wrong_repo", "affected": 4, "denominator": 20,
+ "metric": "false_done_rate", "now": 0.65, "if_fixed": 0.45,
+ "notes": ["stuck-permission（全期 4／24，修好可翻 4；最近 0［review-newcode］）：最近幾期已沒有發生，不提",
+           "falsedone-no_push（全期 2／20，修好可翻 2；最近 1［wakefix］）：影響 < 3，不提",
+           "garbage line that does not match"]}}

@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <id>http://arxiv.org/abs/2610.00001v2</id>
+    <published>2026-10-01T00:00:00Z</published>
+    <title>Bounded Self-Repair for
+      Coding Agents</title>
+    <summary>We show that coding agents which retry the same failing test more than twice without new feedback rarely recover, and propose a stop rule.</summary>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2601.00002v1</id>
+    <published>2026-01-01T00:00:00Z</published>
+    <title>Old paper</title>
+    <summary>Old abstract.</summary>
+  </entry>
+</feed>

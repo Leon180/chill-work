@@ -31,10 +31,25 @@ ACTIVE_FILE="${ACTIVE_FILE:-$HOME/.claude/dispatch-active}"
 ORCH_REGISTRY="${ORCH_REGISTRY:-$HOME/.claude/dispatch-orchestrators}"
 EXPECT_ACTIVE="${EXPECT_ACTIVE:-v2}"
 KILL_SWITCH="${KILL_SWITCH:-$HOME/.claude/orch-watchdog.disabled}"
-SKIP_STATE="${SKIP_STATE:-$HOME/.claude/orch-watchdog.last-skip}"
+# 2026-10-03 多實例：每個實例一份 plist（com.leon.orch-watchdog.<name>），各自的 ORCH_REGISTRY。
+# 除了登記檔，原本寫死而會被兩支 watchdog 共用的只有 SKIP_STATE——共用會互相覆寫
+# 「上次記過的不動作理由」，兩支輪流洗 log。work 維持舊路徑；其他實例預設加上名字。
+# KILL_SWITCH 維持全域（一個檔停全部），另加每個實例自己的停用檔。
+ORCH_INSTANCE="${ORCH_INSTANCE:-work}"
+if [ "$ORCH_INSTANCE" = work ]; then
+  SKIP_STATE="${SKIP_STATE:-$HOME/.claude/orch-watchdog.last-skip}"
+  INSTANCE_KILL_SWITCH="${INSTANCE_KILL_SWITCH:-$HOME/.claude/orch-watchdog.work.disabled}"
+else
+  SKIP_STATE="${SKIP_STATE:-$HOME/.claude/orch-watchdog.${ORCH_INSTANCE}.last-skip}"
+  INSTANCE_KILL_SWITCH="${INSTANCE_KILL_SWITCH:-$HOME/.claude/orch-watchdog.${ORCH_INSTANCE}.disabled}"
+fi
 DRY_RUN="${DRY_RUN:-0}"
 
-log() { printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*"; }
+# work 的 log 格式不變；其他實例加上 [名字]，同一個 log 檔也分得出是哪一支。
+log() {
+  if [ "$ORCH_INSTANCE" = work ]; then printf '[%s] %s\n' "$(date -u +%FT%TZ)" "$*"
+  else printf '[%s] [%s] %s\n' "$(date -u +%FT%TZ)" "$ORCH_INSTANCE" "$*"; fi
+}
 
 # 同一個「不動作」理由只記一次，避免每 10 分鐘洗一行
 log_skip_once() {
@@ -74,6 +89,7 @@ last_exit_reason() {
 }
 
 [ -e "$KILL_SWITCH" ] && exit 0
+[ -e "$INSTANCE_KILL_SWITCH" ] && exit 0
 
 ORCH_ID="${ORCH_ID:-$(resolve_orch_id)}"
 if [ -z "$ORCH_ID" ]; then

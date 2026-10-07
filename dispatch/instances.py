@@ -38,9 +38,9 @@ WORK_DEFAULTS = {
     "decisions_path": "~/.claude/panel-decisions.json",
     "panel_port": 8787,
     "term_port": 8788,
-    "user_dir": "~/.chill-work",
+    "user_dir": "~/.cat-cafe-panel",
     # 角色素材（匯入的吉伊卡娃等）。所有實例預設共用 work 這份，不各複製一份。
-    "worlds_dir": "~/.chill-work/worlds",
+    "worlds_dir": "~/.cat-cafe-panel/worlds",
     "root_cwd": "~/orchestrator",
     "max_workers": None,                      # None = 只受全機上限管
     "watchdog_label": "com.leon.orch-watchdog",   # 沿用既有 label，避免同一支被兩個 watchdog 叫
@@ -74,7 +74,7 @@ def defaults_for(name):
         "name": name,
         "registry": f"~/.claude/dispatch-orchestrators-{name}",
         "decisions_path": f"~/.claude/panel-decisions-{name}.json",
-        "user_dir": f"~/.chill-work-{name}",
+        "user_dir": f"~/.cat-cafe-panel-{name}",
         "worlds_dir": WORK_DEFAULTS["worlds_dir"],
         "max_workers": None,
         "watchdog_label": f"com.leon.orch-watchdog.{name}",

@@ -2,6 +2,9 @@
 # 的 {home} 替換產生（config.render_worker_settings()）。原始碼是 template 那一份。
 worker-settings.json
 
+# hwmon 的執行記錄（samples／events／state.json），由 hwmon.py 自己輪替
+state/
+
 __pycache__/
 *.pyc
 

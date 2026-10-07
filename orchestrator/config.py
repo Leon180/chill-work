@@ -153,6 +153,14 @@ def render_worker_settings():
     output_path = os.path.join(here, "worker-settings.json")
     with open(template_path) as handle:
         rendered = handle.read().replace("{home}", os.path.expanduser("~"))
+    # 私有疊加層：本目錄的 worker-settings.local.json（只能加 allow）；實作在 v1 lib 的 settings_overlay.py
+    overlay_py = os.path.join(V1_LIB, "settings_overlay.py")
+    if os.path.exists(os.path.join(here, "worker-settings.local.json")):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("settings_overlay", overlay_py)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)      # 載不到就讓例外浮上來：有疊加檔卻套不上不能悄悄略過
+        rendered = module.apply(rendered, here, os.path.expanduser("~"))
     with open(output_path, "w") as handle:
         handle.write(rendered)
     return output_path

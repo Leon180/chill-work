@@ -25,6 +25,8 @@ dist/
 
 # private config layer (project-specific contract rules; see docs/PHASE1-SYNC.md)
 **/worker-contract.local.md
+**/worker-settings.local.json
+**/review-common.local.md
 
 # agent worktrees created inside this repo
 .claude/worktrees/

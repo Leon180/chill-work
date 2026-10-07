@@ -1,0 +1,3 @@
+#!/bin/bash
+# orch-instance：見 orch_instance.py 的說明。只寫檔，不 launchctl load。
+exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/orch_instance.py" "$@"

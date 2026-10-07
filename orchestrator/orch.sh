@@ -61,10 +61,16 @@ import active; sys.exit(0 if active.require(sys.argv[1]) else 1)" "$1"
 }
 
 _admit() { python3 -c "
-import sys; sys.path.insert(0,'$V2_DIR')
+import sys, os; sys.path.insert(0,'$V2_DIR')
 import config; sys.path.insert(1, config.V1_LIB)
 import capacity, json
-ok, why, snap = capacity.admit()
+# 多實例：有實例設定檔才計實例配額；沒有＝與舊版逐字相同。
+try:
+    import instances
+    who = instances.current() if os.path.exists(instances.config_path()) else None
+except ImportError:
+    who = None
+ok, why, snap = capacity.admit(instance=who)
 print(json.dumps({'admit': ok, 'reason': why, **snap}, ensure_ascii=False, indent=2))
 sys.exit(0 if ok else 1)" >/tmp/orch-v2-capacity.json 2>&1; }
 _reason() { python3 -c "import json;print(json.load(open('/tmp/orch-v2-capacity.json'))['reason'])" 2>/dev/null; }
@@ -89,6 +95,8 @@ sys.exit(1) if not os.path.isdir(p) else print(p)" "$1")" \
 _compose_prompt() {   # prompt_file -> stdout
   [ -f "$CONTRACT" ] || { echo "worker-contract.md 不存在（${CONTRACT}），拒絕派發。" >&2; return 1; }
   cat "$1"; printf '\n\n'; cat "$CONTRACT"
+  # 私有設定層（gitignore）：與 dispatch.sh 同一份 worker-contract.local.md。
+  if [ -f "${CONTRACT%.md}.local.md" ]; then printf '\n\n'; cat "${CONTRACT%.md}.local.md"; fi
 }
 
 _launch() {   # cwd slug name prompt_file [add_dir...]
@@ -105,6 +113,7 @@ _launch() {   # cwd slug name prompt_file [add_dir...]
   # 意向書**共用 v1 的那一份**（~/.claude/dispatch-intent.json）。
   # 分家的話兩邊的 --inbox 都會看到對方派的 session 卻沒有 why。
   sid=$(printf '%s' "$out" | awk '{print $3}')
+  [ -n "$sid" ] && python3 "$HOME/lab/orch-tools/eval/events.py" "$sid" dispatch --actor orchestrator --detail "{\"slug\":\"$slug\",\"launcher\":\"orch.sh\"}" >/dev/null 2>&1 || true
   if [ -n "$sid" ] && [ -n "${INTENT_JSON:-}" ]; then
     python3 -c "
 import json,sys; sys.path.insert(0,'$V2_DIR')
@@ -118,6 +127,15 @@ inbox.record_intent(sys.argv[1], obj)" "$sid" "$INTENT_JSON" 2>/dev/null
 import sys; sys.path.insert(0,'$V2_DIR')
 import config; sys.path.insert(1, config.V1_LIB)
 import relabel; relabel.label(sys.argv[1])" "$sid" >/dev/null 2>&1
+  fi
+  # 多實例：標記 worker 屬於哪個 orchestrator 實例（instances.py，在 v1 lib）。
+  # 失敗不擋（worker 已起來），但要看得見：沒標記的會被歸到 work。
+  if [ -n "$sid" ]; then
+    python3 -c "
+import sys; sys.path.insert(0,'$V2_DIR')
+import config; sys.path.insert(1, config.V1_LIB)
+import instances; instances.tag(sys.argv[1], instances.current())" "$sid" >/dev/null \
+      || echo "⚠️ 實例標記失敗：${sid}（面板會把它歸到 work）" >&2
   fi
   python3 -c "
 import sys; sys.path.insert(0,'$V2_DIR')
@@ -140,7 +158,7 @@ case "${1:-}" in
   --handoff)  PY --handoff; exit $? ;;
   --report)   PY --report "${2:?用法: --report <session-id>}"; exit $? ;;
   --verify)   PY --verify "${2:?用法: --verify <session-id>}"; exit $? ;;
-  --close)    _require_active --close || exit 4; PY --close "${2:?用法: --close <id> [理由]}" "${3:-}"; exit $? ;;
+  --close)    _require_active --close || exit 4; PY --close "${2:?用法: --close <id> [理由]}" "${3:-}"; _rc=$?; if [ "$_rc" = 0 ]; then python3 "$HOME/lab/orch-tools/eval/events.py" "${2}" close --actor orchestrator >/dev/null 2>&1 || true; fi; exit "$_rc" ;;
   --reopen)   _require_active --reopen || exit 4; PY --reopen "${2:?用法: --reopen <id>}"; exit $? ;;
   --respawn)  _require_active --respawn || exit 4; shift; python3 "$V2_DIR/respawn.py" "$@"; exit $? ;;
   --drain)
@@ -153,7 +171,7 @@ case "${1:-}" in
 import sys; sys.path.insert(0,'$V2_DIR')
 import config; sys.path.insert(1, config.V1_LIB)
 import capacity, json
-q = capacity.queued()
+q = capacity.queued(capacity._current_instance())   # 多實例：只放自己實例排的
 ok = [x for x in q if ((x.get('intent') or {}).get('expect'))]
 for x in q:
     if x not in ok:
@@ -325,5 +343,5 @@ capacity.enqueue(sys.argv[1], sys.argv[2], open(sys.argv[3]).read(),
   echo "  佇列：$(python3 -c "
 import sys; sys.path.insert(0,'$V2_DIR')
 import config; sys.path.insert(1, config.V1_LIB)
-import capacity; print(len(capacity.queued()))") 筆（與 v1 共用）。收工後跑 orch.sh --drain 釋放。"
+import capacity; print(len(capacity.queued(capacity._current_instance())))") 筆（本實例，與 v1 共用佇列目錄）。收工後跑 orch.sh --drain 釋放。"
 fi

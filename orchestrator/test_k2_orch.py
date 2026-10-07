@@ -62,6 +62,9 @@ class World:
                            ("renice", "#!/bin/bash\nexit 0\n")):
             _write(os.path.join(self.bin, name), body, 0o755)
         os.makedirs(self.fix)
+        # 硬體閘門讀不到 hwmon 會 fail-closed 拒派（正確行為，但不是這裡測的）；給永遠放行的 stub
+        self.hwmon = os.path.join(self.home, "stub-hwmon.py")
+        _write(self.hwmon, "def admission():\n    return True, '', {}\n")
         self.repo = os.path.join(self.home, "repo")
         os.makedirs(self.repo)
         subprocess.run(["git", "init", "-q", self.repo], check=True, capture_output=True)
@@ -96,7 +99,7 @@ class World:
         if shutil.which("claude", path=full) != os.path.join(self.bin, "claude"):
             raise SystemExit("中止：claude 沒有解析到 stub（會開真的 session）")
         return {"HOME": self.home, "FIX": self.fix, "LANG": "en_US.UTF-8", "PATH": path,
-                "DISPATCH_LABEL": "0"}
+                "DISPATCH_LABEL": "0", "HWMON_PY": self.hwmon}
 
     def orch(self, *args):
         proc = subprocess.run(["bash", os.path.join(self.v2, "orch.sh"), *args], env=self.env(),

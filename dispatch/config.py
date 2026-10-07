@@ -51,6 +51,16 @@ APPEND_POINTS = frozenset(get("append_points.files", []))
 WATCHED_ROOTS = tuple(get("hooks.watched_roots", []))
 
 
+def _overlay(lib_dir):
+    """依檔案位置載入 settings_overlay（不靠 sys.path：呼叫端的 cwd 不一定在這裡）。"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "settings_overlay", os.path.join(lib_dir, "settings_overlay.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def render_worker_settings():
     """把樣板的 {home} 換成實際家目錄，產出可直接餵給 --settings 的檔案。
 
@@ -61,6 +71,10 @@ def render_worker_settings():
     output_path = os.path.join(here, "worker-settings.json")
     with open(template_path) as handle:
         rendered = handle.read().replace("{home}", os.path.expanduser("~"))
+    # 私有疊加層（worker-settings.local.json，只能加 allow）；見 settings_overlay.py。
+    # 有疊加檔才載入：載不到就讓例外浮上來，有疊加檔卻套不上不能悄悄略過。
+    if os.path.exists(os.path.join(here, "worker-settings.local.json")):
+        rendered = _overlay(here).apply(rendered, here, os.path.expanduser("~"))
     with open(output_path, "w") as handle:
         handle.write(rendered)
     return output_path

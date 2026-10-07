@@ -33,7 +33,7 @@ run() { # run <daemon.log 內容檔> [額外 env...]
   local logfile=$1; shift
   env CLAUDE_BIN="$TMP/claude" DAEMON_LOG="$logfile" ACTIVE_FILE="$TMP/active" \
       ORCH_REGISTRY="$TMP/registry" SKIP_STATE="$TMP/skip" KILL_SWITCH="$TMP/nokill" \
-      FAKE_RESPAWN_LOG="$TMP/respawned" "$@" /bin/bash "$WD" 2>&1
+      INSTANCE_KILL_SWITCH="$TMP/nokill-instance" FAKE_RESPAWN_LOG="$TMP/respawned" "$@" /bin/bash "$WD" 2>&1
 }
 reset() { rm -f "$TMP/skip" "$TMP/respawned"; }
 
@@ -108,6 +108,34 @@ printf '# 355af22c\n8e45a158\nd92c8abd\n' > "$TMP/registry"
 echo "=== 6. 重複理由只記一次 ==="
 reset; run "$TMP/log-killed" DRY_RUN=1 >/dev/null; out=$(run "$TMP/log-killed" DRY_RUN=1)
 check "第二次同樣理由不再寫 log" "$out" ""
+
+echo "=== 7. 多實例（2026-10-03）==="
+printf '149c7ad6  # personal\n' > "$TMP/registry-personal"
+cat > "$TMP/log-personal-dead" <<'L'
+[2026-10-03T09:00:00Z] [bg] bg claimed-spare 149c7ad6 (shell)
+[2026-10-03T10:00:00Z] [supervisor] ─── daemon start ─── version=2.1.278 pid=1
+[2026-10-03T10:00:03Z] [bg] bg claimed-spare d92c8abd (fleet)
+L
+reset; out=$(run "$TMP/log-personal-dead" DRY_RUN=1 ORCH_INSTANCE=personal ORCH_REGISTRY="$TMP/registry-personal")
+contains "personal 讀自己的登記檔 → 叫回 149c7ad6，不是 work 的當班" "$out" "會 respawn 149c7ad6"
+contains "非 work 實例的 log 帶 [名字]" "$out" "\[personal\]"
+reset; out=$(run "$TMP/log-personal-dead" DRY_RUN=1)
+check "同一份 log 下 work 的當班在線 → 不動作（兩支互不影響）" "$out" ""
+reset; touch "$TMP/nokill-instance"
+out=$(run "$TMP/log-personal-dead" ORCH_INSTANCE=personal ORCH_REGISTRY="$TMP/registry-personal"); rc=$?
+check "實例停用檔存在 → 靜默退出" "$out$rc" "0"
+check "實例停用時不呼叫 respawn" "$(cat "$TMP/respawned" 2>/dev/null)" ""
+rm -f "$TMP/nokill-instance"
+# SKIP_STATE 預設路徑：不給 SKIP_STATE，HOME 指到暫存，看落在哪個檔
+mkdir -p "$TMP/home/.claude"
+reset; env HOME="$TMP/home" CLAUDE_BIN="$TMP/claude" DAEMON_LOG="$TMP/log-killed" ACTIVE_FILE="$TMP/active" \
+  ORCH_REGISTRY="$TMP/registry" KILL_SWITCH="$TMP/nokill" ORCH_INSTANCE=personal DRY_RUN=1 \
+  /bin/bash "$WD" >/dev/null 2>&1
+check "personal 的 SKIP_STATE 預設加上名字" "$(ls "$TMP/home/.claude" | tr '\n' ' ')" "orch-watchdog.personal.last-skip "
+env HOME="$TMP/home" CLAUDE_BIN="$TMP/claude" DAEMON_LOG="$TMP/log-killed" ACTIVE_FILE="$TMP/active" \
+  ORCH_REGISTRY="$TMP/registry" KILL_SWITCH="$TMP/nokill" DRY_RUN=1 \
+  /bin/bash "$WD" >/dev/null 2>&1
+check "work 的 SKIP_STATE 維持舊路徑" "$(ls "$TMP/home/.claude" | tr '\n' ' ')" "orch-watchdog.last-skip orch-watchdog.personal.last-skip "
 
 printf '\n通過 %d、失敗 %d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

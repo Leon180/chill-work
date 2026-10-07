@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="default-pick" content="__DEFAULT_PICK__">
 <title>Workroom · dispatch</title>
 <style>
   :root{--wood:#c8a678;--wood2:#b8925f;--wall:#f4e6d0;--ink:#3b2f2a;--card:#fffaf0;--bad:#c0504d}
@@ -1588,6 +1589,16 @@ let expandCollapsed = false;
 const PICK_KEY = 'workroom-style-pick';
 const TRIO = ['chiikawa-motion-v1','hachiware-motion-v1','usagi-motion-v1'];
 const DEFAULT_PICK = {actor:'pocket-chibi', props:'pocket', scene:'pocket', relations:'pocket', actorMode:'single', actorPool:TRIO};
+/* 伺服端預設（panel_default_pick.py，多實例共用一份）。localStorage 依 origin 分開，
+   新實例換埠就是新 origin——沒有這一層就會退回 DEFAULT_PICK。
+   優先序：URL 參數 > 這台瀏覽器已存的 > 伺服端預設 > DEFAULT_PICK。 */
+function serverDefaultPick(){
+  const el = document.querySelector('meta[name="default-pick"]');
+  try{
+    const v = JSON.parse(el ? el.content : '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  }catch(e){ return {}; }   /* 直接開檔（沒經過伺服器）時 content 是 __DEFAULT_PICK__ */
+}
 function loadPick(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(PICK_KEY) || '{}'); }catch(e){}
@@ -1597,7 +1608,10 @@ function loadPick(){
   ['actor','props','scene','relations','actorMode'].forEach(k => {
     const v = q.get(k); if (v) fromUrl[k] = v;
   });
-  return Object.assign({}, DEFAULT_PICK, saved, fromUrl);
+  /* 伺服端預設只給「這台瀏覽器還沒存過」的情況：舊存檔可能缺 actorMode 等鍵，
+     逐鍵混合會拼出一個沒人選過的組合（例如 pocket 場景配上吉伊卡娃三人組）。 */
+  const server = Object.keys(saved).length ? {} : serverDefaultPick();
+  return Object.assign({}, DEFAULT_PICK, server, saved, fromUrl);
 }
 function savePick(p){ try{ localStorage.setItem(PICK_KEY, JSON.stringify(p)); }catch(e){} }
 let PICK = loadPick();

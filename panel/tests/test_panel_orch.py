@@ -41,6 +41,14 @@ os.environ["PANEL_PROJECTS_DIR"] = os.path.join(_TMP, "projects")
 # 常駐誰要看 ~/.claude/jobs/<id> 在不在：指到暫存，不讀真的 jobs 目錄
 os.environ["PANEL_JOBS_DIR"] = os.path.join(_TMP, "jobs")
 os.environ["PANEL_HEADLESS"] = "1"
+# 第五條（多實例，2026-10-03 起）：panel 的保護名單併上「所有實例」的登記檔（instances.py），
+# 預設讀真的 ~/.claude/orch-instances.json 與 work 的 ~/.claude/dispatch-orchestrators。
+# 指到暫存設定，work 的登記檔＝上面的 REGISTRY，保護名單才會是固定輸入。
+_INSTANCES = os.path.join(_TMP, "orch-instances.json")
+with open(_INSTANCES, "w", encoding="utf-8") as _fh:
+    json.dump({"instances": [{"name": "work", "registry": REGISTRY}]}, _fh)
+os.environ["ORCH_INSTANCES_FILE"] = _INSTANCES
+os.environ["ORCH_JOBS_DIR"] = os.path.join(_TMP, "jobs")
 with socket.socket() as _s:
     _s.bind(("127.0.0.1", 0))
     os.environ["PANEL_PORT"] = str(_s.getsockname()[1])

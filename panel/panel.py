@@ -76,6 +76,8 @@ import panel_liveness    # noqa: E402  背景喚醒偵測（唯讀、有快取�
 import panel_notes       # noqa: E402  個人便條紙（完全不碰 Claude）
 import panel_decisions   # noqa: E402  決策收件匣（orchestrator 寫、Leon 在面板回覆；見 ADR-0021）
 import panel_orch        # noqa: E402  orchestrator 入口（登記檔、狀態；見 ORCH-ENTRY.md）
+import panel_instance    # noqa: E402  多 orchestrator 實例：只畫本實例的 worker（見該檔）
+import panel_default_pick  # noqa: E402  伺服端預設角色組合（多實例共用；見該檔）
 import panel_respawn     # noqa: E402  respawn 按鈕（檢查全在 orch.sh 那邊）
 import panel_remove      # noqa: E402  claude rm（強認證：未推就拒、打字確認、不刪 orchestrator）
 import panel_restore     # noqa: E402  全部復原：預覽（零副作用）
@@ -456,8 +458,11 @@ def _orchestrator_ids():
 
     **寬鬆解析**（壞行也算一個 id）。用途是排除與拒絕，多認一個的方向是安全的。
     要放行嵌入式終端用的是 `panel_orch.attachable_ids()`——那邊嚴格，理由見該檔。
+
+    多實例（2026-10-03）：再併上**所有實例**的 orchestrator——別的實例的 orchestrator
+    也不能從這個面板被 stop／rm。只會多認，不會少認。
     """
-    return panel_orch.ids()
+    return panel_orch.ids() | panel_instance.all_orchestrator_ids()
 
 
 class _OrchSources:
@@ -766,6 +771,8 @@ def _snap():
     # orchestrator 不是 worker，不畫在板子上（見 ORCH_REGISTRY）
     orch_ids = _orchestrator_ids()
     rows = [r for r in rows if str(r["id"])[:8] not in orch_ids]
+    # 多實例：只畫本實例的 worker（沒標記的舊 worker 算 work）。要在 counts 之前，數字才一致。
+    rows, instance_error = panel_instance.filter_rows(rows)
     # 每隻加 inbox（訊息還在等牠讀）與 alive（看起來在工作、其實停了）。只 listdir／stat，有快取。
     rows = panel_inbox.annotate(rows)
     # 交件／等你回覆而且交了 NEXT_ACTION.json 的：附 `next_action.py check` 的判定（只標不執行；背景跑、有快取）
@@ -773,7 +780,7 @@ def _snap():
 
     _mark_dispatcher(rows)
 
-    ok, reason, snap = capacity.admit()
+    ok, reason, snap = _admit()
     counts = {g: 0 for g in GROUPS}
     for r in rows:
         counts[r["group"]] = counts.get(r["group"], 0) + 1
@@ -795,8 +802,40 @@ def _snap():
         },
         # ps 讀不到時，「沒有人在背景喚醒」是不知道，不是沒有。講出來。
         "liveness_error": liveness_error,
+        # 多實例：這張板子是哪個實例的；error 非空＝沒過濾成功，畫的是全部。
+        "instance": dict(panel_instance.describe(), error=instance_error),
         "cats": rows,
     }
+
+
+def _instance_agents():
+    """`claude agents --all` 只留本實例的列。結案盤點與批次結案用：別的實例的 session
+    不出現在清單，也就過不了 close_batch 的「還在清單上」驗證——從這個面板結不掉別人的貓。"""
+    rows = inbox._agents_all()
+    if rows is None:
+        return None
+    return panel_instance.filter_rows(rows)[0]
+
+
+def _sweep_agents():
+    """同 `panel_close_sweep.Sources.agents` 的 (列, 錯誤) 形狀，只留本實例。"""
+    rows, err = panel_close_sweep.Sources.agents()
+    return (rows, err) if rows is None else (panel_instance.filter_rows(rows)[0], err)
+
+
+class _SweepSources(panel_close_sweep.Sources):
+    agents = staticmethod(_sweep_agents)
+
+
+def _admit():
+    """容量閘門。實例面板問自己實例的配額；dispatch 還沒套多實例 patch（admit 不收 instance）時退回舊呼叫。"""
+    current = panel_instance.name()
+    if current is None:
+        return capacity.admit()
+    try:
+        return capacity.admit(instance=current)
+    except TypeError:
+        return capacity.admit()
 
 
 def state():
@@ -1174,7 +1213,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(403, json.dumps({"error": "local only", "message": "結案盤點會對每個 worktree 跑 git／gh，只接受本機來源。"},
                                            ensure_ascii=False))
             else:
-                self._send(200, json.dumps(panel_close_sweep.sweep(), ensure_ascii=False))
+                self._send(200, json.dumps(panel_close_sweep.sweep(_SweepSources), ensure_ascii=False))
         elif self.path == "/api/restore/preview":
             # 全部復原的預覽。**零副作用**：只讀 agents／state.json／timeline／transcript mtime／
             # daemon.log／行程表，存一份預覽在記憶體裡給執行時比對。
@@ -1198,7 +1237,9 @@ class Handler(BaseHTTPRequestHandler):
             # 決策收件匣：保護等級同 /api/notes（Host 檢查、不送 CORS 標頭）。唯讀、不開行程。
             where = panel_decisions.DECISIONS_PATH.replace(os.path.expanduser("~"), "~", 1)
             try:
-                payload = {"decisions": panel_decisions.listing(), "error": "", "path": where}
+                # 多實例：決策檔本來就一實例一份；掛了別的實例 worker 的那幾條再濾掉
+                rows, inst_err = panel_instance.filter_decisions(panel_decisions.listing())
+                payload = {"decisions": rows, "error": inst_err, "path": where}
             except panel_decisions.DecisionsError as exc:
                 payload = {"decisions": [], "error": str(exc), "path": where}
             self._send(200, json.dumps(payload, ensure_ascii=False))
@@ -1384,7 +1425,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/close-sweep/close":
             # 結案盤點的批次結案：只寫結案帳本（同 /api/close），逐支驗證，見 panel_close_sweep_close.py。
             code, payload = panel_close_sweep_close.close_batch(
-                body, agents=lambda: inbox._agents_all(), closed=lambda: inbox.closed(),
+                body, agents=_instance_agents, closed=lambda: inbox.closed(),
                 orch_ids=_orchestrator_ids, mark_closed=lambda sid, why: inbox.mark_closed(sid, why))
             if payload.get("closed"):
                 _cache["at"] = 0
@@ -1669,7 +1710,9 @@ def page(layer="remote"):
                 #   2. data-* 是 CSP 第二步要的形狀（PANEL-SLACK-CHAT.md §10.7）：
                 #      伺服器替換進 <script> 的值全部要搬成 <meta>／data-*，這條一開始就寫對。
                 .replace("__SLACK__", "1" if (slack_source.enabled() and local) else "")
-                .replace("__ORCH_ENTRY__", "1" if ORCH_ENTRY_ENABLED else ""))
+                .replace("__ORCH_ENTRY__", "1" if ORCH_ENTRY_ENABLED else "")
+                # 伺服端預設角色組合（多實例共用，見 panel_default_pick.py）。走 <meta>，值已驗證＋escape
+                .replace("__DEFAULT_PICK__", panel_default_pick.meta_value()))
     except OSError as exc:
         return f"<h1>讀不到 panel.html</h1><pre>{html.escape(str(exc))}</pre>"
 

@@ -36,7 +36,9 @@ import shutil
 HERE = os.path.dirname(os.path.abspath(__file__))
 BUILTIN_WORLDS_DIR = os.path.join(HERE, "worlds")
 USER_DIR = os.path.expanduser(os.environ.get("PANEL_USER_DIR", "~/.cat-cafe-panel"))
-USER_WORLDS_DIR = os.path.join(USER_DIR, "worlds")
+# 多實例（2026-10-03）：角色素材可以指到別的實例那份（`PANEL_WORLDS_DIR`），不必每個實例各複製一份。
+# 沒設＝USER_DIR/worlds，與以前相同。
+USER_WORLDS_DIR = os.path.expanduser(os.environ.get("PANEL_WORLDS_DIR") or os.path.join(USER_DIR, "worlds"))
 
 KINDS = ("actors", "props", "scenes", "relations")
 

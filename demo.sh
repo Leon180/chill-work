@@ -5,9 +5,7 @@
 # ./demo-data/，不碰你真實的 ~/.claude 資料，也不會跟你正在跑的面板打架。
 # 開瀏覽器給你看。Ctrl-C 結束。
 #
-# 需求：python3（建議 3.12+）、一份已安裝的 orchestrator dispatch skill。
-#       dispatch 目前還沒內建進本 repo（P2 才併入），所以用 DISPATCH_DIR 指向它，
-#       預設 ~/.claude/skills/dispatch。
+# 需求：python3（建議 3.12+）。dispatch 已內建（./dispatch）；設 DISPATCH_DIR 可指向外部安裝。
 #
 # 看真實艦隊：把 PANEL_SESSIONS_DIR / PANEL_JOBS_DIR 指回 ~/.claude 後再跑。
 set -euo pipefail
@@ -52,6 +50,14 @@ export PANEL_SESSIONS_DIR="${PANEL_SESSIONS_DIR:-$DATA/sessions}"
 export PANEL_PROJECTS_DIR="${PANEL_PROJECTS_DIR:-$DATA/projects}"
 export PANEL_TRACKING_DIR="$DATA/tracking"
 mkdir -p "$PANEL_JOBS_DIR" "$PANEL_SESSIONS_DIR" "$PANEL_PROJECTS_DIR"
+# 多實例（dispatch/instances.py）：實例設定與 work 的登記檔也指到 demo-data，
+# 否則保護名單會去讀真的 ~/.claude/orch-instances.json 與 ~/.claude/dispatch-orchestrators。
+export ORCH_INSTANCES_FILE="${ORCH_INSTANCES_FILE:-$DATA/orch-instances.json}"
+export ORCH_JOBS_DIR="$PANEL_JOBS_DIR"
+[ -f "$ORCH_INSTANCES_FILE" ] || printf '{"instances": [{"name": "work", "registry": "%s"}]}\n' \
+  "$PANEL_ORCH_REGISTRY" > "$ORCH_INSTANCES_FILE"
+# 預設角色組合（吉伊卡娃；素材是使用者自己匯入的，沒匯入就用內建角色）
+export PANEL_DEFAULT_PICK_PATH="${PANEL_DEFAULT_PICK_PATH:-$DATA/default-pick.json}"
 
 echo ""
 echo "  ┌─────────────────────────────────────────────┐"

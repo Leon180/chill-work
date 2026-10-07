@@ -6,9 +6,10 @@ see what each session is doing, what's waiting on you, decide in place, and keep
 Private, personal project. Extracted from a larger orchestration system into a clean,
 self-contained repo. See [docs/BOUNDARY-DESIGN.md](docs/BOUNDARY-DESIGN.md) for the plan.
 
-> **Status: self-contained (P1–P3 done).** Panel + dispatch engine + orchestrator + hooks +
-> eval + a generic skill library are all bundled — runs with no external install. See
-> [docs/P2-STATUS.md](docs/P2-STATUS.md).
+> **Status: self-contained, synced with the live install as of 2026-10-07 (Phase 1).**
+> Panel + dispatch engine + orchestrator (multi-instance, hardware monitor) + hooks + eval +
+> tech radar + a versioned skill library — runs with no external install. See
+> [docs/PHASE1-SYNC.md](docs/PHASE1-SYNC.md) (what was synced, what was not, cutover steps).
 
 ## Quick start
 
@@ -27,10 +28,13 @@ real `~/.claude`. To see your real fleet, `export PANEL_SESSIONS_DIR=~/.claude/s
   CSP, strong-auth endpoints). 20 unit-test files + browser + mutation tests.
 - `dispatch/` — dispatch engine (capacity, verify/auto-verify, inbox, next-action, …) + the
   worker contract/settings template. Script-style tests (`python3 test_*.py`).
-- `orchestrator/` — `orch.sh` CLI, control/steer, projects-registry logic.
+- `orchestrator/` — `orch.sh` CLI, control/steer, projects-registry logic, multi-instance
+  harness (`orch-instance`), hardware monitor (`hwmon.py`, see `HWMON-DESIGN.md`).
 - `hooks/` — guard hooks (block-cd, block-dangerous-git, deliver-inbox).
 - `eval/` — append-only event stream + metrics (success-rate / latency).
-- `skills/` — 12 generic agent skills (research, grilling, verify-premises, codebase-sweep, …).
+- `radar/` — weekly external tech radar (first-party sources → candidate proposals).
+- `skills/` — 17 agent skills, versioned in `skills/VERSIONS.json` (evals where present).
+- `tools/` — `scrub_scan.py`: company-identifier scan (private rules live outside the repo).
 - `docs/` — design, ADRs, status.
 
 ## Single-file run
@@ -59,12 +63,13 @@ See [.env.example](.env.example).
 
 ## Tests
 
-CI (`.github/workflows/ci.yml`) runs the panel suite per-file + the
-dispatch/orchestrator/eval suites (~190 tests, all green) — including `test_v2` (now hermetic:
-builds its own temp config + git repos) and `test_k2b` (27/27 after a scrub fix). See
-[docs/P2-STATUS.md](docs/P2-STATUS.md).
+CI (`.github/workflows/ci.yml`) runs the panel suite per-file, every dispatch / orchestrator /
+eval / hook / radar / skills / tools suite, and the identifier scan; hwmon tests run on a macOS
+job. 45 suites, all green locally. Private config overlays (`*.local.*`, see
+[docs/PHASE1-SYNC.md](docs/PHASE1-SYNC.md) §3) are gitignored.
 
 ## Roadmap
 
 P1 panel ✅ · P2 engine (dispatch/orchestrator/hooks/eval) ✅ · P3 generic skills ✅ ·
-P4 `install.sh` ✅ · P5 package as an app (single-file `.pyz`) ✅ · plus the hermetic-fixture follow-up.
+P4 `install.sh` ✅ · P5 package as an app (single-file `.pyz`) ✅ · Phase 1 live sync ✅ ·
+cutover (live → this repo as single source) pending — see PHASE1-SYNC §5.

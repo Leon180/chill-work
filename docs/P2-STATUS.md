@@ -6,7 +6,8 @@ Done (ADR 0022 / BOUNDARY-DESIGN P2):
   `orchestrator/` (orch.sh, control, capacity wiring, projects registry logic),
   `hooks/` (block-cd, block-dangerous-git, deliver-inbox — dereferenced from symlinks),
   `eval/` (events + metrics + schema).
-- **Scrub: verified clean** — zero company identifiers / secrets / PII across all four dirs
+- **Scrub: verified clean** *(correction 2026-10-07: not fully — real ClickUp ids, a colleague's
+  login and internal repo names remained; removed in Phase 1, see PHASE1-SYNC.md §6)* — zero company identifiers / secrets / PII across all four dirs
   (removed the dispatch skill's nested `.git` + worktrees, real `config.json`,
   `worker-settings.json` artifact, board fixture; genericized slugs/orgs/IDs/paths/colleague
   names; `cat-cafe-panel` → `chill-work`).

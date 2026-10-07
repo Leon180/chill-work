@@ -35,7 +35,7 @@ def _():
 
 @case("PR 合併只到 rd reviewed，不得跳成 ready to prod")
 def _():
-    # 2026-08-31 Leon 指出：把「合併」當成「待上 prod」，會讓 86eyne7b4
+    # 2026-08-31 Leon 指出：把「合併」當成「待上 prod」，會讓 86zz00012
     # 這種還在開發的單被標成 ready to prod。合併只證明程式面完成。
     observed = st.observe(has_branch=True, has_commit=True, on_develop=False,
                           on_main=True, pr=None, deployed_envs=set())

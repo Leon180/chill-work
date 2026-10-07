@@ -51,7 +51,7 @@ const on = {enabled:true, interval_s:600, deep_every_s:1800, deep_every_rounds:3
   alerts:[{source:'clickup', count:1, message:'未設定 ClickUp token：1 張有綁定的單沒有追', at:'2026-09-11 13:50:00'}],
   bindings:{at:'2026-09-11 13:50:00', notes:[], board_age_s:60,
     cats:{aaaa1111:{name:'綁定的貓', group:'working', targets:['cu:86abc1234','gh:Acme/app#7']},
-          cccc3333:{name:'86ewq4b87 改預付款類型後驚嘆號檢查（名字很長的貓）', group:'working', targets:[]}},
+          cccc3333:{name:'86zz00002 改預付款類型後驚嘆號檢查（名字很長的貓）', group:'working', targets:[]}},
     targets:[{id:'cu:86abc1234', source:'clickup', kind:'task', label:'CU-86abc1234', url:'https://app.clickup.com/t/86abc1234',
               cats:['aaaa1111'], why:{aaaa1111:['派工單號（dispatch-intent）']}, via:{aaaa1111:['intent']}, baseline_at:'', last_ok:'', error:'未設定 ClickUp token'},
              {id:'gh:Acme/app#7', source:'github', kind:'pr', label:'#7', url:'https://github.com/Acme/app/pull/7',
@@ -68,8 +68,8 @@ const on = {enabled:true, interval_s:600, deep_every_s:1800, deep_every_rounds:3
      author:'', link:'javascript:alert(1)', cats:['aaaa1111'], at:1789108100, read:false, self:false},
     {key:'gh:Acme/app#7:comment:9', kind:'comment', head:'新留言', label:'#7', title:'PR 7', text:'worker 留的',
      author:'example-org', link:'https://github.com/Acme/app/pull/7#c9', cats:['aaaa1111'], at:1789108000, read:true, self:true},
-    {key:'cu:86eyvaa9k:v1:comments/9:comment', kind:'comment', head:'新留言', label:'CU-86eyvaa9k', title:'CF1038', text:'補綁前的留言',
-     author:'alice', link:'https://app.clickup.com/t/86eyvaa9k?comment=9', cats:['dead0000'], at:1789107000, read:false, self:false, backfill:true},
+    {key:'cu:86zz00018:v1:comments/9:comment', kind:'comment', head:'新留言', label:'CU-86zz00018', title:'CF1038', text:'補綁前的留言',
+     author:'alice', link:'https://app.clickup.com/t/86zz00018?comment=9', cats:['dead0000'], at:1789107000, read:false, self:false, backfill:true},
   ]};
 
 (async()=>{

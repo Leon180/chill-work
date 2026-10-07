@@ -199,7 +199,7 @@ def waiting_items():
 ME_NAME = "Leon Li"
 
 # QA 驗證的寫法不只一種——實測至少有 in／on 兩種介系詞，環境名也可能是
-# TEST／QATEST2／PROD。2026-08-31 因為只認 `in` 而漏掉 86ey7k1pt 的
+# TEST／QATEST2／PROD。2026-08-31 因為只認 `in` 而漏掉 86zz00006 的
 # 「Verified PASS on PROD」，那張其實已經上線了。
 QA_VERIFIED = re.compile(
     r"Verified\s*\[?PASS\]?\s*(?:in|on)\s*\[?(?P<env>[A-Za-z][\w]*)", re.I)
@@ -224,7 +224,7 @@ def normalize_title(title):
 # 沒有 parent 連結。
 #
 # 所以階段要**看狀態不看 space**——PM Team space 裡的票可能早就走到
-# rd reviewed 了（例如 86ey7k0th）。綁 space 會把它誤標成「還在 PM 階段」。
+# rd reviewed 了（例如 86zz00005）。綁 space 會把它誤標成「還在 PM 階段」。
 _PM_STATUSES = {"pm in progress", "pm in review", "pm completed",
                 "designer in progress", "designer in review", "designer completed",
                 "qa in design", "qa in review", "qa completed"}
@@ -255,8 +255,8 @@ def explicit_links(ticket):
     指自己**（ClickUp 的自我引用，是雜訊要濾掉），真正跨票關聯的有 67 張。
 
     這比標題配對更準——它連標題不同的承接關係都抓得到，例如
-    86eyt97b8「[預算重構] 預計算切換前的未結項目收斂（承 86eygre8q）」
-    連到 86eygre8q。標題配對抓不到這種。
+    86zz00014「[預算重構] 預計算切換前的未結項目收斂（承 86zz00008）」
+    連到 86zz00008。標題配對抓不到這種。
     """
     own = ticket.get("id")
     return sorted({l.get("task_id") for l in (ticket.get("linked_tasks") or [])
@@ -325,7 +325,7 @@ def find_pairs(tickets):
 def family_verdict(family, canonical_of):
     """以**家族**為單位判定，而不是逐張。
 
-    2026-08-31 踩到的問題：86exn0mx1 被單獨標完成，但它是五張家族的一員，
+    2026-08-31 踩到的問題：86zz00004 被單獨標完成，但它是五張家族的一員，
     其中 iOS／Android 兩張沒被處理。那次碰巧沒事（mobile 本來就排除），
     但家族裡若有別的後端單就會漏掉。
 

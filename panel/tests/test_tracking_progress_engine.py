@@ -60,22 +60,22 @@ class EngineBase(unittest.TestCase):
 
     def setUp(self):
         FakeClickUp.pages = {}
-        TeamClickUp.tasks = [task("86eytyhj8", "[1445] 供應商匯出 <img src=x onerror=1>", 3000), task("86eypbf1v", "[CF1017]", 2000)]
+        TeamClickUp.tasks = [task("86zz00015", "[1445] 供應商匯出 <img src=x onerror=1>", 3000), task("86zz00013", "[CF1017]", 2000)]
         self.h = Harness(self, cats=[{"id": "aaaa1111", "name": "worker", "group": "working"}], intents={})
         self.t = self.h.tracker
         self.t.c["clickup"] = TeamClickUp
         self.t.config["progress"] = {"slug": SLUG}
-        self.t.bindings = {"by_cat": {"aaaa1111": {"name": "worker", "group": "working", "started": None, "targets": ["cu:86eytyhj8"]}},
-                           "targets": {"cu:86eytyhj8": {"source": "clickup", "ref": "86eytyhj8", "kind": "task", "label": "CU-86eytyhj8",
-                                                        "url": "https://app.clickup.com/t/86eytyhj8", "cats": ["aaaa1111"],
+        self.t.bindings = {"by_cat": {"aaaa1111": {"name": "worker", "group": "working", "started": None, "targets": ["cu:86zz00015"]}},
+                           "targets": {"cu:86zz00015": {"source": "clickup", "ref": "86zz00015", "kind": "task", "label": "CU-86zz00015",
+                                                        "url": "https://app.clickup.com/t/86zz00015", "cats": ["aaaa1111"],
                                                         "why": {}, "via": {}}}, "at": 0, "notes": []}
         self.gh = self.h.gh
         self.kube_calls, self.kube_rc = [], 0
         self.mirror = os.path.join(self.h.dir, "mirror", "app.git")
         self.git = pg.GitMirror(self.mirror, self.work, self.work, clock=self.h.clock)
         self.p = progress.Progress(self.t, git=self.git, kubectl=self.kubectl, clock=self.h.clock)
-        self.gh.put(PULLS, [gh_pr(7315, "fix(supplier): [CU-86eytyhj8] 繁中", "main", head_sha=self.ids["X"]),
-                            gh_pr(7308, "fix hotfix [CU-86eypbf1v]", "hotfix/v1.0.0", "closed", self.ids["H"], self.ids["H"])])
+        self.gh.put(PULLS, [gh_pr(7315, "fix(supplier): [CU-86zz00015] 繁中", "main", head_sha=self.ids["X"]),
+                            gh_pr(7308, "fix hotfix [CU-86zz00013]", "hotfix/v1.0.0", "closed", self.ids["H"], self.ids["H"])])
         self.gh.put(DEV_RUNS, {"workflow_runs": [{"id": 5, "head_sha": self.ids["develop"], "head_branch": "develop",
                                                   "status": "completed", "created_at": "2026-09-20T00:00:00Z"}]})
         self.gh.put(f"repos/{SLUG}/actions/runs/5/jobs?per_page=100", {"jobs": [
@@ -127,15 +127,15 @@ class SwitchTest(EngineBase):
 class FlowTest(EngineBase):
     def test_baseline_then_events_into_tracking_store(self):
         self.assertEqual(self.round(), 0, "第一次看到只建基準線")
-        row = self.row("86eytyhj8")
+        row = self.row("86zz00015")
         self.assertEqual([p["number"] for p in row["prs"]], [7315])
         self.assertEqual(row["cats"], ["aaaa1111"])
         self.assertEqual(sorted(row["origins"]), ["assigned", "session"])
         self.assertEqual(row["stages"]["prod"]["state"], "pending", "prod 1.0.1 不含 #7315")
-        self.assertEqual(self.row("86eypbf1v")["stages"]["release"]["state"], "done")
+        self.assertEqual(self.row("86zz00013")["stages"]["release"]["state"], "done")
         self.assertEqual([e for e in self.t.events if e.get("kind") == "progress"], [])
         # #7315 合併、CI 轉綠
-        self.gh.put(PULLS, [gh_pr(7315, "fix(supplier): [CU-86eytyhj8] 繁中", "main", "closed", self.ids["S"], self.ids["S"],
+        self.gh.put(PULLS, [gh_pr(7315, "fix(supplier): [CU-86zz00015] 繁中", "main", "closed", self.ids["S"], self.ids["S"],
                                   updated="2026-09-21T00:00:00Z")])
         self.checks(self.ids["S"], "success")
         fresh = self.round()
@@ -144,11 +144,11 @@ class FlowTest(EngineBase):
         self.assertEqual(sorted(heads), ["#7315 CI 由失敗轉通過", "#7315 合進 main", "#7315 進 develop", "dev 部署完成"])
         self.assertEqual(fresh, 4)
         ev = next(e for e in self.t.events if e["head"] == "#7315 合進 main")
-        self.assertEqual((ev["cats"], ev["via"], ev["label"]), (["aaaa1111"], ["progress"], "CU-86eytyhj8"))
-        self.assertEqual(ev["key"], "cu:86eytyhj8:progress:pr7315:merged")
+        self.assertEqual((ev["cats"], ev["via"], ev["label"]), (["aaaa1111"], ["progress"], "CU-86zz00015"))
+        self.assertEqual(ev["key"], "cu:86zz00015:progress:pr7315:merged")
         self.assertEqual(ev["link"], f"https://github.com/{SLUG}/pull/7315")
         dev = next(e for e in self.t.events if e["head"] == "dev 部署完成")
-        self.assertEqual((dev["key"], dev["text"]), ("cu:86eytyhj8:progress:dev:run5", "含 #7315"))
+        self.assertEqual((dev["key"], dev["text"]), ("cu:86zz00015:progress:dev:run5", "含 #7315"))
         self.assertEqual(self.t.snapshot()["unread_by_cat"], {"aaaa1111": 4}, "貓身上的牌子算得到")
         self.assertEqual(self.round(), 0, "沒變就不再發")
         ok, msg = self.t.handle_post("read", {"keys": [e["key"] for e in self.t.events if e.get("kind") == "progress"]})
@@ -163,10 +163,10 @@ class FlowTest(EngineBase):
     def test_kubectl_unreadable_is_unknown_and_tries_fallback(self):
         self.kube_rc = 1
         self.round()
-        st = self.row("86eytyhj8")["stages"]["prod"]
+        st = self.row("86zz00015")["stages"]["prod"]
         self.assertEqual(st["state"], "unknown")
-        self.assertIn("Unauthorized", self.row("86eytyhj8")["prs"][0]["stages"]["prod"]["reason"])
-        self.assertIn("退路也不行", self.row("86eytyhj8")["prs"][0]["stages"]["prod"]["reason"], "退到 cd.yml 也沒有 prod 部署")
+        self.assertIn("Unauthorized", self.row("86zz00015")["prs"][0]["stages"]["prod"]["reason"])
+        self.assertIn("退路也不行", self.row("86zz00015")["prs"][0]["stages"]["prod"]["reason"], "退到 cd.yml 也沒有 prod 部署")
 
     def test_test_env_from_cd_log_and_flow_in_snapshot(self):
         from test_tracking import RawText
@@ -180,7 +180,7 @@ class FlowTest(EngineBase):
         snap = self.p.snapshot()
         self.assertEqual(snap["env"]["envs"]["test"]["version"], "1.1.0")
         self.assertIn("Deploy to stg K8s", snap["env"]["envs"]["stg"]["error"], "stg 沒部署紀錄：寫原因")
-        hot = next(p for p in self.row("86eypbf1v")["prs"] if p["number"] == 7308)
+        hot = next(p for p in self.row("86zz00013")["prs"] if p["number"] == 7308)
         self.assertEqual(hot["stages"]["test"]["state"], "done", "H 的內容 main 線 v1.1.0 本來就有（M2）")
         self.assertEqual(hot["stages"]["stg"]["state"], "unknown")
         flow = snap["flow"]
@@ -210,7 +210,7 @@ class FlowTest(EngineBase):
         ok, _ = self.t.pins.add(f"https://github.com/{SLUG}/pull/7308", ("Acme",), 1)
         self.assertTrue(ok)
         self.round()
-        row = self.row("86eypbf1v")
+        row = self.row("86zz00013")
         self.assertEqual(row["origins"], ["pinned"])
         self.assertEqual([p["number"] for p in row["prs"]], [7308])
 

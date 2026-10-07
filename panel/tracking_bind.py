@@ -9,7 +9,7 @@
 | `transcript` | session 的 `tickets`（transcript 開頭提到的單號）含某項目的單號 | 同上——**只在這支 session 沒有派工單號時才用** |
 
 **派工單號優先（2026-09-11 上線後的修正）**：`ed1cf4c4` 派工時漏寫 intent，prompt 裡順帶提到
-「CF1036（86eyv0evz）」→ 被 transcript 規則綁去 86eyv0evz，自己的 86eyvaa9k 反而沒追，Leon 在那張單的留言
+「CF1036（86zz00016）」→ 被 transcript 規則綁去 86zz00016，自己的 86zz00018 反而沒追，Leon 在那張單的留言
 面板沒抓到。transcript 提到的單號是「順帶提過」，不是「在做這張」；有派工單號時就不再用它。
 
 **與 graph.html 刻意不同的一處**：worktree 比對只收 cwd 在 `/.claude/worktrees/` 底下的。

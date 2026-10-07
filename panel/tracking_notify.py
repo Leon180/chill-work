@@ -1,6 +1,6 @@
 """GitHub 通知來源：從 Leon 的 GitHub 通知找出「該追的 PR／issue」。
 
-起因（2026-09-15）：portal-api issue #140 Max 回了「VCC 可以繼續」，面板沒提示——
+起因（2026-09-15）：portal-api issue #140 一位同事回了「VCC 可以繼續」，面板沒提示——
 那一串沒有綁定任何 session，而面板只追有綁定的。
 
 這支只負責**發現目標**；抓內容、比對、產生動態沿用既有的樹與事件（tracking_poll.py）。

@@ -29,7 +29,7 @@ import board, clickup
 tickets  = [...]                     # 從 branch 名與 issue 標題抽出的 CU 單號
 statuses = clickup.statuses_for(tickets)
 b = board.build(clickup_status_by_ticket=statuses,
-                keywords_by_ticket={"86eykpqd1": ["ArchivedRecipient", "use_status"]})
+                keywords_by_ticket={"86zz00010": ["ArchivedRecipient", "use_status"]})
 ```
 
 `board.build()` 回傳 `items / sessions / contention / relations / deploy / branch_violations / issues_without_ticket`，並自動把本次成本寫進 `~/.claude/<state.prefix>-board-cost.jsonl`（見 `config.state_path`）。
@@ -341,7 +341,7 @@ implementation details.」之後**閒置五小時才終止**。它在 agent view
 
 驗收一律看**實際產物**：檔案內容、commit、PR、CI 結果。且**驗收必須與施工分離**（自評 coding agent 假成功率 75.8%）。
 
-## 分支規則（依 backend-wiki）
+## 分支規則（依團隊 wiki）
 
 `branch_rules.base_for(kind, hotfix_line=, stack_on=)`：
 

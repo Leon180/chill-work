@@ -21,23 +21,23 @@ def ev(key, title="", cats=(), read=False, **kw):
 
 
 class ApplyTest(unittest.TestCase):
-    CTX = {"known": {"86eytyhj8"}, "names": {"86eytyhj8": "[1445] 供應商匯出"}, "cats": {"86eytyhj8": ["6c69a58f"], "86eyv1hbb": ["aaaa1111"]},
-           "heads": {"gh:example-org/example-repo#7301": "feat/LeonLi/CU-86ewq4b87-prepay"}}
+    CTX = {"known": {"86zz00015"}, "names": {"86zz00015": "[1445] 供應商匯出"}, "cats": {"86zz00015": ["6c69a58f"], "86zz00017": ["aaaa1111"]},
+           "heads": {"gh:example-org/example-repo#7301": "feat/LeonLi/CU-86zz00002-prepay"}}
 
     def test_notification_pr_event_gets_task_and_bound_sessions__7315(self):
-        out, n = tt.apply([ev(N7315, "fix(supplier): [CU-86eytyhj8] 繁中")], self.CTX)
+        out, n = tt.apply([ev(N7315, "fix(supplier): [CU-86zz00015] 繁中")], self.CTX)
         self.assertEqual(n, 1)
-        self.assertEqual(out[0]["task"], {"id": "86eytyhj8", "url": "https://app.clickup.com/t/86eytyhj8", "name": "[1445] 供應商匯出"})
+        self.assertEqual(out[0]["task"], {"id": "86zz00015", "url": "https://app.clickup.com/t/86zz00015", "name": "[1445] 供應商匯出"})
         self.assertEqual(out[0]["cats"], ["6c69a58f"])
 
     def test_any_example_org_repo_and_name_optional__portal_api_138(self):
-        out, _ = tt.apply([ev(V138, "feat: [CU-86eyv1hbb] 跨客戶對帳", cats=["aaaa1111", "bbbb2222"])], self.CTX)
-        self.assertEqual(out[0]["task"], {"id": "86eyv1hbb", "url": "https://app.clickup.com/t/86eyv1hbb"}, "拿不到名稱只放 id 與連結")
+        out, _ = tt.apply([ev(V138, "feat: [CU-86zz00017] 跨客戶對帳", cats=["aaaa1111", "bbbb2222"])], self.CTX)
+        self.assertEqual(out[0]["task"], {"id": "86zz00017", "url": "https://app.clickup.com/t/86zz00017"}, "拿不到名稱只放 id 與連結")
         self.assertEqual(out[0]["cats"], ["aaaa1111", "bbbb2222"], "已有的保留、去重")
 
     def test_branch_counts(self):
         out, _ = tt.apply([ev("gh:example-org/example-repo#7301:v2:ci:ci", "feat(prepay): 驚嘆號")], self.CTX)
-        self.assertEqual(out[0]["task"]["id"], "86ewq4b87")
+        self.assertEqual(out[0]["task"]["id"], "86zz00002")
 
     def test_no_ticket_is_left_alone(self):
         e = ev("gh:example-org/example-auth#241:v2:comments/1:comment", "請看 86abcdefg 這個數字")
@@ -46,23 +46,23 @@ class ApplyTest(unittest.TestCase):
         self.assertNotIn("task", out[0])
 
     def test_bare_id_only_when_known_and_near_misses_rejected(self):
-        out, _ = tt.apply([ev(N7315, "chore 86eytyhj8 補測試")], self.CTX)
-        self.assertEqual(out[0]["task"]["id"], "86eytyhj8", "已知單號裸寫也認")
-        for title in ("chore 86eytyhj80", "x86eytyhj8 黏字", "[CU-86eytyhj80]"):
+        out, _ = tt.apply([ev(N7315, "chore 86zz00015 補測試")], self.CTX)
+        self.assertEqual(out[0]["task"]["id"], "86zz00015", "已知單號裸寫也認")
+        for title in ("chore 86zz000150", "x86zz00015 黏字", "[CU-86zz000150]"):
             out, _ = tt.apply([ev(N7315, title)], self.CTX)
-            self.assertNotEqual((out[0].get("task") or {}).get("id"), "86eytyhj8", title)
+            self.assertNotEqual((out[0].get("task") or {}).get("id"), "86zz00015", title)
 
     def test_clickup_event_uses_key(self):
-        out, _ = tt.apply([ev("cu:86eytyhj8:v4:comments/9:comment", "whatever")], self.CTX)
-        self.assertEqual((out[0]["task"]["id"], out[0]["cats"]), ("86eytyhj8", ["6c69a58f"]))
+        out, _ = tt.apply([ev("cu:86zz00015:v4:comments/9:comment", "whatever")], self.CTX)
+        self.assertEqual((out[0]["task"]["id"], out[0]["cats"]), ("86zz00015", ["6c69a58f"]))
 
     def test_multiple_tickets(self):
-        out, _ = tt.apply([ev(N7315, "[CU-86eyv1hbb] 與 [CU-86eytyhj8]")], self.CTX)
-        self.assertEqual((out[0]["task"]["id"], out[0]["task_ids"]), ("86eyv1hbb", ["86eyv1hbb", "86eytyhj8"]))
+        out, _ = tt.apply([ev(N7315, "[CU-86zz00017] 與 [CU-86zz00015]")], self.CTX)
+        self.assertEqual((out[0]["task"]["id"], out[0]["task_ids"]), ("86zz00017", ["86zz00017", "86zz00015"]))
         self.assertEqual(out[0]["cats"], ["aaaa1111", "6c69a58f"])
 
     def test_old_event_relink_keeps_read_and_is_idempotent(self):
-        old = ev(N7315, "fix [CU-86eytyhj8]", read=True, read_at=123)
+        old = ev(N7315, "fix [CU-86zz00015]", read=True, read_at=123)
         out, n = tt.apply([old], self.CTX)
         self.assertEqual({k: out[0][k] for k in ("key", "read", "read_at", "at")}, {"key": N7315, "read": True, "read_at": 123, "at": 1})
         again, n2 = tt.apply(out, self.CTX)

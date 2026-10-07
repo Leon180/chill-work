@@ -42,8 +42,8 @@ v1 的 `base_for("fix")` 對**所有** repo 一律回 `origin/main`。實測 `or
 | 專案 | 實際 default branch | v1 會回 |
 |---|---|---|
 | example-portal-api | `dev` | ~~origin/main~~ ❌ |
-| example-pdfcpu | `example` | ~~origin/main~~ ❌ |
-| example-text2sql | `master` | ~~origin/main~~ ❌ |
+| example-fork | `example` | ~~origin/main~~ ❌ |
+| example-tool | `master` | ~~origin/main~~ ❌ |
 
 7 個登記專案裡 3 個會拿到錯的 base，而且**不報錯**——`dispatch.sh --repo` 覆寫的是
 shell 變數，覆寫不到 `branch_rules.py` 的 module-level `REPO`。
@@ -87,7 +87,7 @@ v2 只 fork 它真的要改的東西（`config` / `projects` / `branch_rules` / 
 
 ## memory namespace 是空的
 
-`~/orchestrator` 是獨立 git repo，memory key 是 `-Users-lileon-orchestrator`，
+`~/orchestrator` 是獨立 git repo，memory key 是 `-Users-<you>-orchestrator`，
 今天不存在。example-repo 的 138 則**不會**跟過來。
 
 **那是預期行為，不是缺陷。** 這一輪刻意沒動任何 `memory/`。

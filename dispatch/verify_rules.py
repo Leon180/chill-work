@@ -16,7 +16,7 @@ import re
 # 流程產物：契約規定寫在 worktree 根目錄、而且**不 commit**（next_action.check_untracked 還會擋 commit 它）。
 FLOW_ARTIFACTS = ("CLAIMS.jsonl", "NEXT_ACTION.json")
 # 工具雜訊：graft 在每個 worktree 根目錄產生，不是 worker 產的。
-# （cts 的 .git/info/exclude 已經藏了它們，面板 repo 沒有——同一個 worker 在兩邊結果不同。）
+# （主 repo 的 .git/info/exclude 已經藏了它們，面板 repo 沒有——同一個 worker 在兩邊結果不同。）
 TOOL_NOISE_FILES = (".ignore",)
 TOOL_NOISE_DIRS = ("graft/",)
 
@@ -118,7 +118,7 @@ STATUS_ARGS = ("status", "--porcelain=v1", "-z", "--untracked-files=all")
 # repo → 它的主 checkout 的 git common dir。**三個條件都成立**才算：
 #   1. origin url 指向登記的 repo；
 #   2. worktree 的 git common dir 就是登記的那一個（worker 改得到自己 worktree 的 git config，
-#      但改不了自己在哪個 repo 裡——只看 url 的話，cts 的 worker 改一行 config 就能豁免）；
+#      但改不了自己在哪個 repo 裡——只看 url 的話，主 repo 的 worker 改一行 config 就能豁免）；
 #   3. origin 的 pushurl 被設成「不是 URL」的值（`DISABLED-use-personal`）。
 #      有人把 pushurl 改回能推，這個 repo 就回到一般規則。
 LOCAL_MERGE_REPOS = {"example-org/chill-work": "~/chill-work/.git"}

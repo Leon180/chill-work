@@ -151,8 +151,8 @@ class ProdVersionTest(unittest.TestCase):
         return run, calls
 
     def test_reads_image_tag(self):
-        run, calls = self.runner(data=self.pods("asia-east1-docker.pkg.dev/example-tw/images/example-server:2.46.4",
-                                                "asia-east1-docker.pkg.dev/example-tw/images/example-server:2.46.4"))
+        run, calls = self.runner(data=self.pods("asia-east1-docker.pkg.dev/example-proj/images/example-server:2.46.4",
+                                                "asia-east1-docker.pkg.dev/example-proj/images/example-server:2.46.4"))
         self.assertEqual(ps.read_prod_version(run, "backend", "example-server-ap-")[0], "2.46.4")
         self.assertEqual(calls, [["kubectl", "get", "pods", "-n", "backend", "-o", "json"]])
 
@@ -202,7 +202,7 @@ class EventsTest(unittest.TestCase):
                                  "PR 開了 #7316", "dev 部署完成", "2.50.2 上 prod"])
         import tracking_actions
         for tail, _, _ in found:     # 標已讀會把鍵送回來：鍵必須過得了 KEY_RE（真資料曾出現 `dev:run 3494…` 帶空白）
-            self.assertRegex(f"cu:86eytyhj8:progress:{tail}", tracking_actions.KEY_RE)
+            self.assertRegex(f"cu:86zz00015:progress:{tail}", tracking_actions.KEY_RE)
         self.assertIn("dev:run99", [t for t, _, _ in found])
 
     def test_ci_only_on_verdict_change(self):
@@ -237,13 +237,13 @@ class ClickUpReadOnlyTest(unittest.TestCase):
 
         def opener(req, timeout):
             sent.append((req.get_method(), req.full_url, req.data))
-            tasks = [{"id": "86eytyhj8", "name": "a", "status": {"status": "fixing", "type": "custom"}, "date_updated": "2"},
-                     {"id": "86eyhwck6", "name": "b", "status": {"status": "Closed", "type": "done"}, "date_updated": "1"}]
+            tasks = [{"id": "86zz00015", "name": "a", "status": {"status": "fixing", "type": "custom"}, "date_updated": "2"},
+                     {"id": "86zz00009", "name": "b", "status": {"status": "Closed", "type": "done"}, "date_updated": "1"}]
             return Resp(json.dumps({"tasks": tasks, "last_page": True}).encode())
 
         cu = src.ClickUpREST("pk_1_" + "a" * 20, opener=opener)
         tasks, truncated = ps.fetch_assigned(cu, "00000000", "00000000", 1000)
-        self.assertEqual([t["id"] for t in tasks], ["86eytyhj8"], "status type done 的單不列")
+        self.assertEqual([t["id"] for t in tasks], ["86zz00015"], "status type done 的單不列")
         self.assertFalse(truncated)
         self.assertEqual([(m, d) for m, _, d in sent], [("GET", None)])
         self.assertIn("assignees%5B%5D=00000000", sent[0][1])

@@ -174,7 +174,7 @@ def c_file_exists(c):
 
 def c_commit_on_remote(c):
     # K-2：跟 blob_equal 一樣在 worker 的 worktree 問（_cwd）。原本寫死問主 checkout，
-    # 別的 repo（面板、integration-service）的 sha 在那裡查不到 → 永遠「驗不動」。
+    # 別的 repo（面板、另一個服務 repo）的 sha 在那裡查不到 → 永遠「驗不動」。
     rc, out, err = _git("branch", "-r", "--contains", c["sha"], cwd=c.get("_cwd") or REPO)
     if rc != 0:
         return None, f"查不到 commit {c['sha'][:10]}（rc={rc}）：{(err or out)[:90]}"

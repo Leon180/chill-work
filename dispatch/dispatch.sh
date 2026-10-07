@@ -47,7 +47,7 @@ VALIDATE
 REPO="$(python3 -c "import config; print(config.get('repo.root',''))")"
 
 # 派到別的 repo。2026-09-07 之前 `_launch` 把 `cd "$REPO"` 寫死成 example-repo，
-# 於是要在 integration-service / example-portal-api 動工時完全沒有路可走。
+# 於是要在 example-service / example-portal-api 動工時完全沒有路可走。
 # 用 `--repo <path>` 覆寫，且**必須是 git repo**——不是的話當場失敗，
 # 因為 `-w <slug>` 會去開 worktree，在非 git 目錄底下會用一個難懂的錯誤失敗。
 _set_repo() {
@@ -57,7 +57,7 @@ _set_repo() {
     || { echo "--repo 不是 git repo：${p}（-w 會開 worktree，需要 git）" >&2; exit 1; }
   # agent view **是依 cwd 分範圍的**（`claude agents --cwd <path>`）。派到別的 repo 的
   # session，在預設那個 repo 的視窗裡**看不到** —— 2026-09-07 實測：950bf3c9 在
-  # `--cwd example-repo` 的清單中不存在，只在 `--cwd integration-service` 出現。
+  # `--cwd example-repo` 的清單中不存在，只在 `--cwd example-service` 出現。
   # 不講就會變成「派出去然後人間蒸發」。這裡只出聲不阻止：跨 repo 派工本身是對的。
   if [ "$p" != "$REPO" ]; then
     echo "⚠️ 跨 repo 派工：cwd = $p"

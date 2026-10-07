@@ -318,5 +318,5 @@ def build_with_suggestion(ticket, me_id="00000000"):
 
 if __name__ == "__main__":
     import sys
-    for ticket in (sys.argv[1:] or ["86eykpqd1"]):
+    for ticket in (sys.argv[1:] or ["86zz00010"]):
         print(json.dumps(build(ticket), ensure_ascii=False, indent=2))

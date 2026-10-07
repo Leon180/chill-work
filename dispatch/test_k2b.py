@@ -6,7 +6,7 @@
 
 沿用 test_k2 的 World（暫存 HOME、本機 bare origin、stub gh／claude，**真的** verify／next_action／
 auto_verify／capacity／inbox）。案例形狀取自 `~/lab/k2-fix2/evidence/` 與當時的 worktree：
-  K1 = 6a627618（cts：`?? DEPT-STATUS-PARAM.md`＋checks_green 7494 待跑 3/17，intent key 帶 ANSI 色碼）
+  K1 = 6a627618（主 repo：`?? DEPT-STATUS-PARAM.md`＋checks_green 7494 待跑 3/17，intent key 帶 ANSI 色碼）
   K2 = 50a11328（checks_green 7512 失敗 0 待跑 7/9，沒有排定 push）
   K3 = c14110e0（面板：`?? .ignore`、`?? NEXT_ACTION.json`＋no_unpushed 5，panel_merge_restart）
   K4 = 4e1d659a（面板唯讀研究：expect 在 worktree 外，只有 `?? .ignore`）
@@ -291,7 +291,7 @@ def _(w):
     assert base.rule(w.gate()[1], "A1.verify")["ok"] is False
 
 
-@case("R10 一般 repo（cts 形狀）的未推 commit 照舊不符")
+@case("R10 一般 repo（主 repo 形狀）的未推 commit 照舊不符")
 def _(w):
     w.claims(w.report_claim(), {"kind": "no_unpushed", "path": w.wt})
     row = row_of(verify_rows(w), "no_unpushed")
@@ -300,7 +300,7 @@ def _(w):
     assert w.read_record()["status"] == "fail"
 
 
-@case("R11 冒充面板：cts worktree 把 origin 改成面板 url＋停用 pushurl → 仍不符（common dir 不是登記的）")
+@case("R11 冒充面板：主 repo 的 worktree 把 origin 改成面板 url＋停用 pushurl → 仍不符（common dir 不是登記的）")
 def _(w):
     git(w.wt, "config", "remote.origin.url", PANEL_URL)
     git(w.wt, "config", "remote.origin.pushurl", "DISABLED-use-personal")

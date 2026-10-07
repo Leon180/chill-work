@@ -6,7 +6,7 @@
 - 出處：`TRACKING.md`「GitHub 通知來源與手動釘選」全節；commit `d44f5ab` 訊息；`~/lab/experiments/2026-09-15-panel-github-tracking/GITHUB-TRACKING.md`
 
 ## 背景
-portal-api issue #140 Max 回了「VCC 可以繼續」，面板沒提示——那一串沒有綁定任何 session，而 [0011](0011-tracking-bound-only-panel-only-default-off.md) 只追有綁定的（`TRACKING.md`、`d44f5ab`）。
+portal-api issue #140 一位同事回了「VCC 可以繼續」，面板沒提示——那一串沒有綁定任何 session，而 [0011](0011-tracking-bound-only-panel-only-default-off.md) 只追有綁定的（`TRACKING.md`、`d44f5ab`）。
 
 ## 決定
 - 目標來源擴成三個並合併去重：`session`（原綁定）、`notification`（Leon 的 GitHub 通知）、`pinned`（面板貼網址）。
@@ -17,7 +17,7 @@ portal-api issue #140 Max 回了「VCC 可以繼續」，面板沒提示——�
 
 ## 理由（`TRACKING.md`「用法的取捨」「reason 逐一取捨」摘要）
 - `all=true`：Leon 常在 GitHub 上先讀掉，不帶就看不到（#140 實測 `last_read_at` 晚於 `updated_at`）。
-- 補列起點是 `updated_at` 往前 1 小時而不是 `last_read_at`，否則剛好跳過 Max 那句。
+- 補列起點是 `updated_at` 往前 1 小時而不是 `last_read_at`，否則剛好跳過同事那句。
 - `subscribed` 會把 watch 的整個 repo 拉進來。
 - 只讀守門與假 `gh` 斷言兩道，突變測試各自讓測試變紅。
 

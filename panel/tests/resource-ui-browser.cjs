@@ -59,7 +59,7 @@ const state = {at: 'UI test fixture',
    ——真的端點不會送這些（後端 leaks() 把關），這裡塞進來是為了證明前端只畫白名單欄位。 */
 const LEAK = {pid: 55731, cwd: '/Users/me/cat-cafe-panel/.claude/worktrees/panel-resource-ui',
   uuid: '3f2a91c4-7d66-4b0e-9d1a-2c8e5f40ab77', socket: '/private/tmp/panel-term-55731.sock',
-  transcript: '/Users/me/.claude/projects/-Users-lileon-cat-cafe-panel/3f2a91c4.jsonl',
+  transcript: '/Users/me/.claude/projects/-Users-me-chill-work/3f2a91c4.jsonl',
   argv: ['claude', '--resume', '3f2a91c4-7d66-4b0e-9d1a-2c8e5f40ab77', '--print']};
 const XSS = '<img src=x onerror="window.__pwned=1">';
 const tokens = (extra) => Object.assign({available: true, input: 12345, output: 6789,
@@ -266,7 +266,7 @@ async function routes(page, counter, resData){
       return {html: el.innerHTML, text: el.textContent};
     });
     const probes = [['PID', /55731/], ['完整 UUID', /3f2a91c4-7d66-4b0e-9d1a-2c8e5f40ab77/],
-      ['cwd', /worktrees\/panel-resource-ui|\/Users\/lileon/], ['socket 路徑', /\.sock/],
+      ['cwd', /worktrees\/panel-resource-ui|\/Users\/me/], ['socket 路徑', /\.sock/],
       ['transcript 路徑', /\.jsonl/], ['指令參數', /--resume|--print/]];
     for (const [label, re] of probes)
       check('L1 DOM 裡沒有' + label, !re.test(leak.html), (leak.html.match(re) || [''])[0]);

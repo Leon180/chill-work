@@ -169,11 +169,11 @@
   > 推翻一條既有規則之前，先問「有沒有一種解釋能讓兩邊都成立」。
 
 - **動 git 流程前先讀權威文件，不要從既有分支名反推慣例。**
-  分支策略 / hotfix 流程 / commit 規範的母版在 `example-org/backend-wiki` 的
+  分支策略 / hotfix 流程 / commit 規範的母版在 `example-org/eng-wiki` 的
   `1-getting-started/git-workflow.md`；repo 內的 `.claude/skills/`、`.agent/workflows/`
   都是局部副本且**不含分支命名規則**。讀法（zsh 記得把含 `?` 的 URL 加引號）：
 
-      gh api "repos/example-org/backend-wiki/contents/1-getting-started/git-workflow.md" --jq '.content' | base64 -d
+      gh api "repos/example-org/eng-wiki/contents/1-getting-started/git-workflow.md" --jq '.content' | base64 -d
 
   反推之所以不可靠，不是因為你不夠仔細：**遠端現存分支裡就有違反規則的實例**
   （`hotfix/teammate/**` 數支），照著抄必然抄錯。

@@ -29,7 +29,7 @@ import json
 import re
 
 TEXT_CAP = 20000          # 留言／回覆
-DESC_CAP = 120000         # 描述：實測 86ep5b0dk 的 markdown 描述 34,528 字、純文字 19,577 字
+DESC_CAP = 120000         # 描述：實測 86zz00001 的 markdown 描述 34,528 字、純文字 19,577 字
 # 簽章網址：S3／CloudFront／ClickUp 附件常見的查詢參數。只剝查詢字串，網址本體留著。
 _SIGNED = re.compile(
     r"(https?://[^\s)\"'<>]+?)\?[^\s)\"'<>]*?(?:Expires|Signature|X-Amz-[A-Za-z]+|Key-Pair-Id|"

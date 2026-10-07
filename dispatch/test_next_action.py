@@ -523,10 +523,10 @@ def _(w):
 
 @case("19 PR 作者不是 example-org、或 PR head sha 不符 → blocked A3.pr_matches")
 def _(w):
-    merge_ok(w, author={"login": "max-hsu"}, headRefOid="0" * 40)
+    merge_ok(w, author={"login": "teammate-x"}, headRefOid="0" * 40)
     w.na(w.act("merge_into", base="develop", pr=7))
     w.run()
-    blocked(w, "A3.pr_matches", "max-hsu")
+    blocked(w, "A3.pr_matches", "teammate-x")
     assert "headRefOid" in w.rule("A3.pr_matches")["evidence"]
 
 
@@ -626,7 +626,7 @@ def _(w):
 # ── A5 與清單外 ──────────────────────────────────────────────
 @case("24 A5 post_draft → blocked A5.escalate（升級給 Leon）")
 def _(w):
-    w.na({"action": "post_draft", "task": "86ewq4b87"})
+    w.na({"action": "post_draft", "task": "86zz00002"})
     w.run()
     blocked(w, "A5.escalate", "升級給 Leon")
 

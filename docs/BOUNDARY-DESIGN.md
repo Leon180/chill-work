@@ -61,7 +61,7 @@
 | 值 | 現在在哪 | 去哪 |
 |---|---|---|
 | 專案登記表（repo、base、CI gate、slug） | `orchestrator/config.json` `projects` | `config/projects.example.json` |
-| 本機 repo 路徑（cts-member-server…） | config.json、worker-settings | `config`（每人自填） |
+| 本機 repo 路徑（主要工作 repo…） | config.json、worker-settings | `config`（每人自填） |
 | GitHub 帳號 / remote | gh auth、各 repo remote | `.env`（`GH_ACCOUNT` 等） |
 | ClickUp workspace/list/token | `clickup.py`、panel | `.env`（`CLICKUP_TOKEN`、`CLICKUP_WORKSPACE`…） |
 | Slack token/channel | `slack_*.py` | `.env` |
@@ -88,7 +88,7 @@ fleet/                      # github.com/Leon180/chill-work（暫名）
 ## 6. 絕不外流清單（scrub 檢查）
 - `~/.claude/projects/`（transcripts：公司原始碼、正式庫 SQL、客戶單號）、`file-history/`、`settings.json`（366KB 公司路徑）、`history.jsonl`、`sessions/`。
 - 任何 `config.json` 實體值、`.bak-*`、`backups/`、`prompts/`、agent-lab 的 `HANDOFF-*`／`experiments/`。
-- 公開前跑一次全文掃描：公司名、內網網域、同事姓名/email、單號格式（`CU-`、`#\d{4}`）、repo 名、絕對路徑 `/Users/…/commeet`。（`~/.claude` 已於 2026-08-10 做過一次，可沿用那套規則。）
+- 公開前跑一次全文掃描：公司名、內網網域、同事姓名/email、單號格式（`CU-`、`#\d{4}`）、repo 名、絕對路徑 `/Users/…/<公司目錄>`。（`~/.claude` 已於 2026-08-10 做過一次，可沿用那套規則。）
 
 ## 7. 做成 app 的路徑（在引擎抽好之後）
 1. **一鍵安裝**：`./install.sh` 或 `pipx install fleet` 或 `docker compose up`（panel + orchestrator daemon + 預設 hooks）。
@@ -97,7 +97,7 @@ fleet/                      # github.com/Leon180/chill-work（暫名）
 
 ## 8. 前置確認（兩個，Leon 拍板）
 1. **帳號**：已確認 `github.com/Leon180`（個人），與 panel 現有 personal remote 一致 → 無衝突。
-2. **IP 歸屬**：orchestrator-v2、agent-lab 建在**工作帳號 LeonLiCo** 下。抽成個人公開 repo 前，建議先確認這套工具的歸屬（個人專案 vs 雇主 IP），再決定公開/私有。這點只提醒，決定在你。
+2. **IP 歸屬**：orchestrator-v2、agent-lab 建在**工作帳號**下。抽成個人公開 repo 前，建議先確認這套工具的歸屬（個人專案 vs 雇主 IP），再決定公開/私有。這點只提醒，決定在你。
 
 ## 9. 分階段落地（每階段獨立、可停）
 - **P0（本文）**：邊界設計。✅

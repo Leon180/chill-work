@@ -32,7 +32,7 @@ import subprocess
 import sys
 
 SESSIONS = os.path.expanduser("~/.claude/sessions")
-# 既有前綴的形狀，用來剝掉以免重複疊加：`a1b03ba0 · `、`a1b03ba0 · #7169 · `、`a1b03ba0 · 86eyw7ebc · #7169 · `
+# 既有前綴的形狀，用來剝掉以免重複疊加：`a1b03ba0 · `、`a1b03ba0 · #7169 · `、`a1b03ba0 · 86zz00019 · #7169 · `
 PREFIX = re.compile(r"^[0-9a-f]{8}\s·\s(?:[0-9a-z]{9}\s·\s)?(?:#\d+\s·\s)?")
 INTENT = os.path.expanduser("~/.claude/dispatch-intent.json")
 TICKET = re.compile(r"^[0-9a-z]{9}$")

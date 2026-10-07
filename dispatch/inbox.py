@@ -645,7 +645,7 @@ def tickets_for(sid, branch="", name=""):
 
     1. 派工時明講的 `--ticket`（最準，intent sidecar）
     2. 分支名（`reconcile.TICKET_RE`，`CU-` 前綴可有可無）
-    3. **session 名稱**——實測多數派工的 name 開頭就是單號（`86eykx57n OpenAPI批次查詢`）
+    3. **session 名稱**——實測多數派工的 name 開頭就是單號（`86zz00011 OpenAPI批次查詢`）
 
     為什麼需要三層：實測 13 支在跑的 session **只有 1 支的分支名帶單號**，
     因為 `dispatch.sh` 用 slug 自動命名分支（`worktree-<slug>`）。

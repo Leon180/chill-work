@@ -1,0 +1,14 @@
+# scrub_scan.py 的允許清單：<路徑 glob><TAB><regex>。每條都要說明為什麼可以。
+# 掃描器自己的測試與本檔：刻意放「一定要命中」的假樣本（射程對照組）
+tools/test_scrub_scan.py	^(/Users/alice|bob@corp\.io|10\.1\.2\.3|10\.0\.0\.1|CU-86abc123)$
+tools/scrub-allow.txt	.
+# 合成的 ClickUp 樣式 id（同步時由對照表產生，不是真實單號）
+*	^(CU-)?86(zz|ZZ|abc|aaaa)[a-zA-Z0-9]*$
+# test_tracking_progress_engine 以 f"86eyaaa{n:02d}" 產生的合成 id
+panel/tests/test_tracking_progress_engine.py	^86eyaaa\d\d$
+# 面板「只收本機來源」守門的測試：刻意用非本機的私有網段位址當反例
+panel/tests/test_panel_orch.py	^(192\.168\.1\.5|10\.0\.0\.1)$
+panel/tests/test_panel_slack.py	^192\.168\.1\.9$
+panel/tests/test_tracking.py	^10\.0\.0\.2$
+# 路徑遮蔽測試的假家目錄
+panel/tests/test_panel_resources.py	^/Users/someone$

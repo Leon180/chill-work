@@ -20,7 +20,7 @@ REVIEWING = "reviewing"
 READY_DEV = "ready on dev"
 # PR 已合併＝程式面完成，但還沒部署到任何測試環境。
 # Leon 2026-08-31 追加：先前 on_main 直接判成 ready to prod，把「合併」
-# 誤當成「待上 prod」，造成 86eyne7b4 被標成 ready to prod 而實際還在開發。
+# 誤當成「待上 prod」，造成 86zz00012 被標成 ready to prod 而實際還在開發。
 RD_REVIEWED = "rd reviewed"
 READY_TEST = "ready on test"
 # 部署三階一律 `ready on X`＝**已部署到該環境**（Leon 2026-08-31 定案）。

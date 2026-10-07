@@ -121,7 +121,7 @@ class NotifyRoundTest(Base):
         ids = self.targets()
         self.assertEqual(ids[f"gh:{PAPI}#139"]["origins"], ["notification"])
         self.assertNotIn(f"gh:{PAPI}#100", ids, "第一次只看最近 3 天")
-        # 之後：Max 在 #140 回了。Leon 已經在 GitHub 上讀過（last_read_at 比留言晚）——補列不能從 last_read_at 算
+        # 之後：同事在 #140 回了。Leon 已經在 GitHub 上讀過（last_read_at 比留言晚）——補列不能從 last_read_at 算
         at = self.next_t()
         self.issue(PAPI, 140, comments=[(9, "VCC 可以繼續", "maxmilian", at - 60), (8, "三小時前的", "pm", at - 3 * 3600)])
         item = {**thread(PAPI, 140, "author", iso(at - 60), kind="Issue"), "unread": False, "last_read_at": iso(at - 30)}

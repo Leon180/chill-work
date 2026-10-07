@@ -14,8 +14,8 @@
 ## 這不是理論風險，量得出來（2026-09-08 實測 origin/HEAD）
 
     example-portal-api   實際 default branch = dev
-    example-pdfcpu                  實際 default branch = example
-    example-text2sql                實際 default branch = master
+    example-fork                  實際 default branch = example
+    example-tool                實際 default branch = master
 
 v1 的 `base_for("fix")` 對這三個 repo 一律回 `origin/main`。
 **6 個公司 repo 裡有 3 個會拿到錯的 base。**
@@ -160,8 +160,8 @@ def base_for(kind, *, project=None, hotfix_line=False, stack_on=None):
     """kind ∈ fix | feat | chore | docs | hotfix。回傳 base 與需要人核可的點。
 
     **v1 的 fallback 寫死 `"origin/main"`；v2 讀登記表。** 這是整個 v2 最實際的差異：
-    對 portal-api 應回 origin/dev、對 pdfcpu 應回 origin/example、
-    對 text2sql 應回 origin/master。
+    對 portal-api 應回 origin/dev、對 fork 應回 origin/example、
+    對 tool 應回 origin/master。
     """
     spec = _spec(project)
     main_branch = spec.get("main_branch") or "main"

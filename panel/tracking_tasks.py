@@ -6,7 +6,7 @@
 - GitHub 的動態（鍵 `gh:<owner>/<repo>#<n>:…`，**不限 repo**）：看事件的 `title`（PR／issue 標題）與 PR 的 head 分支。
   - `CU-<id>`：一律認。
   - 裸 `<id>`：**只認已知的單號**（綁定、任務進度清單裡的）——任意 9 碼英數字不當單號，不猜。
-  - 前後不能緊鄰英數字（同 progress_stages.ticket_pattern），`86eytyhj80` 不會配到 `86eytyhj8`。
+  - 前後不能緊鄰英數字（同 progress_stages.ticket_pattern），`86zz000150` 不會配到 `86zz00015`。
 - 都沒有 → 不掛（不猜）。
 
 **只改關聯欄位**：`task`／`task_ids`／`cats`。不動 key、read、read_at、at，不新增也不刪事件——舊事件下一輪補掛不會重發、不會改已讀。

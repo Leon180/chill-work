@@ -15,7 +15,7 @@
 - 階段判定用面板自己的 bare mirror 做包含判定；判不出就標 `?` 並寫原因（不猜）。
 - **與任務動態同一個開關、同一把單一寫者鎖**：追蹤關閉或面板唯讀時一個呼叫都不發、連 mirror 都不建。
 - 動態 ↔ 任務關聯：每輪替所有動態掛 `task` 並把綁定那張單的 session 併進 `cats`；舊事件補掛不重發、不改已讀。
-- 第一階段只看 example-repo；portal-api／CS 前端／pdfcpu 是第二階段。
+- 第一階段只看 example-repo；portal-api／CS 前端／fork 是第二階段。
 
 ## 理由
 - 以單為中心是 Leon 的觀點（上引原話）；第一階段限一個 repo，因為部署 job 名稱、image 名稱、分支模型各 repo 不同（`TRACKING.md`「已知限制」）。

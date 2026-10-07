@@ -32,7 +32,7 @@ DONE, PENDING, UNKNOWN, NA, PARTIAL = "done", "pending", "unknown", "na", "parti
 # ── 單號 ↔ PR ───────────────────────────────────────────
 def ticket_pattern(ticket):
     """標題或 head 分支含 `CU-<id>` 或 `<id>`（不分大小寫），**前後不能緊鄰英數**——
-    `86eytyhj8` 不會配到 `86eytyhj80` 或 `x86eytyhj8`。"""
+    `86zz00015` 不會配到 `86zz000150` 或 `x86zz00015`。"""
     return re.compile(rf"(?<![0-9a-z])(?:cu-)?{re.escape(ticket.lower())}(?![0-9a-z])", re.I)
 
 

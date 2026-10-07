@@ -60,11 +60,11 @@ def build_fixture(root):
     sh(w, "tag", "v1.0.0")
     sh(w, "branch", "develop")
     sh(w, "branch", "hotfix/v1.0.0")
-    ids["M2"] = commit_file(w, "b.txt", "b-fixed\n", "fix b [CU-86eypbf1v]")
+    ids["M2"] = commit_file(w, "b.txt", "b-fixed\n", "fix b [CU-86zz00013]")
     sh(w, "tag", "v1.1.0")
-    ids["S"] = commit_file(w, "a.txt", "base\nzh-tw\n", "fix(supplier): [CU-86eytyhj8] (#7315)")
+    ids["S"] = commit_file(w, "a.txt", "base\nzh-tw\n", "fix(supplier): [CU-86zz00015] (#7315)")
     sh(w, "checkout", "-q", "hotfix/v1.0.0")
-    ids["H"] = commit_file(w, "b.txt", "b-fixed\n", "fix b hotfix [CU-86eypbf1v]")
+    ids["H"] = commit_file(w, "b.txt", "b-fixed\n", "fix b hotfix [CU-86zz00013]")
     sh(w, "tag", "v1.0.1")
     sh(w, "checkout", "-q", "develop")
     commit_file(w, "dev.txt", "d1\n", "develop only")
@@ -73,7 +73,7 @@ def build_fixture(root):
     ids["K"] = None
     commit_file(w, "k.txt", "k-develop\n", "develop edits k")
     sh(w, "checkout", "-q", "-b", "feature/x")
-    ids["P"] = commit_file(w, "f.txt", "feature\n", "feat [CU-86ewq4b87]")
+    ids["P"] = commit_file(w, "f.txt", "feature\n", "feat [CU-86zz00002]")
     sh(w, "checkout", "-q", "develop")
     sh(w, "merge", "-q", "--no-ff", "-m", "Merge feature/x into develop", "feature/x")
     ids["develop_before_feature"] = sh(w, "rev-parse", "HEAD^1")
@@ -108,27 +108,27 @@ class Fixture(unittest.TestCase):
 
 # ── 單號 ↔ PR ───────────────────────────────────────────
 class MatchTest(unittest.TestCase):
-    PRS = [{"number": 7315, "title": "fix(supplier): [CU-86eytyhj8] 繁中", "head": "fix/LeonLi/x"},
-           {"number": 7080, "title": "fix", "head": "fix/LeonLi/cu-86EYTYHJ8-header"},
-           {"number": 7100, "title": "chore 86eytyhj8 mentioned bare", "head": "x"},
-           {"number": 1, "title": "[CU-86eytyhj80] 多一碼", "head": "x"},
-           {"number": 2, "title": "x86eytyhj8 前面黏字", "head": "fix/86eytyhj"},
+    PRS = [{"number": 7315, "title": "fix(supplier): [CU-86zz00015] 繁中", "head": "fix/LeonLi/x"},
+           {"number": 7080, "title": "fix", "head": "fix/LeonLi/cu-86ZZ00015-header"},
+           {"number": 7100, "title": "chore 86zz00015 mentioned bare", "head": "x"},
+           {"number": 1, "title": "[CU-86zz000150] 多一碼", "head": "x"},
+           {"number": 2, "title": "x86zz00015 前面黏字", "head": "fix/86zz0001"},
            {"number": 3, "title": "chore(main): release 2.50.2", "head": "release-please--branches--main"}]
 
     def test_title_branch_case_insensitive_and_near_misses(self):
-        got = [p["number"] for p in stg.match_prs("86eytyhj8", self.PRS)]
+        got = [p["number"] for p in stg.match_prs("86zz00015", self.PRS)]
         self.assertEqual(got, [7080, 7100, 7315])
-        self.assertEqual([p["number"] for p in stg.match_prs("86eytyhj", self.PRS)], [2],
-                         "少一碼的單號只配到分支剛好是 fix/86eytyhj 的那支，不能配到 86eytyhj8 的 PR")
-        self.assertEqual([p["number"] for p in stg.match_prs("86eytyhj80", self.PRS)], [1], "對照組：多一碼的那張自己配得到")
+        self.assertEqual([p["number"] for p in stg.match_prs("86zz0001", self.PRS)], [2],
+                         "少一碼的單號只配到分支剛好是 fix/86zz0001 的那支，不能配到 86zz00015 的 PR")
+        self.assertEqual([p["number"] for p in stg.match_prs("86zz000150", self.PRS)], [1], "對照組：多一碼的那張自己配得到")
 
     def test_bad_ticket_id_matches_nothing(self):
         self.assertEqual(stg.match_prs(".*", self.PRS), [])
         self.assertEqual(stg.match_prs("", self.PRS), [])
 
     def test_tickets_in_requires_cu_prefix(self):
-        self.assertEqual(stg.tickets_in("fix [CU-86eypbf1v] and cu-86EYWK5TN"), ["86eypbf1v", "86eywk5tn"])
-        self.assertEqual(stg.tickets_in("release 2.46.4 86eypbf1v"), [], "沒有 CU- 前綴不當單號")
+        self.assertEqual(stg.tickets_in("fix [CU-86zz00013] and cu-86ZZ00020"), ["86zz00013", "86zz00020"])
+        self.assertEqual(stg.tickets_in("release 2.46.4 86zz00013"), [], "沒有 CU- 前綴不當單號")
 
 
 # ── git 包含判定 ────────────────────────────────────────

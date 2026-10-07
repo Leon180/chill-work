@@ -30,7 +30,7 @@ sync_one() {  # repo 來源目錄 說明
   # 這台機器的 git 設了 `url."git@github.com:".insteadOf "https://github.com/"`，
   # 而 `gh repo clone` 會留下 https 的 push URL → 推的時候回
   # 「Repository not found / 請確認存取權」——那個訊息長得像沒權限，實際是走錯協定。
-  # 2026-09-08 第一版就這樣失敗兩次（backend-wiki 那次也是同一個坑）。
+  # 2026-09-08 第一版就這樣失敗兩次（wiki repo 那次也是同一個坑）。
   if ! /usr/bin/git clone -q "ssh://git@github.com/example-org/$repo.git" "$dst" 2>/dev/null; then
     echo "   ❌ clone 失敗，略過 —— 這不是「沒有變更」，是**沒備份到**"; rc=1; return
   fi
@@ -66,7 +66,7 @@ sync_one() {  # repo 來源目錄 說明
 }
 
 sync_one "orchestrator" "$HOME/.claude/skills/dispatch" "控制平面 v1"
-sync_one "agent-memory" "$HOME/.claude/projects/-Users-lileon-example-example-repo/memory" "example-repo 的 memory"
+sync_one "agent-memory" "$HOME/.claude/projects/-Users-me-example-example-repo/memory" "example-repo 的 memory"
 
 echo "── ~/orchestrator（v2）──"
 if /usr/bin/git -C "$HOME/orchestrator" remote get-url origin >/dev/null 2>&1; then

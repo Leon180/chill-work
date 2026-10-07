@@ -255,13 +255,13 @@ class BindingTest(unittest.TestCase):
     def board(self):
         return {"sessions": [
             {"session_id": "bbbb2222-x", "cwd": "/r/.claude/worktrees/feat-x", "tickets": []},
-            {"session_id": "cccc3333-x", "cwd": "/r", "tickets": ["86tttt111"]},
+            {"session_id": "cccc3333-x", "cwd": "/r", "tickets": ["86zz00023"]},
             {"session_id": "dddd4444-x", "cwd": "/r", "tickets": []},
         ], "items": [
-            {"ticket": "86wwww111", "worktrees": ["feat-x"], "issues": ["#12"],
+            {"ticket": "86zz00024", "worktrees": ["feat-x"], "issues": ["#12"],
              "prs": [{"number": 7, "state": "OPEN"}, {"number": 6, "state": "MERGED"}]},
-            {"ticket": "86tttt111", "worktrees": ["other"], "issues": [], "prs": []},
-            {"ticket": "86rrrr111", "worktrees": ["r"], "issues": [], "prs": [{"number": 9, "state": "OPEN"}]},
+            {"ticket": "86zz00023", "worktrees": ["other"], "issues": [], "prs": []},
+            {"ticket": "86zz00022", "worktrees": ["r"], "issues": [], "prs": [{"number": 9, "state": "OPEN"}]},
         ]}
 
     def test_rules(self):
@@ -271,9 +271,9 @@ class BindingTest(unittest.TestCase):
         by_cat, targets = tracking_bind.compute(cats, self.board(), intents, [], REPO)
         self.assertEqual(by_cat["aaaa1111"]["targets"], [f"cu:{T}"])
         self.assertEqual(sorted(by_cat["bbbb2222"]["targets"]),
-                         sorted(["cu:86wwww111", f"gh:{REPO}#12", f"gh:{REPO}#7"]),
+                         sorted(["cu:86zz00024", f"gh:{REPO}#12", f"gh:{REPO}#7"]),
                          "worktree 相同 → 追 ticket、issue、OPEN 的 PR；MERGED 的 #6 不追")
-        self.assertEqual(by_cat["cccc3333"]["targets"], ["cu:86tttt111"])
+        self.assertEqual(by_cat["cccc3333"]["targets"], ["cu:86zz00023"])
         self.assertNotIn("dddd4444", by_cat, "cwd 是 repo 根目錄不算 worktree 綁定（不綁到 #9）")
         self.assertNotIn("eeee5555", by_cat, "已結案的不追")
         self.assertIn("worktree 相同", targets[f"gh:{REPO}#7"]["why"]["bbbb2222"][0])
@@ -284,35 +284,35 @@ class BindingTest(unittest.TestCase):
         by_cat, _ = tracking_bind.compute(cats, self.board(), {"../etc": {"ticket": T}}, agents, REPO)
         self.assertEqual(list(by_cat), ["ffff6666"])
         by_cat, _ = tracking_bind.compute(cats, self.board(), {}, agents, "not a repo")
-        self.assertEqual(by_cat["ffff6666"]["targets"], ["cu:86wwww111"], "repo 推不出來就不追 GitHub")
+        self.assertEqual(by_cat["ffff6666"]["targets"], ["cu:86zz00024"], "repo 推不出來就不追 GitHub")
 
     def test_intent_wins_over_transcript__ed1cf4c4(self):
-        """2026-09-11 上線後：ed1cf4c4 的 prompt 順帶提到 CF1036（86eyv0evz），被綁去那張，
-        自己的 86eyvaa9k 反而沒追。有派工單號時，transcript 提到的單號不再用。"""
+        """2026-09-11 上線後：ed1cf4c4 的 prompt 順帶提到 CF1036（86zz00016），被綁去那張，
+        自己的 86zz00018 反而沒追。有派工單號時，transcript 提到的單號不再用。"""
         board = {"sessions": [
-            {"session_id": "ed1cf4c4-x", "cwd": "/r", "tickets": ["86eyv0evz"]},
-            {"session_id": "cc8acff5-x", "cwd": "/r", "tickets": ["86eyv0evz"]},
-            {"session_id": "82a01d10-x", "cwd": "/r", "tickets": ["86eyv0evz"]},
-        ], "items": [{"ticket": "86eyv0evz", "worktrees": ["cf1036"], "issues": [],
+            {"session_id": "ed1cf4c4-x", "cwd": "/r", "tickets": ["86zz00016"]},
+            {"session_id": "cc8acff5-x", "cwd": "/r", "tickets": ["86zz00016"]},
+            {"session_id": "82a01d10-x", "cwd": "/r", "tickets": ["86zz00016"]},
+        ], "items": [{"ticket": "86zz00016", "worktrees": ["cf1036"], "issues": [],
                       "prs": [{"number": 7244, "state": "OPEN"}]}]}
         cats = [{"id": i, "name": i, "group": "working"} for i in ("ed1cf4c4", "cc8acff5", "82a01d10")]
-        intents = {"ed1cf4c4": {"ticket": "86eyvaa9k"}, "cc8acff5": {"ticket": "86eyv0evz"}}
+        intents = {"ed1cf4c4": {"ticket": "86zz00018"}, "cc8acff5": {"ticket": "86zz00016"}}
         by_cat, targets = tracking_bind.compute(cats, board, intents, [], REPO)
-        self.assertEqual(by_cat["ed1cf4c4"]["targets"], ["cu:86eyvaa9k"], "只追自己的派工單")
-        self.assertEqual(sorted(by_cat["cc8acff5"]["targets"]), ["cu:86eyv0evz", f"gh:{REPO}#7244"],
+        self.assertEqual(by_cat["ed1cf4c4"]["targets"], ["cu:86zz00018"], "只追自己的派工單")
+        self.assertEqual(sorted(by_cat["cc8acff5"]["targets"]), ["cu:86zz00016", f"gh:{REPO}#7244"],
                          "派工單號的項目，它的 PR 也算派工單號綁的")
         self.assertEqual(targets[f"gh:{REPO}#7244"]["via"]["cc8acff5"], ["intent"])
-        self.assertEqual(targets["cu:86eyv0evz"]["via"]["82a01d10"], ["transcript"],
+        self.assertEqual(targets["cu:86zz00016"]["via"]["82a01d10"], ["transcript"],
                          "沒有派工單號的 session，transcript 照舊能用")
-        self.assertNotIn("ed1cf4c4", targets["cu:86eyv0evz"]["cats"])
+        self.assertNotIn("ed1cf4c4", targets["cu:86zz00016"]["cats"])
 
     def test_worktree_still_binds_with_intent(self):
         cats = [{"id": "bbbb2222", "name": "b", "group": "working"}]
-        by_cat, targets = tracking_bind.compute(cats, self.board(), {"bbbb2222": {"ticket": "86own0001"}}, [], REPO)
+        by_cat, targets = tracking_bind.compute(cats, self.board(), {"bbbb2222": {"ticket": "86zz00021"}}, [], REPO)
         self.assertEqual(sorted(by_cat["bbbb2222"]["targets"]),
-                         sorted(["cu:86own0001", "cu:86wwww111", f"gh:{REPO}#12", f"gh:{REPO}#7"]))
-        self.assertEqual(targets["cu:86wwww111"]["via"]["bbbb2222"], ["worktree"])
-        self.assertEqual(targets["cu:86own0001"]["via"]["bbbb2222"], ["intent"])
+                         sorted(["cu:86zz00021", "cu:86zz00024", f"gh:{REPO}#12", f"gh:{REPO}#7"]))
+        self.assertEqual(targets["cu:86zz00024"]["via"]["bbbb2222"], ["worktree"])
+        self.assertEqual(targets["cu:86zz00021"]["via"]["bbbb2222"], ["intent"])
 
     def test_started_epoch(self):
         f = tracking_bind.started_epoch
@@ -328,8 +328,8 @@ class BindingTest(unittest.TestCase):
         self.assertEqual(by_cat["ffff6666"]["started"], 1789100000.0)
 
     def test_ticket_normalisation(self):
-        self.assertEqual(tracking_bind.ticket_of("CU-86ex79mrw"), "86ex79mrw")
-        for bad in ("", None, "86ex79mrw; rm -rf", "CU-", "../x"):
+        self.assertEqual(tracking_bind.ticket_of("CU-86zz00003"), "86zz00003")
+        for bad in ("", None, "86zz00003; rm -rf", "CU-", "../x"):
             self.assertEqual(tracking_bind.ticket_of(bad), "")
 
 
@@ -489,7 +489,7 @@ class ClickUpTest(unittest.TestCase):
 
 # ── 補綁：新目標建基準線時補列 session 開始後的留言 ───────────
 class BackfillTest(unittest.TestCase):
-    NEW = "86eyvaa9k"
+    NEW = "86zz00018"
     START_MS = 1_000_000_000_000          # session 開始（毫秒）
 
     def setUp(self):

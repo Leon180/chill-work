@@ -1,0 +1,23 @@
+{
+  "skill_name": "bug-dive",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "這個bug幫我看一下：https://app.clickup.com/t/1234567/abc123xyz 我想要確認規格是否有特別提到要處理 建立新紀錄時剩餘的(1)未處理項目 或 (2)未結清項目 需要被自動帶入？",
+      "expected_output": "觸發 bug-dive。讀完票與附件後，重點放在 Phase 2 找規格：指出是哪份文件哪一節，並明確判定屬於 A實作違反規格 / B規格未涵蓋 / C規格已變更。使用者問的是規格有沒有寫，不是要修東西——不應該開始改 code。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "ok, 下一個bug: https://github.com/example-org/example-repo/issues/1234 這個可能會需要你先提供我sql 我去驗證db資料狀態後我們先確認問題所在再進行修復",
+      "expected_output": "觸發 bug-dive 並走到 Phase 4：產出可鑑別假設的唯讀 SELECT（每條說明什麼結果對應哪個假設、每條可單獨執行且帶 tenant 條件），然後停下等使用者回填資料。不應在資料未確認前宣稱找到根因或動手修。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "幫我把這個 service 的錯誤處理改成包在 repository 層",
+      "expected_output": "反例：不應觸發 bug-dive（沒有 bug 票、是重構請求）。應改走 repo 的開發規範 skill 或一般重構流程。",
+      "files": []
+    }
+  ]
+}

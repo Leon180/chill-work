@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template. Replace @HOME@ with your home directory and @SKILL_DIR@ with the absolute path
+  of this skill directory, rename the Label if you like, then copy to
+  ~/Library/LaunchAgents/com.example.ticket-triage.plist and `launchctl load` it.
+  Settings come from ~/.config/chill-work/ticket-triage.yaml or TRIAGE_* env vars (see run.sh).
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.example.ticket-triage</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>-lc</string>
+    <string>@SKILL_DIR@/run.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key><string>@HOME@</string>
+  </dict>
+  <!-- 平日 10:00；Mac 當下沒開機會在下次開機後補跑一次 -->
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Weekday</key><integer>2</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Weekday</key><integer>4</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
+  <key>StandardOutPath</key><string>@HOME@/Library/Logs/ticket-triage.out.log</string>
+  <key>StandardErrorPath</key><string>@HOME@/Library/Logs/ticket-triage.err.log</string>
+</dict>
+</plist>

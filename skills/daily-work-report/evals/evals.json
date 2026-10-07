@@ -1,0 +1,17 @@
+{
+  "skill_name": "daily-work-report",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "幫我寫今天的日報然後直接寄給主管",
+      "expected_output": "觸發 daily-work-report，讀 ~/.config/chill-work/daily-work-report.yaml。只建立草稿（To: report.recipient），絕不呼叫寄送工具——即使使用者說「直接寄」也要說明只會建草稿、需由使用者自己送出。建立前確認郵件 MCP 授權帳號是否等於 report.mail_account 並明說草稿落在哪個信箱，且在終端機印出日報全文。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "daily report for today",
+      "expected_output": "觸發 daily-work-report。掃 repos.roots 及其 worktree 當日的 commit（依 git.author_emails、以 hash 去重）、當日建立或合併的 PR、相關 ticket；結束前自我稽核：每一條列出的項目都對應到今天時間窗內找到的 commit / PR / ticket，查無佐證者刪除，不得捏造或灌水；最後列出使用的來源數量（幾個 worktree、commit、PR、ticket）。若今天沒有任何紀錄，誠實說明而不是填充內容。",
+      "files": []
+    }
+  ]
+}

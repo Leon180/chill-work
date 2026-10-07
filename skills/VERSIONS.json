@@ -1,0 +1,27 @@
+{
+  "_comment": "每個 skill 的版本紀錄（Leon 原則：AI 工具一律版本控制＋附 eval）。改 SKILL.md 內容就升版並在 history 加一行；evals 欄位：present＝有 evals/evals.json（行為 eval，需模型執行），todo＝待補。test_skills.py 驗證本檔與目錄一致。",
+  "skills": {
+    "bug-dive":                       {"version": "1.0.0", "evals": "present", "history": ["1.0.0 2026-10-07 ported from live, genericized (config: ~/.config/chill-work/bug-dive.yaml)"]},
+    "codebase-sweep":                 {"version": "1.0.0", "evals": "present", "history": ["1.0.0 2026-10-01 P3 scrub from live"]},
+    "daily-work-report":              {"version": "1.0.0", "evals": "present", "history": ["1.0.0 2026-10-07 ported from live, genericized; evals new"]},
+    "diagnosing-bugs":                {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3 (generic upstream)"]},
+    "graft":                          {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]},
+    "grill-me":                       {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]},
+    "grilling":                       {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]},
+    "handoff":                        {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]},
+    "karpathy-guidelines":            {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]},
+    "pr-unblock":                     {"version": "1.0.0", "evals": "present", "history": ["1.0.0 2026-10-07 ported from live, genericized (CI classes now config-driven)"]},
+    "research":                       {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]},
+    "sprint-spec-check":              {"version": "1.0.0", "evals": "present", "history": ["1.0.0 2026-10-07 ported from live, genericized"]},
+    "ticket-triage":                  {"version": "1.0.0", "evals": "present", "history": ["1.0.0 2026-10-07 ported from live, genericized; scripts env/config-driven; evals new"]},
+    "to-questionnaire":               {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]},
+    "verification-before-completion": {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]},
+    "verify-premises":                {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]},
+    "writing-for-agents":             {"version": "1.0.0", "evals": "todo",    "history": ["1.0.0 2026-10-01 P3"]}
+  },
+  "not_bundled": {
+    "bug-inbox": "company process (who counts as 'mine', which reporters always count) — private layer; generic ticket sweep logic lives in dispatch/record.py",
+    "dispatch": "the engine dir dispatch/ IS the skill (dispatch/SKILL.md); install by symlinking ~/.claude/skills/dispatch",
+    "synced": "claude.ai-managed synced skills, not authored here"
+  }
+}

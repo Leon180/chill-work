@@ -187,7 +187,8 @@ case "${1:-}" in
   # capacity.py 與 inbox.py。路徑可用 CAT_PANEL 覆寫。
   # 唯讀 + 封閉動作集合，只綁 127.0.0.1。
   # 輸入沿用 Claude Code 自己的框——點一隻貓就在終端機開 `claude attach`。
-  --panel)   python3 "${CAT_PANEL:-$HOME/chill-work}/panel.py"; exit $? ;;
+  # 預設＝同一個 repo 的 panel/（SKILL_DIR 是指向 repo 內 dispatch/ 的 symlink 時，.. 依實體路徑解析）
+  --panel)   python3 "${CAT_PANEL:-$SKILL_DIR/../panel}/panel.py"; exit $? ;;
   # 送訊息給 worker。**這是 orchestrator → worker 唯一走得通的路。**
   # `mcp__ccd_session_mgmt__send_message` 對 --bg session 兩種 id 都回 not found
   # （2026-09-06 實測），但檔案寫得進去，而 worker 自己的 Stop hook 會遞給它。

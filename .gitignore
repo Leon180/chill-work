@@ -30,3 +30,16 @@ dist/
 
 # agent worktrees created inside this repo
 .claude/worktrees/
+
+# cutover-safe: private files of an existing install that may sit next to the engine
+# once ~/orchestrator and ~/.claude/skills/dispatch point here (docs/PHASE1-SYNC.md §4)
+**/HANDOFF*.md
+**/*.pre-*
+orchestrator/prompts/*
+!orchestrator/prompts/review-common.md
+orchestrator/backups/
+orchestrator/state/
+orchestrator/graft/
+dispatch/fixtures/board-*.json
+**/com.leon.*.plist
+panel/*.out

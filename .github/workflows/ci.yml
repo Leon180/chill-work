@@ -58,7 +58,8 @@ jobs:
         working-directory: dispatch
         run: |
           set -euo pipefail
-          for t in test_k2.py test_k2b.py test_next_action.py test_wake_stuck.py test_regression.py; do
+          for t in test_k2.py test_k2b.py test_next_action.py test_wake_stuck.py test_regression.py \
+                   test_config.py test_instances.py test_settings_overlay.py clickup_watch/test_mirror.py; do
             echo "::group::$t"; python3 "$t"; echo "::endgroup::"
           done
       - name: orchestrator
@@ -67,6 +68,46 @@ jobs:
           set -euo pipefail
           python3 test_k2_orch.py
           python3 -m unittest discover -s . -p 'test_v2.py'
+          python3 -m unittest discover -s . -p 'test_orch_instance.py'
+          bash test_watchdog.sh
+      - name: hooks
+        working-directory: hooks
+        run: |
+          set -euo pipefail
+          for t in *.test.sh; do echo "::group::$t"; bash "$t"; echo "::endgroup::"; done
+      - name: radar / skills / tools
+        run: |
+          set -euo pipefail
+          (cd radar && python3 test_radar.py)
+          python3 skills/test_skills.py
+          python3 tools/test_scrub_scan.py
+          # 只跑內建規則（私有規則檔不在 CI 上）：守住路徑／email／內網 IP／工單號
+          python3 tools/scrub_scan.py
+
+  hwmon-tests:
+    # hwmon 讀 macOS 的 vm_stat／memory_pressure／pmset；只在 macOS 上有意義
+    name: hwmon (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: orchestrator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Seed config from templates
+        working-directory: .
+        run: |
+          cp dispatch/config.example.json dispatch/config.json
+          cp orchestrator/config.example.json orchestrator/config.json
+      - name: hwmon
+        run: |
+          set -euo pipefail
+          for t in test_hwmon.py test_hwmon_gate.py test_hwmon_swap_disabled.py; do
+            echo "::group::$t"; python3 -m unittest discover -s . -p "$t"; echo "::endgroup::"
+          done
       # test_k2b.py (above) now passes 27/27: the P2 scrub had named the panel repo
       # inconsistently (next_action.PANEL_REPO=chill-work vs verify_rules.LOCAL_MERGE_REPOS
       # =example-panel); fixed by re-pointing LOCAL_MERGE_REPOS at example-org/chill-work.

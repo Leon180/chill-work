@@ -1,0 +1,29 @@
+{
+  "_comment": "hwmon 與 dispatch capacity patch 共用。改門檻只改這裡。HWMON_CONFIG 環境變數可覆寫路徑。",
+  "interval_s": 60,
+  "state_dir": "~/orchestrator/state/hwmon",
+  "log_max_bytes": 5000000,
+  "log_keep": 5,
+  "thresholds": {
+    "swap_pct": null,
+    "load_ratio": 1.5,
+    "load_consecutive": 5,
+    "pressure_level_block": 2,
+    "thermal_speed_limit_below": null
+  },
+  "debounce_s": 1800,
+  "notify": {
+    "instances_file": "~/.claude/orch-instances.json",
+    "jobs_dir": "~/.claude/jobs",
+    "dispatch_dir": "~/.claude/skills/dispatch"
+  },
+  "interrupt_patterns": [
+    "went to sleep"
+  ],
+  "interrupt_lookback_s": 300,
+  "caffeinate": {
+    "enabled": true,
+    "worker_check_every_s": 60
+  },
+  "_comment_thresholds": "swap_pct=null 停用 swap 判斷（macOS swap 不主動回收，靜態百分比會長期誤擋）；改以 memory pressure 為準，level 2=warn 即擋（1 normal／2 warn／4 critical）。2026-10-05 Leon。"
+}

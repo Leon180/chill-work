@@ -1,0 +1,41 @@
+2026-10-05 15:03:15 +0800
+Assertion status system-wide:
+   BackgroundTask                 0
+   ApplePushServiceTask           0
+   UserIsActive                   1
+   PreventUserIdleDisplaySleep    0
+   SoftwareUpdateTask             0
+   PreventSystemSleep             0
+   ExternalMedia                  0
+   PreventUserIdleSystemSleep     1
+   NetworkClientActive            0
+Listed by owning process:
+   pid 338(powerd): [0x0007eae5000199f8] 02:49:00 PreventUserIdleSystemSleep named: "Powerd - Prevent sleep while display is on"
+   pid 572(mds_stores): [0x0008127f000ba25d] 00:00:02 BackgroundTask named: "com.apple.metadata.mds_stores.power"
+   pid 58395(caffeinate): [0x000812780001a25a] 00:00:09 PreventUserIdleSystemSleep named: "caffeinate command-line tool"
+	Details: caffeinate asserting for 300 secs
+	Localized=THE CAFFEINATE TOOL IS PREVENTING SLEEP.
+	Timeout will fire in 290 secs Action=TimeoutActionRelease
+   pid 58202(caffeinate): [0x000812660001a253] 00:00:27 PreventUserIdleSystemSleep named: "caffeinate command-line tool"
+	Details: caffeinate asserting for 300 secs
+	Localized=THE CAFFEINATE TOOL IS PREVENTING SLEEP.
+	Timeout will fire in 273 secs Action=TimeoutActionRelease
+   pid 56864(caffeinate): [0x000812220001a24c] 00:01:35 PreventUserIdleSystemSleep named: "caffeinate command-line tool"
+	Details: caffeinate asserting for 300 secs
+	Localized=THE CAFFEINATE TOOL IS PREVENTING SLEEP.
+	Timeout will fire in 205 secs Action=TimeoutActionRelease
+   pid 635(Google Chrome): [0x000812210001a24b] 00:01:36 NoIdleSleepAssertion named: "WebRTC has active PeerConnections"
+   pid 397(WindowServer): [0x0007f34d00099b4f] 00:00:00 UserIsActive named: "com.apple.iohideventsystem.queue.tickle serviceID:100000c9e service:AppleMultitouchDevice product:Apple Internal Keyboard / Trackpad eventType:11"
+	Timeout will fire in 10800 secs Action=TimeoutActionRelease
+   pid 626(sharingd): [0x000811fe0001a1e4] 00:02:11 PreventUserIdleSystemSleep named: "Handoff"
+   pid 406(coreaudiod): [0x0008122200018223] 00:01:35 PreventUserIdleSystemSleep named: "com.apple.audio.BuiltInMicrophoneDevice.context.preventuseridlesleep"
+	Created for PID: 1568.
+	Resources: audio-in BuiltInMicrophoneDevice
+   pid 731(useractivityd): [0x000812800001a25e] 00:00:01 PreventUserIdleSystemSleep named: "BTLEAdvertisement.CF60F7D2-9F7A-46D6-8B9A-83F9751F55D0"
+	Timeout will fire in 59 secs Action=TimeoutActionTurnOff
+   pid 58434(caffeinate): [0x0008127a0001a25c] 00:00:07 PreventUserIdleSystemSleep named: "caffeinate command-line tool"
+	Details: caffeinate asserting for 300 secs
+	Localized=THE CAFFEINATE TOOL IS PREVENTING SLEEP.
+	Timeout will fire in 293 secs Action=TimeoutActionRelease
+Kernel Assertions: 0x100=MAGICWAKE
+   id=562  level=255 0x100=MAGICWAKE creat=  mod= description=en0 owner=IOSkywalkNetworkBSDClient

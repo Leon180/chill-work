@@ -1,0 +1,8 @@
+2026-10-05 09:53:36 +0800 DarkWake            	DarkWake from Deep Idle [CDNP] : due to NUB.SPMI0.SW3 nub-spmi0.0x02 rtc/SleepService Using BATT (Charge:15%) 2 secs
+2026-10-05 09:53:38 +0800 Sleep               	Entering Sleep state due to 'Sleep Service Back to Sleep':TCPKeepAlive=active Using Batt (Charge:15%) 631 secs
+2026-10-05 09:53:41 +0800 Wake Requests       	[process=dasd request=SleepService deltaSecs=1017 wakeAt=2026-10-05 10:10:38 info="com.apple.dasd:501:com.apple.searchd.heartbeat"]
+2026-10-05 10:21:17 +0800 DarkWake            	DarkWake from Deep Idle [CDNP] : due to NUB.SPMI0.SW3 nub-spmi0.0x02 rtc/SleepService Using BATT (Charge:15%) 2 secs
+2026-10-05 10:21:19 +0800 Sleep               	Entering Sleep state due to 'Sleep Service Back to Sleep':TCPKeepAlive=active Using Batt (Charge:15%) 868 secs
+2026-10-05 10:21:22 +0800 Wake Requests       	[*process=dasd request=SleepService deltaSecs=920 wakeAt=2026-10-05 10:36:42 info="com.apple.dasd:501:com.apple.searchd.heartbeat"]
+2026-10-05 10:35:47 +0800 Wake                	Wake from Deep Idle [CDNVA] : due to smc.sysState.Wake(0x70070000) lid SMC.OutboxNotEmpty RTP.multi-touch/HID Activity Using BATT (Charge:15%)
+2026-10-05 12:41:40 +0800 Assertions          	PID 635(Google Chrome) Released NoDisplaySleepAssertion "Video Wake Lock" 00:00:00  id:0x0x500009b27 [System: PrevIdle DeclUser IntPrevDisp kDisp]

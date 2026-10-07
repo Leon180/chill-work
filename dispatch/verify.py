@@ -69,9 +69,26 @@ def _git(*args, cwd=REPO, timeout=60):
 
 # ── 述詞。每個回 (通過?, 說明)。說明要能讓人自己重跑，不是只寫 pass/fail ──
 
+def _pr_repo(c):
+    """PR 在哪個 repo：claim 給了就用；沒給就問 worker worktree（_cwd）的 origin。
+
+    2026-10-02 提案①：原本沒給 repo 一律查預設 repo，派到別的 repo 的 4 支 worker
+    被查成預設 repo 多年前同號的 PR → 判不符隔離，實際那 4 支 PR 都是 OPEN。
+    派到預設 repo 的 worktree，origin 就是預設 repo，行為不變。
+    兩者都問不到 → None，呼叫端回「驗不動」，**不再猜預設 repo**。
+    """
+    if c.get("repo"):
+        return c["repo"]
+    rc, url, _ = _git("config", "--get", "remote.origin.url", cwd=c.get("_cwd") or REPO)
+    return verify_rules.repo_of(url) if rc == 0 else None
+
+
 def c_pr_state(c):
     """PR 的實際狀態。這是最常被宣稱、也最容易過期的一種。"""
-    rc, out, err = _run("gh", "pr", "view", str(c["pr"]), "--repo", c.get("repo", "example-org/example-repo"),
+    repo = _pr_repo(c)
+    if not repo:
+        return None, f"PR #{c['pr']} 不知道在哪個 repo（claim 沒寫 repo、worktree 也讀不到 origin）"
+    rc, out, err = _run("gh", "pr", "view", str(c["pr"]), "--repo", repo,
                    "--json", "state,mergedAt", "-q", ".state + \" \" + (.mergedAt // \"\")", retry=2)
     if rc != 0:
         return None, f"查不到 PR #{c['pr']}（rc={rc}）：{(err or out)[:110]}"
@@ -97,8 +114,10 @@ def c_blob_equal(c):
 
 
 def c_checks_green(c):
-    rc, out, err = _run("gh", "pr", "checks", str(c["pr"]),
-                        "--repo", c.get("repo", "example-org/example-repo"), retry=2)
+    repo = _pr_repo(c)
+    if not repo:
+        return None, f"PR #{c['pr']} 不知道在哪個 repo（claim 沒寫 repo、worktree 也讀不到 origin）"
+    rc, out, err = _run("gh", "pr", "checks", str(c["pr"]), "--repo", repo, retry=2)
     # ⚠️ `gh pr checks` 在**有 check 失敗時回 rc=1**，那是資料不是錯誤。
     # 第一版把 rc≠0 一律當「查不到」→ 一支 CI 紅掉的 PR 會被報成「驗不動」而不是「不符」，
     # 正好在最該出聲的時候沉默（2026-09-06 被反例抓到）。

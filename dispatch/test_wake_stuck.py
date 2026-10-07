@@ -63,8 +63,18 @@ def _write(path, text, mode=None):
         os.chmod(path, mode)
 
 
-def ps_line(pid, ppid, cpu, start=START):
-    return f"{pid:5d} {ppid:5d} {start}  {cpu:5.1f}\n"
+def ps_line(pid, ppid, cpu, start=START, comm=""):
+    return f"{pid:5d} {ppid:5d} {start}  {cpu:5.1f}" + (f" {comm}" if comm else "") + "\n"
+
+
+def tool_use(tid, name):
+    return json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": tid, "name": name, "input": {}}]}})
+
+
+def tool_result(tid):
+    return json.dumps({"type": "user", "message": {"content": [
+        {"type": "tool_result", "tool_use_id": tid, "content": "ok"}]}})
 
 
 class World:
@@ -109,10 +119,24 @@ class World:
         self.ps(ps_line(1, 0, 3.0) + ps_line(OTHER_PID, 1, 90.0) + ps_line(ROOT_PID, 1, 0.0)
                 + ps_line(CHILD_PID, ROOT_PID, 0.0))
 
-    def _aged(self, path, age_s):
-        _write(path, '{"type":"assistant"}\n')
+    def _aged(self, path, age_s, text='{"type":"assistant"}\n'):
+        _write(path, text)
         then = time.time() - age_s
         os.utime(path, (then, then))
+
+    def transcript(self, lines, idle_s=1200, uuid=UUID):
+        """以指定內容覆寫主 transcript（測「最後一個 tool_use 有沒有結果」）。"""
+        path = os.path.join(self.home, ".claude", "projects", "-wt", uuid + ".jsonl")
+        self._aged(path, idle_s, "".join(line + "\n" for line in lines))
+
+    def intent(self, sid, dispatched_by, v2_settings=True):
+        _write(os.path.join(self.home, ".claude", "dispatch-intent.json"),
+               json.dumps({sid: {"slug": "t", "dispatched_by": dispatched_by}}))
+        if v2_settings:
+            _write(os.path.join(self.home, "orchestrator", "worker-settings.json"), json.dumps(SETTINGS))
+
+    def resume_line(self):
+        return next((l for l in self.log("claude.log").splitlines() if "--resume" in l), "")
 
     def ps(self, *snapshots):
         for i, text in enumerate(snapshots, 1):
@@ -312,6 +336,69 @@ def _(w):
     assert w.log("sleep.log") == "" and w.log("ps.count") == ""
 
 
+SHELL_PID = 6000
+
+
+def _busy_root(shell=False, root_cpu=1.6):
+    """2026-10-01 f2f6b202 實測的樣子：root 閒置也有 1.6%，MCP 子行程 0%。"""
+    text = (ps_line(1, 0, 3.0) + ps_line(OTHER_PID, 1, 90.0)
+            + ps_line(ROOT_PID, 1, root_cpu, comm="claude")
+            + ps_line(CHILD_PID, ROOT_PID, 0.0, comm="node"))
+    return text + (ps_line(SHELL_PID, ROOT_PID, 0.0, comm="/bin/zsh") if shell else "")
+
+
+@case("9 卡在權限提示：最後的 Write 沒結果、沒 shell、root CPU 1.6% → 放行")
+def _(w):
+    w.transcript([tool_use("t1", "Write")])
+    w.ps(_busy_root(), _busy_root())
+    w.run()
+    _allowed(w)
+    assert "卡在權限提示" in w.out and "Write" in w.out, w.out
+
+
+@case("9b Bash 沒結果但有 shell 子行程（指令真的在跑）→ 照 CPU 規則拒絕")
+def _(w):
+    w.transcript([tool_use("t1", "Bash")])
+    w.ps(_busy_root(shell=True), _busy_root(shell=True))
+    w.run()
+    _refused(w, "行程樹 CPU 1.6%")
+
+
+@case("9c 最後的 tool_use 已有結果（不是等提示）→ 照 CPU 規則拒絕")
+def _(w):
+    w.transcript([tool_use("t1", "Write"), tool_result("t1")])
+    w.ps(_busy_root(), _busy_root())
+    w.run()
+    _refused(w, "行程樹 CPU 1.6%")
+
+
+@case("9d Bash 沒結果、沒 shell、root CPU 2% → 放行（等 make wire 的提示）")
+def _(w):
+    w.transcript([tool_use("t0", "Read"), tool_result("t0"), tool_use("t1", "Bash")])
+    w.ps(_busy_root(root_cpu=2.0), _busy_root(root_cpu=2.0))
+    w.run()
+    _allowed(w)
+    assert "Bash" in w.out, w.out
+
+
+@case("9e 等提示但只閒置 3 分 → 閒置規則先擋，拒絕")
+def _(w):
+    w.transcript([tool_use("t1", "Write")], idle_s=180)
+    w.run()
+    _refused(w, "transcript 最後動靜 3 分鐘前")
+
+
+@case("10 叫回的 resume 不得帶任何旗標（帶了 CLI 會開複本而非接回；2026-10-01 實際分岔 3 次）")
+def _(w):
+    w.session(SID, UUID, "stopped", idle_s=5)
+    w.run()
+    line = w.resume_line()
+    assert w.rc == 0, f"rc={w.rc}\n{w.out}"
+    assert line.startswith(f"--bg --resume {UUID} "), f"resume 前後多了旗標：{line!r}"
+    for flag in ("--settings", "--permission-mode", "--remote-control", "--add-dir"):
+        assert flag not in line, f"resume 帶了 {flag}：{line!r}"
+
+
 def run_cases(sources, only=None, quiet=False):
     failed = []
     for name, fn in CASES:
@@ -355,6 +442,15 @@ MUTATIONS = [
      'python3 wake_stuck.py guard-orchestrator "$_id" || exit 2', ":", {"7", "7b"}),
     ("working 回到一律放行", "dispatch.sh",
      'if ! python3 wake_stuck.py check "$_id" "$_uuid"; then', "if false; then", {"2"}),
+    ("不看等提示（回到只看 CPU）", "wake_stuck.py",
+     "    if pending and not shell_running:", "    if False:", {"9", "9d"}),
+    ("不看 shell 子行程", "wake_stuck.py",
+     "    shell_running = any(shell for _, _, _, shell in samples)", "    shell_running = False", {"9b"}),
+    ("tool_result 不銷帳", "wake_stuck.py",
+     'open_calls = {k: v for k, v in open_calls.items() if k != block.get("tool_use_id")}', "pass", {"9c"}),
+    ("resume 又被加回旗標", "dispatch.sh",
+     '_out=$(env -C "$_cwd" claude --bg --resume "$_uuid"',
+     '_out=$(env -C "$_cwd" claude --bg --settings "$SETTINGS" --resume "$_uuid"', {"10"}),
 ]
 
 

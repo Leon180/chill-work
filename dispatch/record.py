@@ -105,7 +105,7 @@ def _comment_signals(ticket, me="Leon Li"):
         "qa_verified": qa_verified,                     # 你的規則靠這個
         "last_comment_by": (comments[0].get("user") or {}).get("username") if comments else None,
         # 只判斷得出「對方在你之後留言」——判斷不出那是提問還是回報。
-        # 實測 86eyktdrg：Max 最後說「已經修正」，是回報不是問題，
+        # 實測 TICKET-1：a teammate 最後說「已經修正」，是回報不是問題，
         # 卻被舊的 waiting_on_me 標成「在等你回」。所以改成中性命名，
         # 並且**一定要把對方原話印出來**讓人自己判斷。
         "replied_after_me": bool(last_by_other and (not last_by_me

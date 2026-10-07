@@ -22,6 +22,11 @@
    找不到驗得過的 root ＝行程已不在 ＝成立。
 3. 讀得到：transcript 存在、ps 成功、sessions 登記讀得了。任一讀不到 ＝ 不放行，不猜。
 
+例外（2026-10-01 Leon 核可決策 53637716e9c4）：條件 1、3 成立，且 transcript 最後有一個
+**沒有結果的 tool_use**、行程樹子孫**沒有 shell 行程**（沒有指令在跑）→ 判定卡在權限提示，
+放行，不看條件 2 的 CPU——等提示時 root 自己閒置也會取樣到 1～5%（f2f6b202 實測 1.6%）。
+有 shell 子行程（例如長跑的 go test）時照舊走條件 2。
+
 不提供強制旗標。
 """
 import glob
@@ -44,11 +49,14 @@ PROJECTS_DIR = os.path.join(HOME, ".claude", "projects")
 ORCH_REGISTRY = os.path.join(HOME, ".claude", "dispatch-orchestrators")
 SUBAGENT_DIR = "subagents"
 
-PS_ARGS = ["ps", "-Ao", "pid=,ppid=,lstart=,pcpu="]
+PS_ARGS = ["ps", "-Ao", "pid=,ppid=,lstart=,pcpu=,comm="]
 _PS_LINE = re.compile(
     r"^\s*(\d+)\s+(\d+)\s+"
     r"([A-Z][a-z]{2}\s+[A-Z][a-z]{2}\s+\d{1,2}\s+\d\d:\d\d:\d\d\s+\d{4})\s+"
-    r"(\d+(?:\.\d+)?)\s*$")
+    r"(\d+(?:\.\d+)?)(?:\s+(\S.*?))?\s*$")
+# Bash 工具的指令都跑在這類子行程裡；子孫有 shell ＝有指令在跑，沒有＝沒在跑任何指令。
+SHELLS = frozenset({"zsh", "bash", "sh"})
+TRANSCRIPT_TAIL_BYTES = 2_000_000
 
 REFUSE = "❌ 拒絕：它正在工作，"
 
@@ -109,6 +117,37 @@ def newest_mtime(path):
     return newest
 
 
+def pending_tool(path):
+    """transcript 最後一個「發出但沒有 tool_result」的工具名稱；沒有或讀不到 → ""。
+
+    2026-10-01：卡在權限提示的 worker，transcript 的最後一筆就是一個沒有結果的 tool_use
+    （f2f6b202 停在 Write、aa7259aa 停在 git switch、771bba8d 停在 make wire）。
+    """
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(0, os.SEEK_END)
+            handle.seek(max(0, handle.tell() - TRANSCRIPT_TAIL_BYTES))
+            lines = handle.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return ""
+    open_calls = {}
+    for line in lines:
+        try:
+            content = json.loads(line).get("message", {}).get("content")
+        except (ValueError, AttributeError):
+            continue          # 尾端截斷的第一行、或非物件列
+        if not isinstance(content, list):
+            continue
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "tool_use":
+                open_calls = {**open_calls, block.get("id"): block.get("name") or "?"}
+            elif block.get("type") == "tool_result":
+                open_calls = {k: v for k, v in open_calls.items() if k != block.get("tool_use_id")}
+    return list(open_calls.values())[-1] if open_calls else ""
+
+
 # ── 條件 2：行程樹 CPU ────────────────────────────────────────
 def parse_ps(text):
     procs = {}
@@ -116,7 +155,7 @@ def parse_ps(text):
         m = _PS_LINE.match(line)
         if m:
             procs[int(m.group(1))] = {"ppid": int(m.group(2)), "start": " ".join(m.group(3).split()),
-                                      "cpu": float(m.group(4))}
+                                      "cpu": float(m.group(4)), "comm": m.group(5) or ""}
     return procs
 
 
@@ -164,8 +203,25 @@ def tree_cpu(procs, root):
     return total
 
 
+def tree_has_shell(procs, root):
+    """root 的子孫（不含 root）裡有沒有 shell 行程——Bash 工具的指令正在跑的訊號。"""
+    kids = {}
+    for pid, p in procs.items():
+        kids.setdefault(p["ppid"], []).append(pid)
+    stack, seen = [k for k in kids.get(root, ()) if k != root], set()
+    while stack:
+        pid = stack.pop()
+        if pid in seen or pid not in procs:
+            continue
+        seen.add(pid)
+        if os.path.basename(procs[pid]["comm"].split()[0] if procs[pid]["comm"] else "").lstrip("-") in SHELLS:
+            return True
+        stack.extend(child for child in kids.get(pid, ()) if child != pid)
+    return False
+
+
 def sample_once(records, snapshot):
-    """→ (cpu 總和, 驗得過的 root 列表, 對不上的 PID 列表)；ps 失敗 → None。"""
+    """→ (cpu 總和, 驗得過的 root 列表, 對不上的 PID 列表, 子孫有 shell?)；ps 失敗 → None。"""
     procs = snapshot()
     if procs is None:
         return None
@@ -175,7 +231,8 @@ def sample_once(records, snapshot):
         if proc is None:
             continue
         (roots if proc["start"] == start else reused).append(pid)
-    return sum(tree_cpu(procs, r) for r in roots), roots, reused
+    return (sum(tree_cpu(procs, r) for r in roots), roots, reused,
+            any(tree_has_shell(procs, r) for r in roots))
 
 
 # ── 判定 ─────────────────────────────────────────────────────
@@ -222,23 +279,36 @@ def check(sid, uuid, now=None, snapshot=ps_snapshot, sleep=time.sleep):
         if got is None:
             return False, [REFUSE + "讀不到行程表（ps 失敗），無法判定是否停住。"]
         samples.append(got)
-    return _verdict(idle, idle_min, cpu_max, samples)
+    return _verdict(idle, idle_min, cpu_max, samples, pending_tool(path))
 
 
-def _verdict(idle, idle_min, cpu_max, samples):
-    cpus = "／".join(f"{cpu:.1f}%" for cpu, _, _ in samples)
-    roots = sorted({r for _, rs, _ in samples for r in rs})
-    reused = sorted({r for _, _, rs in samples for r in rs} - set(roots))
-    if any(cpu >= cpu_max for cpu, _, _ in samples):
-        return False, [REFUSE + f"行程樹 CPU {cpus}（門檻 {cpu_max:g}）。"]
-    root_note = (f"root PID {', '.join(map(str, roots))} 在" if roots
-                 else "root PID 不在（行程已結束）")
+def _root_note(samples):
+    roots = sorted({r for _, rs, _, _ in samples for r in rs})
+    reused = sorted({r for _, _, rs, _ in samples for r in rs} - set(roots))
+    note = (f"root PID {', '.join(map(str, roots))} 在" if roots
+            else "root PID 不在（行程已結束）")
     if reused:
-        root_note += f"；登記的 PID {', '.join(map(str, reused))} procStart 對不上（PID 重用），不當成它"
+        note += f"；登記的 PID {', '.join(map(str, reused))} procStart 對不上（PID 重用），不當成它"
+    return note
+
+
+def _verdict(idle, idle_min, cpu_max, samples, pending=""):
+    cpus = "／".join(f"{cpu:.1f}%" for cpu, _, _, _ in samples)
+    shell_running = any(shell for _, _, _, shell in samples)
+    # 等權限提示：有沒結果的 tool_use、且沒有任何 shell 子行程在跑指令。這時 root 自己的
+    # CPU（閒置也會取樣到 1～5%）不代表在工作，不拿來擋（2026-10-01 f2f6b202 被擋兩次）。
+    if pending and not shell_running:
+        return True, ["⚠️ state=working 但判定卡在權限提示，放行：",
+                      f"   transcript 閒置 {_dur(idle)}（門檻 {_dur(idle_min)}）",
+                      f"   最後一個工具呼叫 {pending} 沒有結果，且沒有 shell 子行程在跑指令",
+                      f"   行程樹 CPU {cpus}（不採計：等提示時 root 本身也有 CPU）",
+                      f"   {_root_note(samples)}"]
+    if any(cpu >= cpu_max for cpu, _, _, _ in samples):
+        return False, [REFUSE + f"行程樹 CPU {cpus}（門檻 {cpu_max:g}）。"]
     return True, ["⚠️ state=working 但判定已停住，放行：",
                   f"   transcript 閒置 {_dur(idle)}（門檻 {_dur(idle_min)}）",
                   f"   行程樹 CPU {cpus}（門檻 {cpu_max:g}，取樣 {len(samples)} 次）",
-                  f"   {root_note}"]
+                  f"   {_root_note(samples)}"]
 
 
 def main(argv):

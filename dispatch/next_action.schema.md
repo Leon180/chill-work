@@ -15,10 +15,10 @@
   "version": 1,
   "actions": [
     {"action": "push",    "repo": "example-org/example-repo",
-     "branch": "fix/LeonLi/CU-86eytyhj8-fee-rounding",
+     "branch": "fix/LeonLi/TICKET-1-fee-rounding",
      "head_sha": "<40 位小寫 hex>", "claims_ref": "CLAIMS.jsonl"},
     {"action": "open_pr", "repo": "example-org/example-repo",
-     "branch": "fix/LeonLi/CU-86eytyhj8-fee-rounding", "base": "develop",
+     "branch": "fix/LeonLi/TICKET-1-fee-rounding", "base": "develop",
      "head_sha": "<同上>", "claims_ref": "CLAIMS.jsonl"}
   ],
   "summary": "修 fee 四捨五入；測試 12/12（只顯示，不參與判定、不執行）"

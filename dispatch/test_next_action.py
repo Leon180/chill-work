@@ -19,7 +19,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 JID = "ab12cd34"
 EMAIL = "leon@example.com"
-BRANCH = "fix/LeonLi/CU-86test-rounding"
+BRANCH = "fix/LeonLi/TICKET-1-rounding"
 TRIP_URL = "git@github.com:example-org/example-repo.git"
 PANEL_URL = "git@github.com:example-org/chill-work.git"
 

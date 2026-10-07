@@ -97,17 +97,18 @@
 **一行一個 JSON**，把你報告裡「用來說服人的依據」列成機器可查的形式：
 
 ```jsonl
-{"kind":"pr_state","pr":7035,"state":"MERGED","why":"我那輪的修正隨它進去了"}
+{"kind":"pr_state","pr":7035,"repo":"example-org/example-repo","state":"MERGED","why":"我那輪的修正隨它進去了"}
 {"kind":"blob_equal","a":"origin/main:path/x_test.go","b":"HEAD:path/x_test.go","why":"內容已進 main"}
 {"kind":"no_unpushed","path":"/abs/你的worktree","why":"沒有東西只存在本機"}
 {"kind":"clean_worktree","path":"/abs/你的worktree"}
-{"kind":"checks_green","pr":7137}
+{"kind":"checks_green","pr":7137,"repo":"example-org/example-repo"}
 {"kind":"file_exists","path":"/abs/報告.md","min_bytes":2000}
 {"kind":"commit_on_remote","sha":"abc1234"}
 {"kind":"grep_absent","path":"/abs/dir","pattern":"TODO-我留下的暫時碼"}
 ```
 
 **述詞只有這八個**（封閉集合，資料不能帶指令）。`why` 給人看，不參與判定。
+`pr_state`／`checks_green` 請寫 `repo`（`owner/name`）；沒寫時以你 worktree 的 origin 為準，讀不到就判「驗不動」。
 
 規矩：
 
@@ -175,7 +176,7 @@
       gh api "repos/example-org/backend-wiki/contents/1-getting-started/git-workflow.md" --jq '.content' | base64 -d
 
   反推之所以不可靠，不是因為你不夠仔細：**遠端現存分支裡就有違反規則的實例**
-  （`hotfix/Max-Hsu/**` 數支），照著抄必然抄錯。
+  （`hotfix/teammate/**` 數支），照著抄必然抄錯。
 - **`hotfix/**` 是保留前綴，一律改用 `fix/**`。** wiki §4 原文：「切勿使用 `hotfix/**`
   命名個別修復分支，會觸發 CI/CD」——`hotfix/vX.Y.Z` 是釋出**基底**分支，
   `release-please.yml` 與 `release-candidate.yml` 都監聽 `hotfix/**`。
@@ -223,6 +224,20 @@
   （`sqlmap.Get("hk_delete_upload_file_temp")`），程式碼裡除了表名沒有任何線索。
   2026-09-07 因此下過「應用程式從不刪這張表」的錯誤結論並貼上 ClickUp。
   下「從來沒有 / 不可能」這類全稱命題前，至少換一種找法再找一次。
+
+## 新增的函式／物件照專案規範寫
+
+（2026-10-02 決策：只限新增碼。）**只適用於這次新增的** function／method／struct／repository／service；既有程式碼不要求順手遷移，除非任務就是它。
+
+- 動工前讀專案的開發規範（專案根目錄的 `AGENTS.md`／`CLAUDE.md` 指到的 guide skill 與其 references）。
+  **規範優先於鄰近程式碼**：新舊模式混用的 repo 裡，照最近的程式碼抄多半抄到舊模式。
+- 規範裡指定的「新寫法」（例如交易機制、資料存取介面）一律照新寫法；同一條呼叫鏈不混用新舊兩種機制。
+- 新增 repository／helper 前先搜既有實作（code graph 工具、`git grep`），報告寫「重用評估」：
+  找到哪些、為何重用或不重用（例如只掛在舊模式的物件上）。
+- 鄰近舊碼與規範衝突時照規範，報告註明那段是舊模式。
+
+> 各專案的具體規則（哪個 guide、哪些是新／舊模式）屬**私有設定層**：寫在本機的
+> `worker-contract.local.md`（gitignore），由派工工具附加在本契約之後。見 `docs/PHASE1-SYNC.md`。
 
 ## 指令與寫檔方式（避免卡在權限提示）
 

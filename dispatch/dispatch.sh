@@ -94,6 +94,8 @@ _canon_dir() {
 _compose_prompt() {   # prompt_file -> stdout
   [ -f "$CONTRACT" ] || { echo "worker-contract.md 不存在，拒絕派發。" >&2; return 1; }
   cat "$1"; printf '\n\n'; cat "$CONTRACT"
+  # 私有設定層（gitignore）：專案專屬的寫碼規則等，附在通用契約之後。沒有就不附。
+  if [ -f "${CONTRACT%.md}.local.md" ]; then printf '\n\n'; cat "${CONTRACT%.md}.local.md"; fi
 }
 
 # K-2 ②：收工自動 verify 的 Stop hook 不在 settings 裡，派出去的 worker 收工時就沒人驗——拒派。
@@ -146,6 +148,13 @@ inbox.record_intent(sys.argv[1], json.loads(sys.argv[2]))" "$sid" "$INTENT_JSON"
     python3 -c "
 import sys; sys.path.insert(0,'$SKILL_DIR')
 import relabel; relabel.label(sys.argv[1])" "$sid" >/dev/null 2>&1
+  fi
+  # 多實例：標記這支 worker 屬於哪個 orchestrator 實例（jobs/<id>/orch-instance）。
+  # 實例＝ORCH_INSTANCE，否則看呼叫者自己（$CLAUDE_JOB_DIR）登記在哪個實例，都沒有就 work。
+  # 失敗不擋派發（worker 已經起來了），但要看得見：沒標記的會被歸到 work 的面板。
+  if [ -n "$sid" ]; then
+    python3 instances.py tag "$sid" >/dev/null \
+      || echo "⚠️ 實例標記失敗：${sid}（面板會把它歸到 work）。補標：python3 $SKILL_DIR/instances.py tag ${sid} <實例>" >&2
   fi
   # 保證 orchestrator 有資源：把漏在 nice 0 的 bg 行程補到 nice 5。
   # runtime 本來就把多數 bg 行程起在 nice 5，這只是補漏網的。
@@ -265,6 +274,9 @@ for x in json.load(sys.stdin):
     # ~/.claude/sessions/ 登記、pgrep 全都不變——**沒有可輪詢的訊號**，只能固定等。
     # 立即接 2 次分岔 1 次；隔 ~2s 成功 1 次；隔 11s 成功。取 12s，下面的分岔檢查兜底。
     [ "$_state" != "stopped" ] && sleep 12
+    # ⚠️ resume 不可加任何旗標（--settings、--permission-mode…）：加了 CLI 會開複本而不是接回原 session。
+    # bg session 會沿用自己的 saved options（含派發時的 settings 與 --remote-control）。
+    # 2026-10-01 加了 --settings／--permission-mode 後連續 3 次分岔，已撤回（memory dispatch-workers-remote-control）。
     _out=$(env -C "$_cwd" claude --bg --resume "$_uuid" "$(cat "$_msg")" < /dev/null 2>&1 \
       | grep -v 'Permission allow rule')
     # id 夾在 ANSI 色碼裡（backgrounded · ESC[36m64dfe5b1ESC[39m）；BSD sed 不認 \x1b，用 perl 剝。
@@ -328,7 +340,7 @@ sys.exit(0 if ok else 1)" "${2:?缺 slug}" "${3:-}"
     # K-2 ①：沒有 intent.expect 的（本修正之前排進來的）不派，跳過並列出，不刪。
     NEXT=$(python3 -c "
 import capacity, json, sys
-q = capacity.queued()
+q = capacity.queued(capacity._current_instance())   # 多實例：只放自己實例排的
 ok = [x for x in q if ((x.get('intent') or {}).get('expect'))]
 for x in q:
     if x not in ok:
@@ -433,5 +445,5 @@ capacity.enqueue(sys.argv[1], sys.argv[2], open(sys.argv[3]).read(), add_dirs=sy
                  intent=json.loads(sys.argv[4]))
 " "$SLUG" "$NAME" "$REQ_PROMPT" "$INTENT_JSON" ${ADD_DIRS[@]+"${ADD_DIRS[@]}"}
   echo "已排隊，未派發：$(_reason)"
-  echo "  佇列：$(python3 -c 'import capacity;print(len(capacity.queued()))') 筆。收工後跑 dispatch.sh --drain 釋放。"
+  echo "  佇列：$(python3 -c 'import capacity;print(len(capacity.queued(capacity._current_instance())))') 筆（本實例）。收工後跑 dispatch.sh --drain 釋放。"
 fi

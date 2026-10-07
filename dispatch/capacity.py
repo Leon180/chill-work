@@ -23,13 +23,36 @@ _ORCH_REGISTRY = os.path.expanduser("~/.claude/dispatch-orchestrators")
 
 
 def _orchestrator_ids():
-    """orchestrator 不計入：讀登記檔，一行一個短 id，`#` 起是註解。"""
+    """orchestrator 不計入：**所有實例**的登記檔（instances.py）。
+
+    2026-10-03 多實例之前只讀 work 的登記檔，私人 orchestrator 149c7ad6 因此被算成
+    一支 busy worker、佔掉全機名額。實例設定壞掉時退回只讀 work 的登記檔
+    （＝舊行為），錯誤由 snapshot 的 instances_error 帶出去，admit 看到就拒派。"""
+    try:
+        import instances
+        return instances.orchestrator_ids()
+    except (ImportError, ValueError):
+        pass
     try:
         with open(_ORCH_REGISTRY, encoding="utf-8") as handle:
             lines = handle.read().splitlines()
     except OSError:
         return set()
     return {s.split("#", 1)[0].strip()[:8] for s in lines if s.split("#", 1)[0].strip()}
+
+
+def _instances_state(instance):
+    """回 (specs, error)。instance=None＝呼叫者沒指定實例（面板等），不做實例計算。"""
+    try:
+        import instances
+        specs = instances.load()
+        if instance is not None:
+            instances.get(instance, specs)
+        return specs, None
+    except ImportError as exc:
+        return None, f"instances.py 載入失敗：{exc}"
+    except (ValueError, KeyError) as exc:      # InstanceConfigError / UnknownInstance
+        return None, f"{type(exc).__name__}: {exc}"
 
 
 def _agent_rows():
@@ -160,7 +183,50 @@ def awaiting_ci():
                   if rec.get("status") == auto_verify.AWAITING_CI and jid not in _closed_ids())
 
 
-def snapshot():
+def _instance_view(instance, busy, quar):
+    """實例配額要看的那一份：自己實例的 busy ∪ quarantined。instance=None 回空。"""
+    if instance is None:
+        return {}
+    specs, err = _instances_state(instance)
+    if err:
+        return {"instance": instance, "instances_error": err}
+    import instances
+    mine = lambda jid: instances.instance_of(jid, specs) == instance     # noqa: E731
+    own_busy = [w for w in (busy or []) if mine(w["id"])]
+    own_quar = [q for q in quar if mine(q["id"])]
+    return {
+        "instance": instance,
+        "instance_quota": instances.quota(instance, specs),
+        "instance_busy": own_busy,
+        "instance_occupied": None if busy is None else len({w["id"] for w in own_busy} | {q["id"] for q in own_quar}),
+    }
+
+
+# 硬體閘門（2026-10-05 Leon 核可）：swap／memory pressure 超標時，即使 load 正常也排隊。
+# 2026-10-05 實測 swap 11.2G/12G，而入場只看 load1，派出去之後沒有任何持續監控。
+# 判定與門檻都在 hwmon（hwmon.py＋hwmon-config.json），與常駐監控共用同一份設定。
+# 預設找 repo 內的 sibling（orchestrator/hwmon.py），找不到才退回安裝位置 ~/orchestrator。
+_HWMON_SIBLING = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                               os.pardir, "orchestrator", "hwmon.py"))
+_HWMON_PY = os.path.expanduser(os.environ.get("HWMON_PY") or (
+    _HWMON_SIBLING if os.path.exists(_HWMON_SIBLING) else "~/orchestrator/hwmon.py"))
+
+
+def _hw_gate():
+    """回 {admit, reason, metrics}。hwmon 載不到＝拒派：安裝壞了要看得見，不能悄悄變成沒有這道閘門。"""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("hwmon", _HWMON_PY)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        ok, why, metrics = module.admission()
+    except Exception as exc:        # 任何載入／設定錯誤都轉成看得見的拒派原因
+        return {"admit": False, "reason": f"硬體閘門載入失敗（{_HWMON_PY}），拒派：{type(exc).__name__}: {exc}",
+                "metrics": None}
+    return {"admit": ok, "reason": why, "metrics": metrics}
+
+
+def snapshot(instance=None):
     cores = os.cpu_count() or 1
     load1 = os.getloadavg()[0]
     rows = _agent_rows()
@@ -185,6 +251,8 @@ def snapshot():
         "awaiting_ci": awaiting_ci(),         # K-2b：CI 還在跑，不佔額度（逾時才轉 ci_stale 隔離）
         "occupied_count": occupied,           # busy ∪ quarantined，入場管制看這個
         "budget": budget_ok()[1],
+        "hw": _hw_gate(),                     # 硬體閘門：swap／memory pressure
+        **_instance_view(instance, busy, quar),  # 多實例：自己實例的佔用與配額
     }
 
 
@@ -241,13 +309,36 @@ def protect():
     return changed, None
 
 
-def admit(snap=None):
+def _instance_gate(snap):
+    """多實例：全機上限之外，再看自己實例的配額。回 None＝放行，否則回拒絕原因。
+
+    配額是**疊加**在全機上限上的，不是取代：CPU 核心是全機共用的，各實例各算一份
+    上限會讓 budget_ok 的算術保證失效（兩個實例各 4 支 × GOMAXPROCS 2 = 16 核 > 10 核）。"""
+    if "instance" not in snap:
+        return None
+    if snap.get("instances_error"):
+        return f"實例設定讀不懂，拒派：{snap['instances_error']}"
+    quota = snap.get("instance_quota")
+    used = snap.get("instance_occupied")
+    if quota is None or used is None or used < quota:
+        return None
+    names = "、".join(w["name"] or w["id"] for w in snap.get("instance_busy") or [])
+    return (f"實例 {snap['instance']} 已佔 {used} 支（配額 {quota}）：{names or '（隔離中的）'}"
+            f"　※配額疊加在全機上限之上；其他實例的 worker 不算在這裡")
+
+
+def admit(snap=None, instance=None):
     """回 (可不可以派, 原因, snapshot)。
 
     **只擋 worker 派發，不擋 orchestrator。** orchestrator 是決策者，
     它被自己的閘門擋住就沒有人能決定要不要放行了。
+
+    instance=None 與 2026-10-03 以前完全相同；給了實例名才多一道實例配額。
     """
-    snap = snap or snapshot()
+    snap = snap or snapshot(instance)
+    gate = _instance_gate(snap)
+    if gate:
+        return False, gate, snap
     max_active = config.get("capacity.max_active_workers", 3)
     load_ceiling = config.get("capacity.load_ratio_ceiling", 1.2)
 
@@ -274,6 +365,10 @@ def admit(snap=None):
     if snap["load_ratio"] >= load_ceiling:
         return False, (f"load {snap['load1']} / {snap['cores']} 核 = {snap['load_ratio']}×"
                        f"，超過上限 {load_ceiling}×"), snap
+    # 硬體閘門在 load 之後：load 正常但 swap／pressure 超標也要排隊。snap 沒有 hw 欄（呼叫者自帶舊 snapshot）＝不判。
+    hw = snap.get("hw")
+    if hw and not hw.get("admit"):
+        return False, hw.get("reason") or "硬體閘門拒派（沒有原因）", snap
     # 評審頻寬。**預設 0 = 只顯示不擋** —— 上限值是 Leon 的取捨不是我的，
     # 而且現況（11 支）遠高於任何合理值，直接啟用等於當場凍結所有派工。
     # 先讓數字每次派工都出現在眼前，要不要變成硬閘門由他決定。
@@ -291,11 +386,26 @@ def admit(snap=None):
     wait = "" if awaiting is None else f"、**{awaiting} 支在等人回答**"
     if quar:
         tail += f"（另 {len(quar)} 支驗不過佔額度：{'、'.join(q['id'] for q in quar)}）"
+    if snap.get("instance") and snap.get("instance_occupied") is not None:
+        quota = snap.get("instance_quota")
+        tail += f"（實例 {snap['instance']}：{snap['instance_occupied']}/{'不設限' if quota is None else quota}）"
+    if hw and hw.get("reason"):         # 放行但有指標讀不到：寫出來，不沉默
+        tail += f"（{hw['reason']}）"
     return True, (f"load {snap['load_ratio']}×、{snap['busy_count']}/{max_active} 個 worker 在跑"
                   f"{wait}{tail}"), snap
 
 
-def enqueue(slug, name, prompt, cwd=None, priority=0, reason="", add_dirs=None, intent=None):
+def _current_instance():
+    """派工呼叫者的實例；instances.py 不在或設定壞掉就回 None（＝不分實例，舊行為）。"""
+    try:
+        import instances
+        return instances.current()
+    except (ImportError, ValueError, KeyError):
+        return None
+
+
+def enqueue(slug, name, prompt, cwd=None, priority=0, reason="", add_dirs=None, intent=None,
+            instance=None):
     """priority 越小越先跑，預設 0。用它插隊，不要去改 queued_at——
     偽造時間戳會讓「什麼時候排進來的」這個事實跟著壞掉。
 
@@ -312,7 +422,9 @@ def enqueue(slug, name, prompt, cwd=None, priority=0, reason="", add_dirs=None, 
                    "intent": dict(intent or {}),
                    "queued_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
                    "priority": priority,
-                   "priority_reason": reason},
+                   "priority_reason": reason,
+                   # 多實例：drain 只放自己實例的。舊佇列項沒有這欄＝work。
+                   "instance": instance or _current_instance() or "work"},
                   handle, ensure_ascii=False, indent=2)
     return path
 
@@ -331,9 +443,12 @@ def prioritize(slug, priority=-1, reason=""):
     return True
 
 
-def queued():
+def queued(instance=None):
+    """instance=None 回全部（舊行為）；給實例名只回該實例的，沒有 instance 欄的舊項算 work。"""
     if not os.path.isdir(QUEUE):
         return []
+    if instance is not None:
+        return [item for item in queued() if (item.get("instance") or "work") == instance]
     out = []
     for fname in os.listdir(QUEUE):
         if not fname.endswith(".json"):
@@ -360,6 +475,17 @@ if __name__ == "__main__":
         n, err = protect()
         print(json.dumps({"reniced": n, "error": err}, ensure_ascii=False))
         sys.exit(0)
-    ok, why, snap = admit()
+    # 多實例：CLI 入口（dispatch.sh 的 _admit）以呼叫者的實例計配額。
+    # `--all` 回到不分實例的舊判定（只看全機上限）。沒有實例設定檔＝輸出與舊版逐字相同。
+    try:
+        import instances
+        legacy = "--all" in sys.argv or not os.path.exists(instances.config_path())
+        who = None if legacy else instances.current()
+    except ImportError:
+        who = None
+    except (ValueError, KeyError) as exc:
+        print(json.dumps({"admit": False, "reason": f"實例設定讀不懂，拒派：{exc}"}, ensure_ascii=False))
+        sys.exit(1)
+    ok, why, snap = admit(instance=who)
     print(json.dumps({"admit": ok, "reason": why, **snap}, ensure_ascii=False, indent=2))
     sys.exit(0 if ok else 1)

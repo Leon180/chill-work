@@ -73,6 +73,10 @@ class World:
         # capacity.protect() 會 ps＋renice 真機上的 bg 行程；測試裡換成空的
         _write(os.path.join(self.bin, "ps"), "#!/bin/bash\nexit 0\n", 0o755)
         _write(os.path.join(self.bin, "renice"), "#!/bin/bash\nexit 0\n", 0o755)
+        # 硬體閘門（capacity._hw_gate）讀不到 hwmon 會 fail-closed 拒派——那是對的行為，
+        # 但這裡測的不是它；給一支永遠放行的 stub，由 HWMON_PY 指過去。
+        self.hwmon = os.path.join(self.home, "stub-hwmon.py")
+        _write(self.hwmon, "def admission():\n    return True, '', {}\n")
         os.makedirs(self.fix)
         self._repos()
         self.job(JID, self.wt)
@@ -163,7 +167,8 @@ class World:
         path = os.pathsep.join([self.bin, os.path.dirname(shutil.which("python3")),
                                 "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
         env = {"HOME": self.home, "FIX": self.fix, "LANG": "en_US.UTF-8", "PATH": path,
-               "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "K2_VERIFY_RETRY_DELAY": "0"}
+               "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "K2_VERIFY_RETRY_DELAY": "0",
+               "HWMON_PY": self.hwmon}
         for tool in ("gh", "claude"):
             if shutil.which(tool, path=path) != os.path.join(self.bin, tool):
                 raise SystemExit(f"中止：{tool} 沒有解析到 stub")

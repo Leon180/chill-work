@@ -22,3 +22,9 @@ node_modules/
 
 # single-file build output (reproducible via `python3 build.py`; commit build.py, not the binary)
 dist/
+
+# private config layer (project-specific contract rules; see docs/PHASE1-SYNC.md)
+**/worker-contract.local.md
+
+# agent worktrees created inside this repo
+.claude/worktrees/

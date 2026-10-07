@@ -11,8 +11,12 @@
 """
 import argparse
 import json
+import os
 import sys
 from datetime import datetime, timezone
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from events import clean_id  # noqa: E402  與寫入端同一條 ANSI 清理規則
 
 
 def load_events(path, since=None):
@@ -36,6 +40,7 @@ def load_events(path, since=None):
             if not isinstance(event, dict) or "task_id" not in event or "phase" not in event:
                 corrupt += 1
                 continue
+            event = {**event, "task_id": clean_id(str(event["task_id"]))}   # 舊事件可能夾 ANSI
             if since and event.get("ts", "") < since:
                 continue
             events.append(event)

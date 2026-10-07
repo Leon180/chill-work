@@ -14,7 +14,7 @@ false-done / rework 等指標的唯一原始資料；指標由 `metrics.py` 從�
 | `phase` | string | ✅ | 見下方階段列舉 |
 | `actor` | string | ✅ | `orchestrator` / `worker` / `watchdog` / `human` |
 | `project` | string | — | 例 `example-repo` |
-| `ticket` | string | — | 例 `CU-86eyxvwfp` |
+| `ticket` | string | — | 例 `TICKET-1` |
 | `pr` | int | — | PR 編號 |
 | `verdict` | string | — | `verify` 階段用：`pass` / `fail` |
 | `detail` | object | — | 自由欄位（原因、檔案、錯誤碼、runner 名…） |

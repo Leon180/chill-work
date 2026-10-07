@@ -7,7 +7,7 @@
 用法（Python）:
     import events
     events.log("0c8d2f57", "dispatch", actor="orchestrator",
-               project="example-repo", ticket="CU-86eyxvwfp")
+               project="example-repo", ticket="TICKET-1")
 
 用法（CLI，給 dispatch.sh / orch.sh 呼叫）:
     python3 events.py <task_id> <phase> [--actor A] [--project P] [--ticket T]
@@ -17,6 +17,7 @@ import argparse
 import fcntl
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 
@@ -37,6 +38,15 @@ def events_path():
     return os.path.join(here, os.pardir, "state", "dispatch_events.jsonl")
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def clean_id(task_id):
+    """orch.sh 從 `claude --bg` 的彩色輸出擷取 sid，會夾帶 ANSI 色碼（\x1b[36m…\x1b[39m）。
+    不清掉的話 dispatch 事件的 task_id 永遠對不上 verify 事件 → 指標算不出來。"""
+    return _ANSI.sub("", task_id).strip() if isinstance(task_id, str) else task_id
+
+
 def _validate(task_id, phase, actor, verdict):
     """邊界驗證：型別與列舉。壞就 ValueError，不寫檔。"""
     if not isinstance(task_id, str) or not task_id.strip():
@@ -53,6 +63,7 @@ def _validate(task_id, phase, actor, verdict):
 
 def build_event(task_id, phase, actor="orchestrator", verdict=None, **fields):
     """組一筆事件（回新 dict，不改入參）。ts 由此處補，呼叫端不用給。"""
+    task_id = clean_id(task_id)
     _validate(task_id, phase, actor, verdict)
     event = {
         "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

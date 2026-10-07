@@ -100,6 +100,16 @@ class MetricsTest(unittest.TestCase):
         events_list, corrupt = metrics.load_events("/no/such/file.jsonl")
         self.assertEqual((events_list, corrupt), ([], 0))
 
+    def test_ansi_wrapped_ids_join_with_clean_ids(self):
+        """launcher 從彩色輸出擷取的 id 夾 ANSI：寫入端與讀取端都要剝，dispatch 與 verify 才對得上。"""
+        colored = "\x1b[36mab12cd34\x1b[39m"
+        self.assertEqual(events.build_event(colored, "dispatch")["task_id"], "ab12cd34")
+        rows = [{"task_id": colored, "phase": "dispatch", "ts": "2026-09-01T00:00:00Z"},
+                {"task_id": "ab12cd34", "phase": "verify", "verdict": "pass", "ts": "2026-09-01T00:05:00Z"}]
+        events_list, _ = metrics.load_events(self._write(rows))
+        self.assertEqual({e["task_id"] for e in events_list}, {"ab12cd34"})
+        self.assertEqual(metrics.compute(events_list)["dispatched"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

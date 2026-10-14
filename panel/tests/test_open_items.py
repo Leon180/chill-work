@@ -95,6 +95,15 @@ class TodayCasesTest(unittest.TestCase):
 
 
 class KindsTest(unittest.TestCase):
+    def test_reports_pending_counts_only_attached_open_decisions(self):
+        """報告不是回覆請求：只有掛在未回覆決策上的才算（answered 的決策就算有報告也不算）。"""
+        decisions = [{"id": "aaaaaaaaaaaa", "status": "open", "title": "有報告", "mail": "0123456789abcdef"},
+                     {"id": "bbbbbbbbbbbb", "status": "answered", "title": "答過", "mail": "fedcba9876543210"},
+                     {"id": "cccccccccccc", "status": "open", "title": "沒報告", "mail": None}]
+        result = oi.build(0, decisions=decisions)
+        self.assertEqual(result["counts"]["reports_pending"], 1)
+        self.assertEqual([i["ref"] for i in result["items"] if i.get("has_report")], ["aaaaaaaaaaaa"])
+
     def test_decision_open_only_and_red_after_a_day(self):
         refs = by_ref(build())
         self.assertEqual(refs["0597f8f533ae"]["severity"], "red")
@@ -137,7 +146,7 @@ class KindsTest(unittest.TestCase):
         you = [i for i in result["items"] if i["owner"] == "you" and i["severity"] == "red"]
         self.assertEqual([i["since"] for i in you], sorted(i["since"] for i in you))
         # you：決策、ffb02c6e、215be809、aaaa0001、backlog、#8162、#7990；worker：63f3、9ac7、#8190；ci：dev 部署、#8199
-        self.assertEqual(result["counts"], {"you": 7, "ci": 2, "worker": 3, "external": 0})
+        self.assertEqual(result["counts"], {"you": 7, "ci": 2, "worker": 3, "external": 0, "reports_pending": 0})
 
     def test_gaps_are_declared_not_guessed(self):
         self.assertEqual(len(build()["gaps"]), 2)

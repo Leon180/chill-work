@@ -28,4 +28,8 @@
   `panel_decisions.py add … --context-link ~/.claude/orch-mail/<id>.md`（context-link 只收 http(s) 或路徑，所以用這個路徑形式，不是 `mail:<id>`）。
   面板照它把報告畫在決策下面；Leon 一次送出＝回覆決策＋段落評論（評論以一行指標投遞給報告作者）。
   沒有 mail id 時面板會退而用「同 session＋同 ref」找報告，找不到就顯示「沒有報告」。
+- **報告的生命週期**（Leon 用它看「哪些還要我看」）：報告＝交付物與證據，**不是回覆請求**；要 Leon 回覆的一律開決策。
+  新報告是 `delivered`（你還沒處理）。處理後用 `python3 ~/orchestrator/orch_mail.py state <id> relayed`（已向 Leon 摘要、不需決策）
+  或 `… state <id> closed`（處理完／過時）。開決策時 `--context-link ~/.claude/orch-mail/<id>.md` 會自動標成 `attached`，
+  之後跟著決策走（open＝等 Leon；answered／withdrawn＝結束）。`orch_mail.py list --state delivered` 列出你還沒處理的。
 - 先問使用者今天要做什麼，再開始派工。

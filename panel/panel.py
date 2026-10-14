@@ -984,6 +984,7 @@ _DECISION_POST_RE = re.compile(r"^/api/decisions/([0-9a-f]{12})/(answer|withdraw
 # 報告檢視（panel_mail）：id＝指標倉的 16 碼 hex；只有讀與「留評論」兩種。
 _MAIL_GET_RE = re.compile(r"^/api/mail/[0-9a-f]{16}$")
 _MAIL_POST_RE = re.compile(r"^/api/mail/[0-9a-f]{16}/review$")
+_MAIL_STATE_RE = re.compile(r"^/api/mail/[0-9a-f]{16}/state$")
 
 
 def _current_orchestrator():
@@ -1458,6 +1459,11 @@ class Handler(BaseHTTPRequestHandler):
             # 只寫倉庫與 inbox、不開行程（同 /api/tell 的等級）。超限一律拒絕，不截斷 Leon 寫的字。
             code, payload = panel_mail.review(self.path.split("/")[3], body, deliver=_deliver)
             self._send(code, json.dumps(payload, ensure_ascii=False, default=str))
+            return
+        if _MAIL_STATE_RE.match(self.path):
+            # 報告生命週期：Leon 在面板上把報告標成 待看／已轉述／已結束（attached 只由決策引用產生）。只寫倉庫的狀態檔。
+            code, payload = panel_mail.set_state(self.path.split("/")[3], body)
+            self._send(code, json.dumps(payload, ensure_ascii=False))
             return
         if self.path.startswith("/api/decisions/"):
             # 決策收件匣的回覆／撤回。**只有這兩條**（_DECISION_POST_RE），其餘 404。

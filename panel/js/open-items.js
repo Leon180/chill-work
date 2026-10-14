@@ -110,7 +110,7 @@
       + OWNER_ORDER.map(function (o) { return esc(OWNER[o]) + ' <b>' + (counts[o] || 0) + '</b>'; }).join(' · ')
       + '</span><label class="oi-only"><input type="checkbox" id="oi-only"' + (ONLY_YOU ? ' checked' : '')
       + '> 只看卡在你</label><label class="oi-only oi-rep"><input type="checkbox" id="oi-report"' + (ONLY_REPORT ? ' checked' : '')
-      + '> 只看有報告的決策</label></div>';
+      + '> 只看有報告的決策（' + (counts.reports_pending || 0) + '）</label></div>';
     var err = LOAD_ERR ? '<p class="oi-err">' + esc(LOAD_ERR) + '</p>' : '';
     var body = '';
     OWNER_ORDER.forEach(function (o) {

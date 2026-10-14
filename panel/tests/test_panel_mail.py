@@ -199,5 +199,71 @@ class LinkTest(unittest.TestCase):
             pm.check_comments(self.meta["id"], [{"anchor": anchor(4, "不存在"), "text": "改"}])
 
 
+
+class StateTest(unittest.TestCase):
+    """報告生命週期在面板這一側：決策引用 → attached、手動 relayed/closed、補登。"""
+
+    def setUp(self):
+        os.environ["ORCH_MAIL_DIR"] = tempfile.mkdtemp(prefix="store-", dir=_TMP)
+        self.mid = pm.om.put(REPORT, "report", AUTHOR, "orch-work", "報告甲", ref="#1")[0]["id"]
+        self.other = pm.om.put(REPORT + "乙", "report", AUTHOR, "orch-work", "報告乙")[0]["id"]
+
+    def state(self, mid):
+        return pm.om.get_state(mid)
+
+    def test_listing_carries_state(self):
+        rows = {m["id"]: m for m in pm.listing()["mails"]}
+        self.assertEqual(rows[self.mid]["state"], "delivered")
+
+    def test_attach_links_from_decision_add(self):
+        res = pm.attach_links("aaaaaaaaaaaa", [f"~/.claude/orch-mail/{self.mid}.md", "https://x/y"])
+        self.assertEqual(res, [(self.mid, "attached")])
+        self.assertEqual(self.state(self.mid)["decision"], "aaaaaaaaaaaa")
+        self.assertEqual(self.state(self.other)["state"], "delivered")                 # 負對照
+
+    def test_decision_add_cli_attaches_report(self):
+        import subprocess
+        env = dict(os.environ, PANEL_DECISIONS_PATH=os.path.join(_TMP, "cli-d.json"), CLAUDE_JOB_DIR="")
+        run = subprocess.run([sys.executable, os.path.join(HERE, "..", "panel_decisions.py"), "add", "--title", "t",
+                              "--question", "q", "--context-link", f"~/.claude/orch-mail/{self.mid}.md"],
+                             capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        did = run.stdout.strip()
+        self.assertRegex(did, r"^[0-9a-f]{12}$")                                       # stdout 仍只有決策 id
+        self.assertEqual((self.state(self.mid)["state"], self.state(self.mid)["decision"]), ("attached", did))
+        self.assertIn(f"報告 {self.mid}：attached", run.stderr)
+
+    def test_link_decisions_marks_attached_but_never_reopens_closed(self):
+        pm.om.set_state(self.other, "closed", "x")
+        pm.link_decisions([{"id": "bbbbbbbbbbbb", "links": [f"mail:{self.mid}"], "session": "", "ref": ""},
+                           {"id": "cccccccccccc", "links": [f"mail:{self.other}"], "session": "", "ref": ""}])
+        self.assertEqual((self.state(self.mid)["state"], self.state(self.mid)["decision"]), ("attached", "bbbbbbbbbbbb"))
+        self.assertEqual(self.state(self.other)["state"], "closed")
+        pm.link_decisions([{"id": "dddddddddddd", "links": [f"mail:{self.mid}"], "session": "", "ref": ""}])
+        self.assertEqual(self.state(self.mid)["decision"], "bbbbbbbbbbbb")            # 不在兩則之間來回改
+
+    def test_panel_set_state_only_manual_states(self):
+        self.assertEqual(pm.set_state(self.mid, {"state": "closed"})[0], 200)
+        self.assertEqual(self.state(self.mid)["state"], "closed")
+        for bad in ({"state": "attached"}, {"state": "x"}, {}, "nope"):
+            with self.subTest(bad=bad):
+                self.assertEqual(pm.set_state(self.mid, bad)[0], 400)
+        self.assertEqual(pm.set_state("ffffffffffffffff", {"state": "closed"})[0], 400)
+
+    def test_backfill_attached_if_referenced_else_relayed_dry_run_first(self):
+        review = pm.review(self.mid, {"overall": "ok"}, lambda *a: (True, "ok"))[1]["review"]["id"]
+        done = pm.om.put(REPORT + "丙", "report", AUTHOR, "orch-work", "已有狀態")[0]["id"]
+        pm.om.set_state(done, "closed", "x")
+        decisions = [{"id": "eeeeeeeeeeee", "links": [f"mail:{self.mid}"], "session": "", "ref": "", "status": "answered"}]
+        plan = pm.backfill_states(decisions)
+        self.assertEqual(sorted(plan), sorted([(self.mid, "attached", "eeeeeeeeeeee"), (self.other, "relayed", "")]))
+        self.assertNotIn(review, [p[0] for p in plan])                                  # 評論信不補
+        self.assertFalse(os.path.exists(pm.om.state_path(self.other)))                  # dry-run 不寫
+        pm.backfill_states(decisions, apply=True)
+        self.assertEqual(self.state(self.other)["state"], "relayed")
+        self.assertEqual(self.state(done)["state"], "closed")                            # 已有狀態的不動
+        self.assertEqual(pm.backfill_states(decisions), [])                              # 再跑一次沒事做
+
+
 if __name__ == "__main__":
     unittest.main()

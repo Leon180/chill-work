@@ -42,9 +42,15 @@ const putMail = (body, summary) => JSON.parse(execFileSync('python3', [mailPy, '
 const MID = putMail(REPORT, '測試報告' + XSS);
 const REPORT2 = '# 要決定的事\n\n選 run 的理由在這段。\n\n風險在這段。\n';
 const MID2 = putMail(REPORT2, '決策附的報告');
+const MID3 = putMail('# 已轉述的\n\n只是 FYI。\n', '已經轉述過的報告');
+execFileSync('python3', [mailPy, 'state', MID3, 'relayed'], {env: Object.assign({}, process.env, {ORCH_MAIL_DIR: store})});
+const stateOf = mid => { const f = path.join(store, 'states', mid + '.jsonl');
+  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8').trim().split('\n').pop()) : {state: 'delivered'}; };
 const DID = execFileSync('python3', [path.join(ROOT, 'panel_decisions.py'), 'add', '--session', AUTHOR, '--title', '要不要跑',
   '--question', '看報告後決定', '--option', 'run=跑', '--option', 'skip=不跑', '--recommend', 'run', '--context-link', '~/.claude/orch-mail/' + MID2 + '.md'],
-  {env: Object.assign({}, process.env, {PANEL_DECISIONS_PATH: decisionsPath, CLAUDE_JOB_DIR: ''}), encoding: 'utf8'}).trim();
+  {env: Object.assign({}, process.env, {PANEL_DECISIONS_PATH: decisionsPath, CLAUDE_JOB_DIR: '', ORCH_MAIL_DIR: store}),
+   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim();
+const ATTACHED_BY_CLI = stateOf(MID2);   // 面板起來之前：只有 CLI 可能寫
 
 const results = [];
 function check(name, ok, detail){
@@ -116,9 +122,14 @@ async function run(browser){
   check('舊書籤 ?view=mail 導到決策收件匣', await page.evaluate(() => document.body.dataset.view) === 'decisions');
   check('沒有獨立的「報告」分頁了', await page.$('[data-view-select="mail"]') === null);
   check('沒有決策的報告列在「只有報告」（摘要裡的 XSS 當文字）',
-    (await page.textContent('#dec-list')).includes('只有報告（1）')
+    (await page.textContent('#dec-list')).includes('只有報告（2）')
+    && (await page.textContent('[data-mail-group="delivered"]')).includes('待看的報告（1）')
     && (await page.textContent('[data-dec-open="' + MID + '"]')).includes('<img'));
   check('負對照：決策連到的報告不在「只有報告」', await page.$('[data-dec-open="' + MID2 + '"]') === null);
+  check('已轉述的報告在收起來的「已轉述」組', await page.$eval('details[data-mail-group="relayed"]', d => !d.open)
+    && !!await page.$('details[data-mail-group="relayed"] [data-dec-open="' + MID3 + '"]'));
+  check('決策 add 帶 mail 連結 → CLI 就把報告標成 attached', ATTACHED_BY_CLI.state === 'attached' && ATTACHED_BY_CLI.decision === DID
+    && ATTACHED_BY_CLI.by === 'decision', ATTACHED_BY_CLI);
   check('決策列表標「有報告」', (await page.textContent('[data-dec-open="' + DID + '"]')).includes('有報告'));
   await page.click('[data-dec-open="' + MID + '"]');
   await page.waitForSelector('#mail-body .mb', {timeout: 5000});
@@ -189,6 +200,16 @@ async function run(browser){
     headers: {'Content-Type': 'application/json', 'Origin': origin}, body: JSON.stringify({overall: 'x'})});
   check('沒有 token 的 POST 被拒（403）', noToken.status === 403);
 
+  // 生命週期：看完標成已結束 → 移到收起來的「已結束」組；倉庫狀態檔真的改了
+  check('負對照：標之前是 delivered', stateOf(MID).state === 'delivered');
+  await page.click('[data-mail-state="closed"]');
+  await page.waitForSelector('details[data-mail-group="closed"] [data-dec-open="' + MID + '"]', {timeout: 5000}).catch(() => null);
+  check('標成已結束 → 進「已結束的報告」組、狀態檔＝closed', stateOf(MID).state === 'closed'
+    && !!await page.$('details[data-mail-group="closed"] [data-dec-open="' + MID + '"]')
+    && await page.$('[data-mail-group="delivered"]') === null, stateOf(MID));
+  const asAttached = await fetch(origin + '/api/mail/' + MID + '/state', {method: 'POST', headers: {'Content-Type': 'application/json',
+    'Origin': origin, 'X-Panel-Token': await page.evaluate(() => window.TOKEN || '')}, body: JSON.stringify({state: 'attached'})});
+  check('面板不能手動設 attached（400 或 403）', asAttached.status === 400 || asAttached.status === 403);
   await decisionWithReport(page);
   check('沒有 JS 例外', errors.length === 0, errors);
   await page.close();

@@ -27,7 +27,13 @@
   var MAX_TEXT = 4000;
   var ID_RE = /^[0-9a-f]{12}$/;
   var MAIL_RE = /^[0-9a-f]{16}$/;
-  var MAIL_MAX = 30;          // 「只有報告」最多列幾封（新的在前）
+  var MAIL_MAX = 30;          // 每一組報告最多列幾封（新的在前）
+  /* 報告生命週期（orch_mail.py）：沒掛在決策上的報告照狀態分組。待看的展開，已轉述／已結束預設收起來。
+   * attached 但這裡找不到那則決策（決策被 prune 了）＝當成已結束。 */
+  var MAIL_GROUPS = [{key: 'delivered', label: '待看的報告', fold: false},
+                     {key: 'relayed', label: '已轉述（不需決策）', fold: true},
+                     {key: 'closed', label: '已結束的報告', fold: true}];
+  var MAIL_LABEL = {delivered: '待看', relayed: '已轉述', attached: '掛在決策', closed: '已結束'};
 
   var TOKEN = '';
   var DATA = [];              // /api/decisions 的最後一份（伺服器已排好序）
@@ -170,6 +176,25 @@
       + '<span class="dec-l3">' + esc(m.tldr || '') + '</span></button>';
   }
 
+  function mailGroup(m) { return m.state === 'relayed' ? 'relayed' : (m.state === 'delivered' || !m.state ? 'delivered' : 'closed'); }
+
+  function mailGroupsHtml(host) {
+    if (!MAILS.length) return '';
+    var cur = findMail(CUR);
+    return '<div class="dec-sec">只有報告（' + MAILS.length + '）</div>' + MAIL_GROUPS.map(function (g) {
+      var rows = MAILS.filter(function (m) { return mailGroup(m) === g.key; });
+      if (!rows.length) return '';
+      var items = rows.slice(0, MAIL_MAX).map(mailItemHtml).join('')
+        + (rows.length > MAIL_MAX ? '<p class="dec-meta">還有 ' + (rows.length - MAIL_MAX) + ' 封較舊的沒列出</p>' : '');
+      var title = esc(g.label) + '（' + rows.length + '）';
+      if (!g.fold) return '<div class="dec-sec" data-mail-group="' + g.key + '">' + title + '</div>' + items;
+      var prev = host.querySelector('details[data-mail-group="' + g.key + '"]');
+      var open = prev ? prev.open : !!(cur && mailGroup(cur) === g.key);
+      return '<details class="dec-mails" data-mail-group="' + g.key + '"' + (open ? ' open' : '') + '><summary class="dec-sec">'
+        + title + '</summary>' + items + '</details>';
+    }).join('');
+  }
+
   function renderList() {
     var host = $('dec-list');
     if (!host) return;
@@ -183,7 +208,7 @@
       + (open.length ? open.map(itemHtml).join('') : '<p class="dec-empty">沒有在等你決定的事。</p>')
       + (closed.length ? '<details class="dec-closed"' + (foldOpen ? ' open' : '')
         + '><summary class="dec-sec">已結束（' + closed.length + '）</summary>' + closed.map(itemHtml).join('') + '</details>' : '')
-      + (MAILS.length ? '<div class="dec-sec">只有報告（' + MAILS.length + '）</div>' + MAILS.map(mailItemHtml).join('') : '');
+      + mailGroupsHtml(host);
     /* 每 10 秒重畫一次列表：焦點在某一則上時要放回去，不然鍵盤使用者每 10 秒被踢回頁首 */
     if (focus && (ID_RE.test(focus) || MAIL_RE.test(focus))) {
       var back = host.querySelector('[data-dec-open="' + focus + '"]');
@@ -247,14 +272,20 @@
     if (!host) return;
     var d = find(CUR);
     var key = d ? d.id + '|' + d.status + '|' + ((d.answer || {}).at || '') + '|' + (d.mail || '') + '|' + (NAMES[d.session] || '')
-      : CUR + '|' + DATA.length + '|' + MAILS.length;
+      : CUR + '|' + DATA.length + '|' + MAILS.length + '|' + ((findMail(CUR) || {}).state || '');
     if (!force && key === READ_KEY) return;
     READ_KEY = key;
     var m = d ? null : findMail(CUR);
     if (m) {
       host.innerHTML = '<button type="button" class="dec-ghost dec-back" data-dec-back>← 收件匣</button>'
         + '<h2>' + esc(m.description || m.id) + '</h2><div class="dec-meta"><span class="dec-tag">只有報告</span>'
-        + '<span>來源：' + esc(who(m.from)) + '</span></div><div id="dec-report"></div>';
+        + '<span class="dec-tag">' + esc(MAIL_LABEL[m.state] || '待看') + '</span>'
+        + '<span>來源：' + esc(who(m.from)) + '</span></div>'
+        + '<div class="dec-actions" style="margin:10px 0">' + ['delivered', 'relayed', 'closed'].filter(function (k) {
+          return k !== mailGroup(m); }).map(function (k) {
+          return '<button type="button" class="dec-ghost" data-mail-state="' + k + '">標成' + esc(MAIL_LABEL[k]) + '</button>';
+        }).join('') + '</div><p class="dec-msg' + (MSG.bad ? ' bad' : '') + '" id="dec-msg" role="status">' + esc(MSG.text) + '</p>'
+        + '<div id="dec-report"></div>';
       if (hasMail()) global.PanelMail.mount($('dec-report'), m.id, 'standalone', loadMails);
       return;
     }
@@ -336,8 +367,7 @@
       var linked = {};
       DATA.forEach(function (d) { if (d.mail) linked[d.mail] = true; });
       var got = await global.PanelMail.list();
-      MAILS = got.mails.filter(function (m) { return m && MAIL_RE.test(m.id) && m.kind !== 'review' && !linked[m.id]; })
-        .slice(0, MAIL_MAX);
+      MAILS = got.mails.filter(function (m) { return m && MAIL_RE.test(m.id) && m.kind !== 'review' && !linked[m.id]; });
       var owner = MAIL_RE.test(CUR) && DATA.find(function (d) { return d.mail === CUR; });   // 深連結指到的報告其實掛在決策下
       if (owner) { CUR = owner.id; render(true); return; }
     } catch (e) {
@@ -371,6 +401,22 @@
     load();
   }
 
+  async function setMailState(mid, state) {
+    if (!MAIL_RE.test(mid) || BUSY) return;
+    BUSY = true;
+    try {
+      var r = await fetch('/api/mail/' + mid + '/state', {method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-Panel-Token': TOKEN}, body: JSON.stringify({state: state})});
+      var j = await r.json().catch(function () { return {}; });
+      MSG = {text: r.ok ? j.message : failText(r, j), bad: !r.ok};
+      if (r.ok) MAILS = MAILS.map(function (m) { return m.id === mid ? Object.assign({}, m, {state: j.state}) : m; });
+    } catch (e) {
+      MSG = {text: '改不了狀態：' + e.message, bad: true};
+    }
+    BUSY = false;
+    render(true);
+  }
+
   function setMsg() {
     var el = $('dec-msg');
     if (el) { el.textContent = MSG.text; el.className = 'dec-msg' + (MSG.bad ? ' bad' : ''); }
@@ -392,6 +438,8 @@
     var open = t.closest('[data-dec-open]');
     if (open) { select(open.dataset.decOpen); return; }
     if (t.closest('[data-dec-back]')) { document.body.dataset.dec = 'list'; return; }
+    var ms = t.closest('[data-mail-state]');
+    if (ms) { setMailState(CUR, ms.dataset.mailState); return; }
     var c = t.closest('[data-dec-choice]');
     if (c) { DRAFT.choice = DRAFT.choice === c.dataset.decChoice ? '' : c.dataset.decChoice; syncForm(); return; }
     if (t.closest('[data-dec-send]')) {

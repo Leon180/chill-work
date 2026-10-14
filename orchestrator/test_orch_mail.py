@@ -161,5 +161,63 @@ class CliTest(unittest.TestCase):
             self.assertIn("讀不到", missing.stderr)
 
 
+
+class StateTest(unittest.TestCase):
+    """報告生命週期：delivered → relayed／attached → closed。狀態另存、只追加。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = self.tmp.name
+        self.mid = om.put(REPORT, "report", "w1", "orch", "報告", root=self.root)[0]["id"]
+
+    def test_default_is_delivered(self):
+        self.assertEqual(om.get_state(self.mid, self.root)["state"], "delivered")
+
+    def test_transitions_append_history_and_last_wins(self):
+        om.set_state(self.mid, "relayed", "orch", root=self.root)
+        om.set_state(self.mid, "attached", "orch", decision="0123456789ab", root=self.root)
+        state = om.get_state(self.mid, self.root)
+        self.assertEqual((state["state"], state["decision"]), ("attached", "0123456789ab"))
+        with open(om.state_path(self.mid, self.root), encoding="utf-8") as handle:
+            self.assertEqual(len(handle.read().splitlines()), 2)          # 歷史保留
+        with open(om.mail_path(self.mid, self.root), encoding="utf-8") as handle:
+            self.assertNotIn("state", om.parse(handle.read())[0])           # 信本身沒被改
+
+    def test_same_state_is_noop(self):
+        _, wrote = om.set_state(self.mid, "relayed", "orch", root=self.root)
+        _, again = om.set_state(self.mid, "relayed", "orch", root=self.root)
+        self.assertEqual((wrote, again), (True, False))
+        _, other = om.set_state(self.mid, "attached", "x", decision="0123456789ab", root=self.root)
+        _, moved = om.set_state(self.mid, "attached", "x", decision="ba9876543210", root=self.root)
+        self.assertTrue(other and moved)                                    # 換了決策要記
+
+    def test_validation(self):
+        for bad in (("bogus", ""), ("attached", ""), ("attached", "../x")):
+            with self.subTest(bad=bad), self.assertRaises(om.MailError):
+                om.set_state(self.mid, bad[0], "x", decision=bad[1], root=self.root)
+        with self.assertRaises(om.MailError):
+            om.set_state("ffffffffffffffff", "closed", "x", root=self.root)  # 信不存在
+
+    def test_bad_lines_fail_open(self):
+        om.set_state(self.mid, "closed", "x", root=self.root)
+        with open(om.state_path(self.mid, self.root), "a", encoding="utf-8") as handle:
+            handle.write("not json\n" + json.dumps({"state": "weird"}) + "\n")
+        self.assertEqual(om.get_state(self.mid, self.root)["state"], "closed")
+
+    def test_cli_state_and_list_filter(self):
+        env = dict(os.environ, ORCH_MAIL_DIR=self.root)
+        run = lambda *a: subprocess.run([sys.executable, os.path.join(HERE, "orch_mail.py"), *a],
+                                        capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual(json.loads(run("state", self.mid).stdout)["state"], "delivered")
+        self.assertEqual(run("state", self.mid, "relayed").returncode, 0)
+        self.assertIn(self.mid, run("list", "--state", "relayed").stdout)
+        self.assertEqual(run("list", "--state", "delivered").stdout, "")     # 負對照
+        bad = run("state", self.mid, "attached")
+        self.assertEqual(bad.returncode, 2)
+        self.assertIn("--decision", bad.stderr)
+        self.assertEqual(run("state", "ffffffffffffffff").returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

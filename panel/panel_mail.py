@@ -30,6 +30,7 @@ except ImportError as exc:            # 指標倉不在 → 報告檢視顯示�
     IMPORT_ERROR = f"找不到 orch_mail.py（{ORCH_DIR}）：{exc}"
 
 SESSION_RE = re.compile(r"^[0-9a-f]{8}$")
+ID12_RE = re.compile(r"^[0-9a-f]{12}$")              # 決策 id
 MAX_COMMENTS, MAX_TEXT, MAX_QUOTE = 50, 4000, 1000
 REVIEWER = "leon"
 
@@ -187,6 +188,16 @@ def link_for(decision, mails=None):
     return None, ""
 
 
+def _mark_attached(mid, did):
+    """連上決策的報告 → attached（只從 delivered／relayed 升上來；已 attached 給別則、或已 closed 的不動，
+    免得兩則決策引用同一份時每次輪詢來回改寫）。寫不進去不擋畫面。"""
+    try:
+        if om.get_state(mid)["state"] in ("delivered", "relayed") and ID12_RE.match(did or ""):
+            om.set_state(mid, "attached", "panel", decision=did)
+    except (om.MailError, OSError):
+        pass
+
+
 def link_decisions(decisions):
     """回新的 list：每則決策多 `mail`（id 或 None）與 `mail_how`。倉庫不可用就全部 None。"""
     if om is None:
@@ -195,8 +206,87 @@ def link_decisions(decisions):
     out = []
     for d in decisions:
         mid, how = link_for(d, mails)
+        if mid:
+            _mark_attached(mid, d.get("id", ""))
         out.append({**d, "mail": mid, "mail_how": how})
     return out
+
+
+def attach_links(did, links):
+    """panel_decisions add 用：context-link 裡的 mail id → attached。回 [(mail id, 結果訊息)]；倉庫不在就空。"""
+    if om is None:
+        return []
+    out = []
+    for link in links or []:
+        m = _MAIL_IN_LINK.search(str(link))
+        if not m:
+            continue
+        try:
+            rec, _wrote = om.set_state(m.group(1), "attached", "decision", decision=did)
+            out.append((m.group(1), rec["state"]))
+        except (om.MailError, OSError) as exc:
+            out.append((m.group(1), f"沒標成 attached：{exc}"))
+    return out
+
+
+PANEL_STATES = ("delivered", "relayed", "closed")   # 面板手動能設的；attached 只由決策引用產生
+
+
+def set_state(mid, body):
+    """POST /api/mail/<id>/state {state}。回 (http 狀態碼, payload)。"""
+    _require()
+    state = (body or {}).get("state") if isinstance(body, dict) else None
+    if state not in PANEL_STATES:
+        return 400, {"ok": False, "message": f"狀態要是 {PANEL_STATES} 之一"}
+    try:
+        rec, wrote = om.set_state(mid, state, REVIEWER)
+    except om.MailError as exc:
+        return 400, {"ok": False, "message": str(exc)}
+    return 200, {"ok": True, "state": rec["state"], "message": "已標成 " + LABELS[state] if wrote else "本來就是" + LABELS[state]}
+
+
+LABELS = {"delivered": "待看", "relayed": "已轉述", "attached": "掛在決策", "closed": "已結束"}
+
+
+def backfill_states(decisions, apply=False):
+    """既有報告補狀態（沒有狀態檔的才補）：有決策引用 → attached，其餘 → relayed（orchestrator 已轉述過）。
+    回 [(mail id, 新狀態, 決策 id)]。apply=False 只算不寫。"""
+    _require()
+    mails = [m for m, _ in om.listing()]
+    linked = {}
+    for d in decisions or []:
+        mid, _how = link_for(d, mails)
+        if mid and mid not in linked:
+            linked[mid] = d.get("id", "")
+    plan = []
+    for meta in mails:
+        if meta.get("kind") in ("review", "ack") or os.path.exists(om.state_path(meta["id"])):
+            continue
+        did = linked.get(meta["id"], "")
+        plan.append((meta["id"], "attached" if did else "relayed", did))
+    if apply:
+        for mid, state, did in plan:
+            om.set_state(mid, state, "backfill", decision=did)
+    return plan
+
+
+def _main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description="報告狀態補登（指標倉：" + (om.store_dir() if om else "?") + "）")
+    ap.add_argument("cmd", choices=["backfill-states"])
+    ap.add_argument("--apply", action="store_true", help="真的寫；不給只列出")
+    args = ap.parse_args(argv)
+    import panel_decisions
+    rows = panel_decisions.listing()
+    plan = backfill_states(rows, apply=args.apply)
+    for mid, state, did in plan:
+        print(f"{mid} → {state}" + (f"（決策 {did}）" if did else ""))
+    print(f"{'已寫' if args.apply else '預計'} {len(plan)} 封（沒有狀態檔的才算）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_main())
 
 
 def check_comments(mid, comments):
@@ -250,8 +340,10 @@ def listing():
     for meta, _path in om.listing(errors=errors):
         if meta.get("kind") == "review":
             continue
+        state = om.get_state(meta["id"])
         rows.append({k: meta.get(k) for k in ("id", "kind", "from", "to", "created_at", "description", "ref", "tldr", "bytes")}
-                    | {"acked": om.acked(meta["id"]), "reviews": len(reviews_for(meta["id"]))})
+                    | {"acked": om.acked(meta["id"]), "reviews": len(reviews_for(meta["id"])),
+                       "state": state["state"], "state_decision": state["decision"]})
     return {"mails": rows, "errors": errors[:20], "store": om.store_dir().replace(os.path.expanduser("~"), "~", 1)}
 
 

@@ -501,6 +501,17 @@ def _question_arg(args):
     return args.question or ""
 
 
+def _attach_reports(did, links):
+    """context-link 指到指標倉的信 → 那封報告標成 attached（報告生命週期，見 orch_mail.py）。
+    stdout 只印決策 id（呼叫端會拿去用），結果寫 stderr；指標倉不在或失敗都不影響決策本身。"""
+    try:
+        import panel_mail
+        for mid, result in panel_mail.attach_links(did, links):
+            print(f"報告 {mid}：{result}", file=sys.stderr)
+    except Exception as exc:  # noqa: BLE001 — 決策已經建好，這步失敗只回報
+        print(f"報告狀態沒更新：{type(exc).__name__}: {exc}", file=sys.stderr)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="決策收件匣（orchestrator 用）。資料：" + DECISIONS_PATH)
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -539,6 +550,8 @@ def main(argv=None):
                             "options": args.option, "recommend": args.recommend, "ref": args.ref,
                             "links": args.context_link, "urgency": "urgent" if args.urgent else "normal"})
         print(did if ok else msg, file=sys.stdout if ok else sys.stderr)
+        if ok:
+            _attach_reports(did, args.context_link)
         return 0 if ok else 1
     if args.cmd == "withdraw":
         # CLI 的撤回＝orchestrator 自己撤，不必通知自己（by="cli" 不呼叫 deliver）

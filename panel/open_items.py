@@ -193,5 +193,7 @@ def build(now, state=None, decisions=None, progress=None, verify=None, threshold
              + from_progress(progress, now, thresholds))
     items = sort_items(items)
     counts = {owner: sum(1 for i in items if i["owner"] == owner) for owner in OWNER_ORDER}
+    # 報告不單獨成列：報告是交付物不是回覆請求，只有「掛在未回覆決策上」（attached＋open）才算 Leon 待辦。
+    counts["reports_pending"] = sum(1 for i in items if i.get("has_report"))
     return {"at": now, "counts": counts, "items": items,
             "gaps": ["PR review 狀態未接（需要新的 GitHub 呼叫）", "等外部回覆未接（tracking 只有變化事件）"]}

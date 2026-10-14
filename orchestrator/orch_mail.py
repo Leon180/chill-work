@@ -8,6 +8,7 @@ Claude Code 本機 session 沒有內建「按需讀」。像 Go 的「用通訊�
   orch_mail.py get  <id> [--tldr | --section 標題 | --lines 10:40] [--raw]
   orch_mail.py list [--to X] [--from X] [--kind K] [--unread] [--json]
   orch_mail.py ack  <id> [--by X]
+  orch_mail.py state <id> [delivered|relayed|attached|closed] [--decision D] [--by X]   # 不給狀態＝印目前狀態
   orch_mail.py gc   --days N           # 已 ack 或已過期、且早於 N 天的 → 歸檔到 archive/（不刪）
 
 倉庫：`ORCH_MAIL_DIR`（預設 ~/.claude/orch-mail）。每封 `<id>.md`＝front-matter（每行 `key: <JSON 值>`）＋內文。
@@ -16,6 +17,10 @@ Claude Code 本機 session 沒有內建「按需讀」。像 Go 的「用通訊�
   指標**永遠是一行**。
 - 內容一律標 `trust: untrusted-model-output`；`get` 把它包在 <orch-mail …> 裡當資料回傳。
 - fail-open：壞檔在 list 略過並報到 stderr；get 壞檔回 rc 2，不丟例外。
+- 生命週期（Leon 2026-10-14 核准；報告＝交付物與證據，不是回覆請求——要 Leon 回覆的一律是決策）：
+  delivered（放進倉、指標已投遞，orchestrator 還沒處理；沒有狀態檔時的預設）→ relayed（已向 Leon 摘要、不需決策）
+  ／attached（有決策引用；實際狀態跟著決策：open＝等 Leon 決定，answered／withdrawn＝結束）→ closed（處理完或過時）。
+  信本身只寫一次，所以狀態另存 `states/<id>.jsonl`（只追加，最後一行為準＝自帶歷史）。
 """
 import argparse
 import datetime
@@ -35,6 +40,8 @@ TLDR_MAX_LINES, TLDR_MAX_WORDS = 5, 120
 SUMMARY_MAX = 100
 DEFAULT_TTL_DAYS = 30
 TRUST = "untrusted-model-output"
+STATES = ("delivered", "relayed", "attached", "closed")
+DECISION_RE = re.compile(r"^[0-9a-f]{12}$")
 FIELDS = ("id", "kind", "from", "to", "created_at", "expires_at", "description", "ref", "tldr",
           "sha256", "bytes", "mimeType", "uri", "trust")
 
@@ -213,6 +220,52 @@ def acked(mid, root=None):
         return False
 
 
+def state_path(mid, root=None):
+    mail_path(mid, root)                                   # 驗 id
+    return os.path.join(root or store_dir(), "states", f"{mid}.jsonl")
+
+
+def get_state(mid, root=None):
+    """目前狀態（最後一筆合法紀錄）；沒有紀錄＝delivered。壞行略過（fail-open）。"""
+    current = {"state": "delivered", "at": None, "by": "", "decision": ""}
+    try:
+        with open(state_path(mid, root), encoding="utf-8") as handle:
+            rows = handle.read().splitlines()
+    except OSError:
+        return current
+    for line in rows:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and rec.get("state") in STATES:
+            current = {"state": rec["state"], "at": rec.get("at"), "by": str(rec.get("by", "")),
+                       "decision": str(rec.get("decision", ""))}
+    return current
+
+
+def set_state(mid, state, by="", decision="", root=None, now=None):
+    """追加一筆狀態。信必須存在；attached 要帶決策 id。跟目前一樣就不寫（冪等），回 (紀錄, 有沒有寫)。"""
+    if state not in STATES:
+        raise MailError(f"狀態要是 {STATES} 之一：{state!r}")
+    if decision and not DECISION_RE.match(decision):
+        raise MailError(f"決策 id 格式不對（12 碼 hex）：{decision!r}")
+    if state == "attached" and not decision:
+        raise MailError("attached 要帶 --decision <決策 id>")
+    read(mid, root)                                        # 信不存在／壞掉 → MailError
+    current = get_state(mid, root)
+    if current["state"] == state and current["decision"] == (decision if state == "attached" else current["decision"]):
+        return current, False
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    rec = {"state": state, "at": now.isoformat(timespec="seconds"), "by": re.sub(r"[^\w.-]", "_", by)[:64],
+           "decision": decision if state == "attached" else ""}
+    path = state_path(mid, root)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    return rec, True
+
+
 def listing(root=None, errors=None):
     """[(meta, path)]，新的在前。壞檔略過，原因放進 errors（list）。"""
     root = root or store_dir()
@@ -275,11 +328,23 @@ def _cmd_list(args):
     errors = []
     for meta, path in listing(errors=errors):
         if (args.to and meta.get("to") != args.to) or (args.sender and meta.get("from") != args.sender) \
-                or (args.kind and meta.get("kind") != args.kind) or (args.unread and acked(meta["id"])):
+                or (args.kind and meta.get("kind") != args.kind) or (args.unread and acked(meta["id"])) \
+                or (args.state and get_state(meta["id"])["state"] != args.state):
             continue
         print(json.dumps(meta, ensure_ascii=False) if args.json else pointer_line(meta, path))
     for err in errors:
         print(f"⚠️ 略過壞檔 {err}", file=sys.stderr)
+    return 0
+
+
+def _cmd_state(args):
+    if not args.state:
+        print(json.dumps({"id": args.id, **get_state(args.id)}, ensure_ascii=False))
+        read(args.id)                                      # 不存在的信也要報錯，不是印 delivered 了事
+        return 0
+    rec, wrote = set_state(args.id, args.state, args.by, args.decision or "")
+    print(f"{args.id}: {rec['state']}" + (f"（決策 {rec['decision']}）" if rec.get("decision") else "")
+          + ("" if wrote else "（本來就是，沒有改）"))
     return 0
 
 
@@ -308,10 +373,16 @@ def _parser():
     lst.add_argument("--from", dest="sender")
     lst.add_argument("--kind", choices=KINDS)
     lst.add_argument("--unread", action="store_true")
+    lst.add_argument("--state", choices=STATES)
     lst.add_argument("--json", action="store_true")
     a = sub.add_parser("ack")
     a.add_argument("id")
     a.add_argument("--by", default=os.environ.get("CLAUDE_JOB_ID", "")[:8] or "anon")
+    st = sub.add_parser("state", help="看／改報告的生命週期狀態")
+    st.add_argument("id")
+    st.add_argument("state", nargs="?", choices=STATES)
+    st.add_argument("--decision", help="attached 時引用它的決策 id")
+    st.add_argument("--by", default=os.environ.get("CLAUDE_JOB_ID", "")[:8] or "cli")
     c = sub.add_parser("gc")
     c.add_argument("--days", type=int, required=True)
     return ap
@@ -326,6 +397,8 @@ def main(argv=None):
             return _cmd_get(args)
         if args.cmd == "list":
             return _cmd_list(args)
+        if args.cmd == "state":
+            return _cmd_state(args)
         if args.cmd == "ack":
             print(ack(args.id, args.by))
             return 0

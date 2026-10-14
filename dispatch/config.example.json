@@ -26,9 +26,10 @@
     "pr_author": "example-org"
   },
   "panel": {
-    "_comment": "required for panel_merge_restart / local-merge exemption. repo: 面板 repo 的 owner/name；local_git_dir: 面板主 checkout 的 git common dir。任一沒設＝沒有 repo 享有只在本機合併的豁免。",
+    "_comment": "required for panel_merge_restart / local-merge exemption. repo: 面板 repo 的 owner/name；local_git_dir: 面板主 checkout 的 git common dir；merge_mode: \"pr\"（面板只能走 PR 進 main）或 \"local\"（允許 A4 本機合併＋重啟與只在本機合併的豁免）。merge_mode 沒設＝pr（fail closed）；repo／local_git_dir 任一沒設或 merge_mode 不是 local＝沒有 repo 享有豁免。",
     "repo": "example-org/chill-work",
-    "local_git_dir": "~/chill-work/.git"
+    "local_git_dir": "~/chill-work/.git",
+    "merge_mode": "pr"
   },
   "backup": {
     "_comment": "required by backup.sh (refuses to run otherwise). gh_account 沒設退回 repo.gh_account；git_host 可用 SSH 別名。",

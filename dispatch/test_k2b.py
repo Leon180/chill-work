@@ -61,8 +61,17 @@ def untracked(w, *rels, root=None):
         _write(os.path.join(root or w.wt, rel), "x\n" * 20)
 
 
-def panel(w, pushurl="DISABLED-use-personal", commits=5):
+def local_merge_mode(w, mode="local"):
+    """K-2b 測的是本機合併豁免；範本預設 panel.merge_mode=pr（J6），這裡明確切成 local。"""
+    path = os.path.join(w.skill, "config.json")
+    cfg = json.load(open(path))
+    cfg.setdefault("panel", {})["merge_mode"] = mode
+    _write(path, json.dumps(cfg, ensure_ascii=False))
+
+
+def panel(w, pushurl="DISABLED-use-personal", commits=5, mode="local"):
     """~/chill-work（主 checkout，common dir 符合登記）＋ .claude/worktrees/panel-change-flow。"""
+    local_merge_mode(w, mode)
     main = os.path.join(w.home, "chill-work")
     subprocess.run(["git", "clone", "-q", w.bare, main], check=True, capture_output=True)
     w._identity(main)
@@ -326,6 +335,19 @@ def _(w):
          "claims_ref": "CLAIMS.jsonl"}]}))
     r = base.rule(w.gate()[1], "A0.repo")
     assert r["ok"] is False and "只收 panel_merge_restart" in r["evidence"], r
+
+
+@case("R15 J6：同 K3 的面板形狀但 panel.merge_mode=pr → 沒有本機合併豁免（no_unpushed 不符）、A4 擋")
+def _(w):
+    wt, head = panel(w, commits=2, mode="pr")
+    claims_at(wt, {"kind": "no_unpushed", "path": wt})
+    row = row_of(verify_rows(w), "no_unpushed")
+    assert row["ok"] is False and not row.get("na"), row
+    panel_na(wt, head)
+    rc, res = w.gate()
+    assert res["summary"] != "ready", res["summary"]
+    mode = base.rule(res, "A4.merge_mode")
+    assert mode["ok"] is False and "只能走 PR" in mode["evidence"], mode
 
 
 @case("R14 沒登記的 repo，pushurl 看不懂 → A0.repo 照舊 unknown")

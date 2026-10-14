@@ -163,7 +163,8 @@ python3 ~/orchestrator/orch_mail.py put --kind report --from <你的 8 碼 id> -
 - **完工出口 `NEXT_ACTION.json`——這不是授權你自己做。** 做完時，如果剩下的下一步**全部**屬於
   這四種，**不寫問句**，在 worktree 根目錄寫 `NEXT_ACTION.json` 後直接結束：
   `push`（分支 `fix|feat|merge/LeonLi/*`）、`open_pr`（base `develop`／`main`）、
-  `merge_into`（自己的 PR 綠燈合進 `develop`）、`panel_merge_restart`（面板分支合進 main 並重啟）。
+  `merge_into`（自己的 PR 綠燈合進 `develop`）、`panel_merge_restart`（面板分支合進 main 並重啟；只在 config `panel.merge_mode=local` 時成立，
+  預設 `pr` 會被擋——面板改交 `push`＋`open_pr` base `main`）。
   orchestrator 用 `next_action.py check <id>` 驗前提，過了才依常駐授權執行；你照舊不合併。
   push、open_pr 你可以自己做（見上一條的範圍）；自己做了就不要再把它寫進這個檔。
   - 格式封閉（`~/.claude/skills/dispatch/next_action.schema.md`），**不寫指令、不寫 PR 標題**：

@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
           for t in test_k2.py test_k2b.py test_next_action.py test_wake_stuck.py test_regression.py \
                    test_config.py test_instances.py test_settings_overlay.py test_context_sources.py test_worktree_sweep.py \
-                   test_validator_home.py test_hook_refs.py test_config_constants.py \
+                   test_validator_home.py test_hook_refs.py test_config_constants.py test_panel_merge_mode.py \
                    clickup_watch/test_mirror.py; do
             echo "::group::$t"; python3 "$t"; echo "::endgroup::"
           done
@@ -143,6 +143,7 @@ jobs:
           for t in test_hwmon.py test_hwmon_gate.py test_hwmon_swap_disabled.py test_hwmon_digest.py; do
             echo "::group::$t"; python3 -m unittest discover -s . -p "$t"; echo "::endgroup::"
           done
-      # test_k2b.py (above) now passes 27/27: the P2 scrub had named the panel repo
+      # test_k2b.py (above) passes 28/28 (R15 = J6 panel.merge_mode=pr; its panel fixture opts into
+      # merge_mode=local because the template now defaults to pr). Earlier: the P2 scrub had named the panel repo
       # inconsistently (next_action.PANEL_REPO=chill-work vs verify_rules.LOCAL_MERGE_REPOS
       # =example-panel); fixed by re-pointing LOCAL_MERGE_REPOS at example-org/chill-work.

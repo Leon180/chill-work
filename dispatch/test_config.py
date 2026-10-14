@@ -69,6 +69,16 @@ class WorkerSettingsTemplate(unittest.TestCase):
             for tool in ("Edit", "Write"):
                 self.assertIn(f"{tool}({{home}}/.claude/{target})", deny)
 
+    def test_control_plane_has_no_hardcoded_home(self):
+        """2026-10-14：打包時把家目錄換成 /Users/me 的地方，裝到 live 會讓 validator 拒絕所有派發、verify 找不到 repo。
+        控制面程式一律用 {home}／expanduser，不得出現寫死的家目錄。"""
+        here = os.path.dirname(os.path.abspath(__file__))
+        for rel in ("dispatch.sh", "verify.py", "worker-settings.template.json",
+                    os.path.join("..", "orchestrator", "orch.sh"),
+                    os.path.join("..", "orchestrator", "worker-settings.template.json")):
+            with open(os.path.join(here, rel), encoding="utf-8") as handle:
+                self.assertNotIn("/Users/me/", handle.read(), rel)
+
     def test_stop_hooks_use_home(self):
         cmds = [h["command"] for r in self.data["hooks"]["Stop"] for h in r["hooks"]]
         self.assertTrue(all("{home}/" in c for c in cmds), cmds)

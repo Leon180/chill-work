@@ -83,9 +83,7 @@ class World:
                            "max_awaiting_human": 0}
         cfg["v1"]["lib_dir"] = "~/.claude/skills/dispatch"
         _write(path, json.dumps(cfg, ensure_ascii=False))
-        # validator 比對字面 /Users/me 路徑；讓樣板渲染成那個形狀
-        tpl = os.path.join(self.v2, "worker-settings.template.json")
-        _write(tpl, _read(tpl).replace("{home}", "/Users/me"))
+        # 2026-10-14 拿掉「樣板渲染成字面 /Users/me」的配合：validator 改用實際家目錄，暫存 HOME 照 {home} 渲染即可。
 
     def agents(self, *rows):
         _write(os.path.join(self.fix, "agents.json"),

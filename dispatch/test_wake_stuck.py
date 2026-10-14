@@ -98,7 +98,7 @@ class World:
             _write(os.path.join(skill, name), text, 0o755)
         _write(os.path.join(skill, "config.py"), CONFIG_PY)
         _write(os.path.join(skill, "worker-contract.md"), "契約（測試用）\n")
-        _write(os.path.join(skill, "worker-settings.json"), json.dumps(SETTINGS))
+        _write(os.path.join(skill, "worker-settings.json"), self.settings_json())
         _write(os.path.join(self.bin, "claude"), CLAUDE_STUB, 0o755)
         _write(os.path.join(self.bin, "ps"), PS_STUB, 0o755)
         _write(os.path.join(self.bin, "sleep"), SLEEP_STUB, 0o755)
@@ -139,11 +139,15 @@ class World:
         path = os.path.join(self.home, ".claude", "projects", "-wt", uuid + ".jsonl")
         self._aged(path, idle_s, "".join(line + "\n" for line in lines))
 
+    def settings_json(self):
+        """validator 用實際家目錄組路徑（2026-10-14 修掉打包時寫死的 /Users/me）：fixture 跟著暫存 HOME 走。"""
+        return json.dumps(SETTINGS).replace("/Users/me", self.home)
+
     def intent(self, sid, dispatched_by, v2_settings=True):
         _write(os.path.join(self.home, ".claude", "dispatch-intent.json"),
                json.dumps({sid: {"slug": "t", "dispatched_by": dispatched_by}}))
         if v2_settings:
-            _write(os.path.join(self.home, "orchestrator", "worker-settings.json"), json.dumps(SETTINGS))
+            _write(os.path.join(self.home, "orchestrator", "worker-settings.json"), self.settings_json())
 
     def resume_line(self):
         return next((l for l in self.log("claude.log").splitlines() if "--resume" in l), "")

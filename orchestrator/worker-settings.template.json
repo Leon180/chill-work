@@ -185,7 +185,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/Users/me/.claude/hooks/deliver-inbox.sh"
+            "command": "{home}/.claude/hooks/deliver-inbox.sh"
           },
           {
             "type": "command",

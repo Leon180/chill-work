@@ -92,9 +92,8 @@ class World:
                            "max_awaiting_human": 0}
         cfg.setdefault("repo", {})["root"] = os.path.join(self.home, "wt")
         _write(path, json.dumps(cfg, ensure_ascii=False))
-        # validator 比對的是字面 /Users/me 路徑；暫存 HOME 下讓樣板照原樣渲染成那個形狀
-        tpl = os.path.join(self.skill, "worker-settings.template.json")
-        _write(tpl, open(tpl).read().replace("{home}", "/Users/me"))
+        # 2026-10-14 拿掉：以前這裡把樣板渲染成字面 /Users/me 來配合 validator，等於把「裝到 live 會拒絕所有派發」的
+        # bug 藏起來。validator 改用實際家目錄後，暫存 HOME 照正常 {home} 渲染即可（D4 驗 validator 本身）。
 
     def _repos(self):
         self.seed, self.bare, self.wt = (os.path.join(self.home, n) for n in ("seed", "origin.git", "wt"))

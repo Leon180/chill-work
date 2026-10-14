@@ -29,13 +29,16 @@ python3 -c "import config; config.render_worker_settings()" 2>/dev/null
 # settings 壞掉不能派：JSON 無效時 worker 可能整份設定失效，deny 規則
 # （rm / curl / git push / 寫 ~/.claude）就不生效了。寧可不派也不要裸奔。
 python3 - "$SETTINGS" <<'VALIDATE' || { echo "worker-settings.json 無效，拒絕派發。修好再來。"; exit 2; }
-import json, sys
+import json, os, sys
 d = json.load(open(sys.argv[1]))          # JSON 壞掉在這裡就爆
 p = d["permissions"]
+# 2026-10-14：打包時這裡被寫死成 /Users/me（同 worker 樣板 e24f348 的問題）——裝到 live 會拒絕所有派發。
+# 用實際家目錄組，跟樣板的 {home} 渲染一致。
+home = os.path.expanduser("~")
 need = {"Bash(rm:*)", "Bash(curl:*)",
-        "Write(/Users/me/.claude/settings.json)",
-        "Write(/Users/me/.claude/hooks/**)",
-        "Write(/Users/me/.claude/skills/**)"}
+        f"Write({home}/.claude/settings.json)",
+        f"Write({home}/.claude/hooks/**)",
+        f"Write({home}/.claude/skills/**)"}
 missing = need - set(p.get("deny", []))
 if missing:
     print("deny 規則缺少:", ", ".join(sorted(missing)), file=sys.stderr)

@@ -31,13 +31,15 @@ python3 -c "import sys;sys.path.insert(0,'$V2_DIR');import config;config.render_
 # （rm / curl / git push / 寫 ~/.claude）就不生效了。寧可不派也不要裸奔。
 _validate_settings() {
 python3 - "$SETTINGS" <<'VALIDATE'
-import json, sys
+import json, os, sys
 d = json.load(open(sys.argv[1]))          # JSON 壞掉在這裡就爆
 p = d["permissions"]
+# 2026-10-14：打包時被寫死成 /Users/me（同 dispatch.sh）——裝到 live 會拒絕所有派發。用實際家目錄。
+home = os.path.expanduser("~")
 need = {"Bash(rm:*)", "Bash(curl:*)",
-        "Write(/Users/me/.claude/settings.json)",
-        "Write(/Users/me/.claude/hooks/**)",
-        "Write(/Users/me/.claude/skills/**)"}
+        f"Write({home}/.claude/settings.json)",
+        f"Write({home}/.claude/hooks/**)",
+        f"Write({home}/.claude/skills/**)"}
 missing = need - set(p.get("deny", []))
 if missing:
     print("deny 規則缺少:", ", ".join(sorted(missing)), file=sys.stderr)

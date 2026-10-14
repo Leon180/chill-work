@@ -37,7 +37,13 @@ import sys
 import verify_rules
 
 JOBS = os.path.expanduser("~/.claude/jobs")
-REPO = "/Users/me/example/example-repo"
+# claim 沒帶 _cwd 時的預設 repo。2026-10-14：打包時被寫死成不存在的 /Users/me/…，那些 claim 會一律「驗不動」；
+# 改讀 dispatch 的 config（repo.root），讀不到才退回目前目錄。
+try:
+    import config as _config
+    REPO = getattr(_config, "REPO", "") or os.getcwd()
+except Exception:  # noqa: BLE001 — config.json 缺或壞：驗證器不能因此不能 import
+    REPO = os.getcwd()
 
 
 def _run(*args, timeout=60, retry=1, strip=True):

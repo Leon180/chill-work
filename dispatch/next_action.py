@@ -53,6 +53,7 @@ ACTION_FIELDS = {
 # 從 dispatch config 讀（verify_rules.setting）；沒設＝空＝對應的規則一律擋，並在 evidence 說是設定缺了。
 REPO_OWNERS = tuple(verify_rules.setting("next_action.repo_owners", []) or ())
 PANEL_REPO = verify_rules.setting("panel.repo", "") or ""
+PANEL_MERGE_MODE = verify_rules.panel_merge_mode()   # "pr"（預設，含沒設）／"local"；只有 local 收 A4
 PR_AUTHOR = (verify_rules.setting("next_action.pr_author", "")
              or verify_rules.setting("repo.gh_account", "") or "")
 BRANCH_NAME = re.compile(r"^(fix|feat|merge)/LeonLi/[A-Za-z0-9._/-]+$")
@@ -679,11 +680,20 @@ def check_panel_merge_sim(action, worktree, index, pins):
     return _rule("A4.merge_sim", None, f"merge-tree 失敗（rc={rc}）：{_tail(err)}", index)
 
 
+def check_panel_merge_mode(index):
+    """J6：panel.merge_mode 不是 local（含沒設）＝面板只能走 PR 進 main，不給本機合併＋重啟。"""
+    if PANEL_MERGE_MODE != "local":
+        return _rule("A4.merge_mode", False,
+                     "config panel.merge_mode=pr（沒設也是 pr）：面板只能走 PR 進 main——"
+                     "改交 push＋open_pr（base main），合併升級給 Leon", index)
+    return _rule("A4.merge_mode", True, "config panel.merge_mode=local：允許本機合併＋重啟", index)
+
+
 def checks_panel(action, worktree, index, context):
-    if action["repo"] != PANEL_REPO or action["base"] != "main":
-        return [check_panel_target(action, index)]
-    return [check_panel_target(action, index),
-            check_panel_merge_sim(action, worktree, index, context["pins"])]
+    rules = [check_panel_target(action, index), check_panel_merge_mode(index)]
+    if any(r["ok"] is False for r in rules):
+        return rules
+    return rules + [check_panel_merge_sim(action, worktree, index, context["pins"])]
 
 
 PER_ACTION = {"push": checks_push, "open_pr": checks_open_pr,

@@ -38,7 +38,7 @@
 | `push` | `action` `repo` `branch` `head_sha` `claims_ref` | A1（#1） |
 | `open_pr` | 上列＋`base` | A2（#2） |
 | `merge_into` | 上列＋`base` `pr` | A3（#3） |
-| `panel_merge_restart` | 上列＋`base`（必須 `main`），`repo` 必須 `example-org/chill-work` | A4（#4） |
+| `panel_merge_restart` | 上列＋`base`（必須 `main`），`repo` 必須 `example-org/chill-work`；dispatch config `panel.merge_mode` 必須是 `local`（沒設＝`pr`＝一律擋，改走 push＋open_pr） | A4（#4） |
 | `post_draft` 或任何其他字串 | 不檢查欄位 | **A5／清單外 → 一律 `blocked`＋升級給 Leon** |
 
 | 欄位 | 限制 |

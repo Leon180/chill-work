@@ -121,8 +121,8 @@ class World:
         git(self.bare, "fetch", "-q", self.wt, f"+{ref}:refs/heads/{branch}")
         git(self.wt, "fetch", "-q", "origin")
 
-    def config(self, drop=()):
-        """改 skill 目錄的 config.json：drop 是要拿掉的點號路徑；drop=None 表示整份 config.json 不在。"""
+    def config(self, drop=(), put=None):
+        """改 skill 目錄的 config.json：drop 是要拿掉的點號路徑、put 是 {點號路徑: 值}；drop=None 表示整份 config.json 不在。"""
         path = os.path.join(self.skill, "config.json")
         if drop is None:
             os.remove(path)
@@ -134,6 +134,12 @@ class World:
             for part in parents:
                 node = node[part]
             node.pop(leaf, None)
+        for dotted, value in (put or {}).items():
+            *parents, leaf = dotted.split(".")
+            node = cfg
+            for part in parents:
+                node = node.setdefault(part, {})
+            node[leaf] = value
         _write(path, json.dumps(cfg, ensure_ascii=False))
 
     def na(self, *actions, summary=None, **top):
@@ -593,16 +599,19 @@ def _(w):
 
 
 # ── A4 panel ─────────────────────────────────────────────────
-@case("21 panel_merge_restart：與 main 無衝突 → ready，pin main tip", url=PANEL_URL)
+@case("21 panel_merge_restart（merge_mode=local）：與 main 無衝突 → ready，pin main tip", url=PANEL_URL)
 def _(w):
+    w.config(put={"panel.merge_mode": "local"})
     w.na(w.act("panel_merge_restart", repo="example-org/chill-work", base="main"))
     w.run()
     ready(w)
     assert w.result["pins"][0]["ref"] == "main" and "8787" in w.result["steps"][0]
+    assert w.rule("A4.merge_mode")["ok"] is True
 
 
 @case("21b panel 與 main 衝突 → blocked A4.merge_sim", url=PANEL_URL)
 def _(w):
+    w.config(put={"panel.merge_mode": "local"})
     git(w.wt, "checkout", "-q", "main")
     w.commit("b.txt", "main 也改了這行\n")
     git(w.wt, "checkout", "-q", BRANCH)
@@ -624,6 +633,31 @@ def _(w):
     w.na(w.act("panel_merge_restart", repo="example-org/chill-work", base="main"))
     w.run()
     blocked(w, "A4.target", "panel.repo 未設定")
+
+
+@case("21e J6 merge_mode=pr → blocked A4.merge_mode，提示走 PR、不做模擬合併", url=PANEL_URL)
+def _(w):
+    w.config(put={"panel.merge_mode": "pr"})
+    w.na(w.act("panel_merge_restart", repo="example-org/chill-work", base="main"))
+    w.run()
+    blocked(w, "A4.merge_mode", "只能走 PR")
+    assert not [r for r in w.result["rules"] if r["rule"] == "A4.merge_sim"], "pr 模式不該跑到模擬合併"
+
+
+@case("21f J6 merge_mode 沒設 → 預設 pr，blocked A4.merge_mode（fail closed）", url=PANEL_URL)
+def _(w):
+    w.config(drop=["panel.merge_mode"])
+    w.na(w.act("panel_merge_restart", repo="example-org/chill-work", base="main"))
+    w.run()
+    blocked(w, "A4.merge_mode", "沒設也是 pr")
+
+
+@case("21g J6 merge_mode 是其他值（\"yes\"）→ 當 pr，blocked A4.merge_mode", url=PANEL_URL)
+def _(w):
+    w.config(put={"panel.merge_mode": "yes"})
+    w.na(w.act("panel_merge_restart", repo="example-org/chill-work", base="main"))
+    w.run()
+    blocked(w, "A4.merge_mode", "只能走 PR")
 
 
 # ── schema ───────────────────────────────────────────────────
@@ -838,6 +872,9 @@ MUTATIONS = [
     ("不做模擬合併", 'main_tip, action["head_sha"])', "main_tip, main_tip)", {"21b"}),
     ("面板不驗 repo", '    if action["repo"] != PANEL_REPO:\n        bad.append', '    if False:\n        bad.append', {"21c"}),
     ("A5 放行", '_rule("A5.escalate", False', '_rule("A5.escalate", True', {"24", "24b"}),
+    # 對照組：等同修正前（A4 不看 merge_mode）——pr／沒設的情境必須失敗
+    ("面板不看 merge_mode（修正前）", '    if PANEL_MERGE_MODE != "local":\n        return _rule("A4.merge_mode", False',
+     '    if False:\n        return _rule("A4.merge_mode", False', {"21e", "21f", "21g"}),
 ]
 
 INBOX_MUTATIONS = [

@@ -40,7 +40,7 @@ class LocalMergeRepos(unittest.TestCase):
             self.assertEqual(verify_rules._local_merge_repos(), {})
 
     def test_configured_repo_is_lowercased_like_repo_of(self):
-        values = {"panel.repo": "Owner/Panel", "panel.local_git_dir": "~/panel/.git"}
+        values = {"panel.repo": "Owner/Panel", "panel.local_git_dir": "~/panel/.git", "panel.merge_mode": "local"}
         with mock.patch.object(config, "get", _fake_get(values)):
             table = verify_rules._local_merge_repos()
         self.assertEqual(table, {"owner/panel": "~/panel/.git"})

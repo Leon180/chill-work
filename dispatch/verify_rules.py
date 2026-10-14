@@ -135,9 +135,17 @@ STATUS_ARGS = ("status", "--porcelain=v1", "-z", "--untracked-files=all")
 #      但改不了自己在哪個 repo 裡——只看 url 的話，主 repo 的 worker 改一行 config 就能豁免）；
 #   3. origin 的 pushurl 被設成「不是 URL」的值（`DISABLED-use-personal`）。
 #      有人把 pushurl 改回能推，這個 repo 就回到一般規則。
-# 來源：config 的 panel.repo（owner/name）＋ panel.local_git_dir。任一沒設＝登記表為空＝沒有 repo 享有豁免。
+# 來源：config 的 panel.repo（owner/name）＋ panel.local_git_dir＋ panel.merge_mode=local。
+# 任一不成立＝登記表為空＝沒有 repo 享有豁免。
+def panel_merge_mode():
+    """面板合進 main 的方式：只有明確寫 "local" 才允許本機合併＋重啟；沒設或其他值一律 "pr"（fail closed）。"""
+    return "local" if setting("panel.merge_mode", "") == "local" else "pr"
+
+
 def _local_merge_repos():
     repo, git_dir = setting("panel.repo", ""), setting("panel.local_git_dir", "")
+    if panel_merge_mode() != "local":
+        return {}
     return {str(repo).lower(): str(git_dir)} if repo and git_dir else {}
 
 

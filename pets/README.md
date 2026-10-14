@@ -32,4 +32,9 @@ CHILL_PETS_URL=http://127.0.0.1:8799/pets.html <…>/ChillPets   # 連預覽用�
 
 - 只放主螢幕：每個螢幕各開一頁的話，每隻寵物會重複出現。多螢幕之後再做（例如由殼指定哪一頁畫哪幾隻）。
 - 切換滑鼠穿透是 30 Hz 輪詢游標位置，第一下點擊有可能被吃掉（v1 研究的推論）——**需要實際在桌面上試**。
-- 角色用面板內建的向量角色（`pets.json` 的 `actor`）。`export-svg`（把角色匯出成靜態 SVG，給 A1／Rive／手機用）還沒做。
+- 角色用面板內建的向量角色（`pets.json` 的 `actor`）。
+
+## 角色匯出成靜態 SVG（給 A1／Rive／手機用）
+
+`node tools/export-svg.cjs --out <目錄>` 會輸出每個角色 × 動作 × 毛色一張 SVG，另附 `manifest.json`（2026-10-14 實跑結果：5 個角色、360 張）。
+原始碼仍然是 `panel/js/actors-vector.js`：改了角色就重跑這支，**不要手改輸出檔**。

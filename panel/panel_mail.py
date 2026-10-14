@@ -1,0 +1,215 @@
+"""報告檢視（指標倉 orch-mail）的後端：列出、讀取、對整份或某一段留評論（Leon 決策 f0e11233ad54）。
+
+一切在本機：倉庫是 `orchestrator/orch_mail.py` 那一份（ORCH_MAIL_DIR），面板只讀它、並把評論**寫成新的一封**
+（kind=review、ref=原報告 id；倉庫只寫一次、不改舊信），再把**一行指標**投遞給寫報告的那支 session。
+
+錨點（評論貼在哪一段）用 W3C Web Annotation 的詞彙，**以報告的「區塊」為單位**：
+  {"block": 3, "quote": {"type": "TextQuoteSelector", "exact": "…", "prefix": "≤32", "suffix": "≤32"},
+   "position": {"type": "TextPositionSelector", "start": 12, "end": 40}}
+- block：前端把原文切成的第幾個區塊（空行分段；``` 圍起來的整段算一塊）。切法在 `blocks()`，前後端共用同一套規則。
+- position 是**區塊內、以 Unicode code point 計**的位移（W3C §4.2.4–4.2.5）；伺服器驗 `區塊[start:end] == exact`。
+- 報告內容以 sha256 定址、永不改變，所以不需要模糊比對（Hypothesis 需要是因為它的文件會變）。
+- 所有文字都當**純文字**存與轉送；前端只用 textContent 建 DOM（報告與評論都是不可信內容）。
+研究：proposal-panel-progress-evidence/annotation-research.md。
+"""
+import datetime
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ORCH_DIR = os.environ.get("ORCH_MAIL_LIB") or os.path.normpath(os.path.join(HERE, os.pardir, "orchestrator"))
+if ORCH_DIR not in sys.path:
+    sys.path.append(ORCH_DIR)
+try:
+    import orch_mail as om            # noqa: E402
+    IMPORT_ERROR = ""
+except ImportError as exc:            # 指標倉不在 → 報告檢視顯示原因，其他面板功能照常
+    om = None
+    IMPORT_ERROR = f"找不到 orch_mail.py（{ORCH_DIR}）：{exc}"
+
+SESSION_RE = re.compile(r"^[0-9a-f]{8}$")
+MAX_COMMENTS, MAX_TEXT, MAX_QUOTE = 50, 4000, 1000
+REVIEWER = "leon"
+
+
+class MailViewError(Exception):
+    pass
+
+
+# ── 純函式 ─────────────────────────────────────────────────
+def blocks(body):
+    """原文 → 區塊清單（字串）。空行分段；``` 圍起來的整段（含空行）算一塊。前端 js/mail.js 用同一套規則。"""
+    out, cur, fence = [], [], False
+    for line in body.split("\n"):
+        if line.strip().startswith("```"):
+            fence = not fence
+            cur.append(line)
+            continue
+        if not fence and not line.strip():
+            if cur:
+                out.append("\n".join(cur))
+                cur = []
+            continue
+        cur.append(line)
+    if cur:
+        out.append("\n".join(cur))
+    return out
+
+
+def _clip(value, limit):
+    return str(value or "")[:limit]
+
+
+def validate_anchor(raw, block_texts):
+    """block_texts：`blocks(報告)`。position（區塊內、以 code point 計）有給就必須和 exact 對得上——
+    報告以 sha256 定址、不會變，所以不做模糊比對；對不上＝前端算錯位移，直接拒絕（W3C §4.2.4–4.2.5）。"""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise MailViewError("anchor 必須是物件")
+    block = raw.get("block")
+    if not isinstance(block, int) or isinstance(block, bool) or not 0 <= block < len(block_texts):
+        raise MailViewError("anchor.block 超出範圍")
+    quote = raw.get("quote") or {}
+    exact = _clip(quote.get("exact"), MAX_QUOTE)
+    if not exact.strip():
+        raise MailViewError("anchor.quote.exact 不能是空的")
+    pos = raw.get("position") or {}
+    start, end = pos.get("start"), pos.get("end")
+    position = None
+    if all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in (start, end)) and end > start:
+        if block_texts[block][start:end] != exact:
+            raise MailViewError("anchor.position 與 quote.exact 對不上（位移算錯）")
+        position = {"type": "TextPositionSelector", "start": start, "end": end}
+    elif exact not in block_texts[block]:
+        raise MailViewError("anchor.quote.exact 不在這個區塊裡")
+    anchor = {"block": block, "quote": {"type": "TextQuoteSelector", "exact": exact,
+                                        "prefix": _clip(quote.get("prefix"), 32), "suffix": _clip(quote.get("suffix"), 32)}}
+    return {**anchor, "position": position} if position else anchor
+
+
+def validate_review(body, block_texts):
+    """回 (overall, comments)。至少要有一則整體回覆或一則段落評論。"""
+    if not isinstance(body, dict):
+        raise MailViewError("body 必須是物件")
+    overall = _clip(body.get("overall"), MAX_TEXT).strip()
+    raw = body.get("comments") or []
+    if not isinstance(raw, list) or len(raw) > MAX_COMMENTS:
+        raise MailViewError(f"comments 必須是最多 {MAX_COMMENTS} 則的陣列")
+    comments = []
+    for c in raw:
+        if not isinstance(c, dict):
+            raise MailViewError("每則評論必須是物件")
+        text = _clip(c.get("text"), MAX_TEXT).strip()
+        if not text:
+            raise MailViewError("評論內容不能是空的")
+        comments.append({"anchor": validate_anchor(c.get("anchor"), block_texts), "text": text})
+    if not overall and not comments:
+        raise MailViewError("沒有任何評論")
+    return overall, comments
+
+
+def compose(meta, overall, comments):
+    """評論信的內文（Markdown，給寫報告的 session 讀）。引用原文一律放進引用區塊。"""
+    lines = [f"# Leon 對報告的評論：{meta.get('description', '')}", "",
+             f"- 原報告：`[mail {meta['id']}]`（`get {meta['id']} --section …` 可對照原文）", "",
+             "## TL;DR"]
+    lines.append(f"- {len(comments)} 則段落評論" + ("、1 則整體回覆" if overall else ""))
+    if overall:
+        lines.append("- 整體：" + overall.splitlines()[0][:150])
+    if overall:
+        lines += ["", "## 整體回覆", "", overall]
+    for n, c in enumerate(comments, 1):
+        a = c["anchor"]
+        where = f"第 {a['block'] + 1} 段" if a else "整份"
+        quote = a["quote"]["exact"] if a else ""
+        lines += ["", f"## 評論 {n}（{where}）"]
+        if quote:
+            lines += ["> " + q for q in quote.splitlines()]
+            lines.append("")
+        lines.append(c["text"])
+    return "\n".join(lines) + "\n"
+
+
+# ── I/O ─────────────────────────────────────────────────────
+def _require():
+    if om is None:
+        raise MailViewError(IMPORT_ERROR)
+
+
+def _reviews_dir():
+    return os.path.join(om.store_dir(), "reviews")
+
+
+def reviews_for(mid):
+    """這封報告的評論（sidecar JSON），舊的在前。壞檔略過。"""
+    out = []
+    try:
+        names = sorted(os.listdir(_reviews_dir()))
+    except OSError:
+        return out
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(_reviews_dir(), name), encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("report") == mid:
+            out.append(data)
+    return sorted(out, key=lambda d: d.get("at", ""))
+
+
+def listing():
+    """報告清單（不含評論信本身），新的在前；每封附評論數。"""
+    _require()
+    errors = []
+    rows = []
+    for meta, _path in om.listing(errors=errors):
+        if meta.get("kind") == "review":
+            continue
+        rows.append({k: meta.get(k) for k in ("id", "kind", "from", "to", "created_at", "description", "ref", "tldr", "bytes")}
+                    | {"acked": om.acked(meta["id"]), "reviews": len(reviews_for(meta["id"]))})
+    return {"mails": rows, "errors": errors[:20], "store": om.store_dir().replace(os.path.expanduser("~"), "~", 1)}
+
+
+def read(mid):
+    _require()
+    try:
+        meta, body = om.read(mid)
+    except om.MailError as exc:
+        raise MailViewError(str(exc)) from exc
+    return {"meta": {k: meta.get(k) for k in om.FIELDS if k != "uri"}, "body": body,
+            "blocks": len(blocks(body)), "reviews": reviews_for(mid)}
+
+
+def review(mid, body, deliver, now=None):
+    """存評論、投遞指標。回 (http 狀態碼, payload)。deliver(sid, text, tag) → (ok, 訊息)。"""
+    _require()
+    try:
+        meta, report = om.read(mid)
+        overall, comments = validate_review(body, blocks(report))
+    except (om.MailError, MailViewError) as exc:
+        return 400, {"ok": False, "message": str(exc)}
+    text = compose(meta, overall, comments)
+    summary = f"Leon 評論：{meta.get('description', '')}"[:om.SUMMARY_MAX]
+    rmeta, rpath, _created = om.put(text, "review", REVIEWER, meta.get("from", ""), summary, ref=mid)
+    pointer = om.pointer_line(rmeta, rpath)
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    os.makedirs(_reviews_dir(), exist_ok=True)
+    side = {"id": rmeta["id"], "report": mid, "at": now.isoformat(timespec="seconds"), "overall": overall,
+            "comments": comments, "pointer": pointer}
+    with open(os.path.join(_reviews_dir(), f"{rmeta['id']}.json"), "w", encoding="utf-8") as handle:
+        json.dump(side, handle, ensure_ascii=False, indent=1)
+    author = str(meta.get("from") or "")
+    if SESSION_RE.match(author):
+        ok, msg = deliver(author, pointer, "mail-review")
+        delivered = bool(ok)
+        message = "已存，並把指標投遞給 " + author if ok else f"已存；投遞給 {author} 失敗：{msg}"
+    else:
+        delivered = False
+        message = f"已存；寫報告的「{author}」不是 session id，沒有可以投遞的 inbox"
+    return 200, {"ok": True, "review": side, "pointer": pointer, "delivered": delivered, "message": message}

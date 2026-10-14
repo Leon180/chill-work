@@ -1,0 +1,153 @@
+"""報告檢視（panel_mail）：區塊切分、評論驗證、評論信內文、存＋投遞。指標倉一律在暫存目錄。
+
+    python3 -m unittest tests/test_panel_mail.py -v
+"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+_TMP = tempfile.mkdtemp(prefix="panel-mail-test-")
+os.environ["ORCH_MAIL_DIR"] = os.path.join(_TMP, "store")
+import panel_mail as pm    # noqa: E402
+
+REPORT = "# 報告\n\n## TL;DR\n- 第一點\n- 第二點\n\n## 細節\n第一行\n第二行\n\n```\ncode 1\n\ncode 2\n```\n\n最後一段。\n"
+AUTHOR = "abcd1234"
+BLK = pm.blocks(REPORT)
+
+
+def anchor(block, exact, start=None, end=None):
+    a = {"block": block, "quote": {"exact": exact, "prefix": "", "suffix": ""}}
+    if start is not None:
+        a["position"] = {"start": start, "end": end}
+    return a
+
+
+class BlocksTest(unittest.TestCase):
+    def test_blank_lines_split_and_fences_stay_whole(self):
+        b = pm.blocks(REPORT)
+        self.assertEqual(b[0], "# 報告")
+        self.assertEqual(b[1], "## TL;DR\n- 第一點\n- 第二點")
+        self.assertIn("code 1\n\ncode 2", b[3])          # 圍欄裡的空行不切
+        self.assertEqual(b[-1], "最後一段。")
+        self.assertEqual(len(b), 5)
+
+
+class ValidateTest(unittest.TestCase):
+    def test_overall_or_comments_required(self):
+        with self.assertRaises(pm.MailViewError):
+            pm.validate_review({}, BLK)
+        overall, comments = pm.validate_review({"overall": "  整體 OK  "}, BLK)
+        self.assertEqual((overall, comments), ("整體 OK", []))
+
+    def test_anchor_bounds_and_shape(self):
+        _, c = pm.validate_review({"comments": [{"anchor": anchor(2, "第一行", 6, 9), "text": "這裡要改"}]}, BLK)
+        self.assertEqual(c[0]["anchor"]["quote"]["type"], "TextQuoteSelector")
+        self.assertEqual(c[0]["anchor"]["position"], {"type": "TextPositionSelector", "start": 6, "end": 9})
+        for bad in (anchor(9, "x"), anchor(-1, "x"), anchor(1, ""), {"block": True, "quote": {"exact": "x"}}, "nope"):
+            with self.subTest(bad=bad), self.assertRaises(pm.MailViewError):
+                pm.validate_review({"comments": [{"anchor": bad, "text": "t"}]}, BLK)
+
+    def test_position_must_match_exact(self):
+        """報告不會變，所以位移對不上＝前端算錯，直接拒絕（不做模糊比對）。對照：對得上就過（上一則測試）。"""
+        with self.assertRaisesRegex(pm.MailViewError, "對不上"):
+            pm.validate_review({"comments": [{"anchor": anchor(2, "第一行", 7, 10), "text": "t"}]}, BLK)
+
+    def test_exact_must_be_in_block_when_no_position(self):
+        with self.assertRaisesRegex(pm.MailViewError, "不在這個區塊"):
+            pm.validate_review({"comments": [{"anchor": anchor(2, "根本沒這句"), "text": "t"}]}, BLK)
+
+    def test_offsets_are_code_points(self):
+        """W3C §4.2.4：以 code point 計。emoji（U+1F600）在 JS 是 2 個 UTF-16 單位、在這裡是 1。"""
+        blk = pm.blocks("前 😀 後面這句")
+        _, c = pm.validate_review({"comments": [{"anchor": anchor(0, "後面", 4, 6), "text": "t"}]}, blk)
+        self.assertEqual(c[0]["anchor"]["position"]["start"], 4)
+
+    def test_bad_position_dropped_not_fatal(self):
+        _, c = pm.validate_review({"comments": [{"anchor": anchor(1, "第一點", 9, 3), "text": "t"}]}, BLK)
+        self.assertNotIn("position", c[0]["anchor"])
+
+    def test_limits(self):
+        with self.assertRaises(pm.MailViewError):
+            pm.validate_review({"comments": [{"text": "t"}] * (pm.MAX_COMMENTS + 1)}, BLK)
+        with self.assertRaises(pm.MailViewError):
+            pm.validate_review({"comments": [{"anchor": None, "text": "   "}]}, BLK)
+        _, c = pm.validate_review({"comments": [{"text": "x" * (pm.MAX_TEXT + 50)}]}, BLK)
+        self.assertEqual(len(c[0]["text"]), pm.MAX_TEXT)
+
+
+class ComposeTest(unittest.TestCase):
+    def test_review_markdown_quotes_and_tldr(self):
+        meta = {"id": "0123456789abcdef", "description": "某報告"}
+        text = pm.compose(meta, "整體方向 OK", [{"anchor": pm.validate_anchor(anchor(2, "第一行\n第二行"), BLK), "text": "第二行寫錯"}])
+        self.assertIn("## TL;DR", text)
+        self.assertIn("> 第一行\n> 第二行", text)          # 原文放引用區塊
+        self.assertIn("第 3 段", text)
+        self.assertIn("`[mail 0123456789abcdef]`", text)
+
+
+class ReviewTest(unittest.TestCase):
+    def setUp(self):
+        # 每個測試一個倉庫：報告內容相同＝id 相同，共用倉庫的話前一個測試的評論會算進來。
+        os.environ["ORCH_MAIL_DIR"] = tempfile.mkdtemp(prefix="store-", dir=_TMP)
+        meta, _, _ = pm.om.put(REPORT, "report", AUTHOR, "orch-work", "測試報告")
+        self.mid = meta["id"]
+        self.delivered = []
+
+    def deliver(self, sid, text, tag):
+        self.delivered.append((sid, text, tag))
+        return True, "ok"
+
+    def test_review_stored_as_new_mail_and_pointer_delivered(self):
+        code, payload = pm.review(self.mid, {"overall": "整體 OK",
+                                             "comments": [{"anchor": anchor(4, "最後一段"), "text": "再補一句"}]}, self.deliver)
+        self.assertEqual(code, 200, payload)
+        self.assertTrue(payload["delivered"])
+        sid, text, tag = self.delivered[0]
+        self.assertEqual((sid, tag), (AUTHOR, "mail-review"))
+        self.assertRegex(text, r"^\[mail [0-9a-f]{16}\] review from leon: Leon 評論：測試報告 → ")
+        self.assertNotIn("\n", text)                         # 投遞的是一行指標，不是整份
+        rmeta, rbody = pm.om.read(payload["review"]["id"])
+        self.assertEqual((rmeta["kind"], rmeta["ref"], rmeta["to"]), ("review", self.mid, AUTHOR))
+        self.assertIn("再補一句", rbody)
+        view = pm.read(self.mid)
+        self.assertEqual(len(view["reviews"]), 1)
+        self.assertEqual(view["blocks"], 5)
+        listed = {m["id"]: m for m in pm.listing()["mails"]}
+        self.assertEqual(listed[self.mid]["reviews"], 1)
+        self.assertNotIn(payload["review"]["id"], listed, "評論信本身不出現在報告清單")
+
+    def test_non_session_author_stored_but_not_delivered(self):
+        meta, _, _ = pm.om.put(REPORT + "x", "report", "rachelview", "orch-work", "非 session 寫的")
+        code, payload = pm.review(meta["id"], {"overall": "收到"}, self.deliver)
+        self.assertEqual(code, 200)
+        self.assertFalse(payload["delivered"])
+        self.assertEqual(self.delivered, [])
+        self.assertIn("不是 session id", payload["message"])
+
+    def test_delivery_failure_reported_review_kept(self):
+        code, payload = pm.review(self.mid, {"overall": "投遞會失敗"}, lambda *a: (False, "查無此 job"))
+        self.assertEqual(code, 200)
+        self.assertFalse(payload["delivered"])
+        self.assertIn("查無此 job", payload["message"])
+        pm.om.read(payload["review"]["id"])                  # 評論信還是存下來了
+
+    def test_bad_review_rejected_nothing_written(self):
+        before = len(os.listdir(pm.om.store_dir()))
+        code, payload = pm.review(self.mid, {"comments": [{"anchor": anchor(99, "x"), "text": "t"}]}, self.deliver)
+        self.assertEqual(code, 400)
+        self.assertEqual(len(os.listdir(pm.om.store_dir())), before)
+        self.assertEqual(self.delivered, [])
+
+    def test_unknown_report(self):
+        code, _ = pm.review("ffffffffffffffff", {"overall": "x"}, self.deliver)
+        self.assertEqual(code, 400)
+        with self.assertRaises(pm.MailViewError):
+            pm.read("ffffffffffffffff")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -75,6 +75,7 @@ import panel_next_action  # noqa: E402  交件的 NEXT_ACTION.json 判定（只�
 import panel_liveness    # noqa: E402  背景喚醒偵測（唯讀、有快取）
 import panel_notes       # noqa: E402  個人便條紙（完全不碰 Claude）
 import panel_decisions   # noqa: E402  決策收件匣（orchestrator 寫、Leon 在面板回覆；見 ADR-0021）
+import panel_mail        # noqa: E402  報告檢視：指標倉（orch-mail）＋段落評論（見該檔）
 import panel_orch        # noqa: E402  orchestrator 入口（登記檔、狀態；見 ORCH-ENTRY.md）
 import panel_instance    # noqa: E402  多 orchestrator 實例：只畫本實例的 worker（見該檔）
 import panel_default_pick  # noqa: E402  伺服端預設角色組合（多實例共用；見該檔）
@@ -966,6 +967,9 @@ def _orch_tell(body):
 # 這裡只接三條線：收件人是誰（現任 orchestrator）、怎麼送（do_tell）、URL 長什麼樣。
 # **請求裡沒有收件人欄位**：orchestrator 由登記檔＋agents 決定，來源 session 由決策檔決定。
 _DECISION_POST_RE = re.compile(r"^/api/decisions/([0-9a-f]{12})/(answer|withdraw)$")
+# 報告檢視（panel_mail）：id＝指標倉的 16 碼 hex；只有讀與「留評論」兩種。
+_MAIL_GET_RE = re.compile(r"^/api/mail/[0-9a-f]{16}$")
+_MAIL_POST_RE = re.compile(r"^/api/mail/[0-9a-f]{16}/review$")
 
 
 def _current_orchestrator():
@@ -1263,6 +1267,14 @@ class Handler(BaseHTTPRequestHandler):
             except panel_notes.NotesError as exc:
                 payload = {"notes": {}, "error": str(exc), "path": where}
             self._send(200, json.dumps(payload, ensure_ascii=False))
+        elif self.path == "/api/mail" or _MAIL_GET_RE.match(self.path):
+            # 報告檢視（指標倉）：唯讀。內容是別的 session 寫的、不可信——前端一律 escape 後才畫。
+            try:
+                payload = panel_mail.listing() if self.path == "/api/mail" else panel_mail.read(self.path.rsplit("/", 1)[1])
+                self._send(200, json.dumps(payload, ensure_ascii=False, default=str))
+            except panel_mail.MailViewError as exc:
+                self._send(404 if self.path != "/api/mail" else 200,
+                           json.dumps({"mails": [], "error": str(exc)}, ensure_ascii=False))
         elif self.path == "/api/open-items":
             # 未結案清單（A-1）：唯讀、不開行程、不打外部 API；保護等級同 /api/decisions。
             self._send(200, json.dumps(open_items_view(), ensure_ascii=False, default=str))
@@ -1396,6 +1408,12 @@ class Handler(BaseHTTPRequestHandler):
             ok, msg = panel_notes.delete(body.get("id"))
             self._send(200 if ok else 400, json.dumps({"ok": ok, "message": msg},
                                                       ensure_ascii=False))
+            return
+        if _MAIL_POST_RE.match(self.path):
+            # 報告評論：寫一封新的 review 信進指標倉，再把**一行指標**投遞給寫報告的 session。
+            # 只寫倉庫與 inbox、不開行程（同 /api/tell 的等級）。超限一律拒絕，不截斷 Leon 寫的字。
+            code, payload = panel_mail.review(self.path.split("/")[3], body, deliver=_deliver)
+            self._send(code, json.dumps(payload, ensure_ascii=False, default=str))
             return
         if self.path.startswith("/api/decisions/"):
             # 決策收件匣的回覆／撤回。**只有這兩條**（_DECISION_POST_RE），其餘 404。
@@ -1612,6 +1630,7 @@ JS_FILES = {
     "/js/decisions.js": "decisions.js",       # 決策收件匣（見 panel_decisions.py、ADR-0021）
     "/js/open-items.js": "open-items.js",     # 未結案清單（A-2；GET /api/open-items，見 open_items.py）
     "/js/pets.js": "pets.js",                 # 桌面寵物頁的邏輯（pets.html；殼見 pets/ChillPets）
+    "/js/mail.js": "mail.js",                 # 報告檢視＋段落評論（見 panel_mail.py）
 }
 
 # ── 角色／擺設／場景的素材 ───────────────────────────────

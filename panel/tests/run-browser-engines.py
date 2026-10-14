@@ -80,6 +80,8 @@ TESTS = (
     {"name": "open-items-browser.cjs", "needs_panel": False},
     # 桌面寵物頁（2026-10-14）：殼會收到的 rects／open 訊息、長按拖曳、位置記憶；WebKit 才是殼真正用的引擎
     {"name": "pets-browser.cjs", "needs_panel": False},
+    # 報告檢視＋段落評論（2026-10-14）：真的後端、暫存指標倉與 jobs；選取→錨點→送出→作者 inbox 收到一行指標
+    {"name": "mail-browser.cjs", "needs_panel": False},
 )
 # 測試裡寫死的截圖目錄 → 暫存子目錄（不要把 /private/tmp 或 docs/shots 弄髒）
 SHOT_DIRS = {

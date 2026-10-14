@@ -6,7 +6,7 @@
 ## TL;DR
 
 - **現在不建議切。** 功能面已經沒問題：三個核心元件都**沒有**「live 有、chill 沒有」的引擎程式碼（沒有 (a) 類程式碼），也沒有兩邊各改的分歧（沒有 (c)）。chill 是 live 的超集。
-- **最大阻礙是 P2 scrub 留下的寫死值。** 切過去以後，**每一次派工都會被拒**：`dispatch/dispatch.sh:36-38` 與 `orchestrator/orch.sh:38-40` 的驗證器寫死 `/Users/me`，但樣板渲染出來是 `/Users/lileon`（✔🟢 程式碼；🟡 沒實跑）。另外還有一串**常數**（不是設定）被換成 `example-org`，會讓 next_action、verify、進度頁、pins 靜悄悄地做錯事。
+- **最大阻礙是 P2 scrub 留下的寫死值。** 切過去以後，**每一次派工都會被拒**：`dispatch/dispatch.sh:36-38` 與 `orchestrator/orch.sh:38-40` 的驗證器寫死 `/Users/me`，但樣板渲染出來是 Leon 的 `$HOME`（✔🟢 程式碼；🟡 沒實跑）。另外還有一串**常數**（不是設定）被換成 `example-org`，會讓 next_action、verify、進度頁、pins 靜悄悄地做錯事。
 - **第二個阻礙：兩份 hooks 目錄已經分岔。** live 的 `~/.claude/hooks/*` 是 symlink，指向 `skills/dispatch/hooks/`。chill 的 `dispatch/hooks/deliver-inbox.sh` 卻是**舊版**，少了 orch-mail 指標投遞（✔🟢）。照 PHASE1-SYNC §5 方案 A 換 symlink，live 的功能會倒退。
 - **私有設定層一個都還沒建。** 沒有 `*.local.*`，也沒有 `~/.config/chill-work/`，`state.prefix` 也沒設（✔🟢）。照現狀切過去會掉 4 條 allow、公司的 review 規則、DDD 交易規則，看板歷史也會從零開始。
 - **chill-work 沒有 `main` 分支。** 本機與遠端都只有 `p1-panel`（遠端 HEAD 也指向它，✔🟢）。PHASE1-SYNC §5.3 說的「併入主分支」沒有對象。
@@ -61,7 +61,7 @@ live 在 10-07 之後的改動（dispatch.sh 的 `--wake` relaunch、orch-mail �
 
 | 檔案 | 類 | 差異 |
 |---|---|---|
-| **dispatch.sh** | **d! 阻斷** | `:36-38` 驗證器要求 deny 裡有 `Write(/Users/me/...)`（✔🟢），但樣板渲染的是 `{home}`=`/Users/lileon` → 缺規則，exit 2，**每一次派工都會被拒**。test_k2 把 `{home}` 渲染成 `/Users/me`，所以測試蓋過了這個問題。另外附加 `worker-contract.local.md`、面板預設改成相鄰目錄（b） |
+| **dispatch.sh** | **d! 阻斷** | `:36-38` 驗證器要求 deny 裡有 `Write(/Users/me/...)`（✔🟢），但樣板渲染的是 `{home}`＝執行期的 `$HOME` → 缺規則，exit 2，**每一次派工都會被拒**。test_k2 把 `{home}` 渲染成 `/Users/me`，所以測試蓋過了這個問題。另外附加 `worker-contract.local.md`、面板預設改成相鄰目錄（b） |
 | **verify.py** | **d!** | `REPO="/Users/me/example/example-repo"`（✔🟢 `:40`），claim 沒有 `_cwd` 時會用到 |
 | **next_action.py** | **d!** | `REPO_OWNERS`／`PANEL_REPO`／`PR_AUTHOR` 都是 `example-org`（✔🟢 `:53-55`），而且是常數，不讀設定 → 真實 repo 的完工出口會被擋在 A0／A3／A4 |
 | **verify_rules.py** | **d!** | `LOCAL_MERGE_REPOS={"example-org/chill-work": ...}`（✔🟢 `:124`） |
@@ -167,7 +167,7 @@ live 在 10-07 之後的改動（dispatch.sh 的 `--wake` relaunch、orch-mail �
 | F4 | scrub 成常數的值改從設定讀：`verify.REPO`、`next_action.{REPO_OWNERS,PANEL_REPO,PR_AUTHOR}`、`verify_rules.LOCAL_MERGE_REPOS`、`record.{CS_CREATORS,me_id}`、SKILL.md 的 yaml 路徑、backup.sh；panel 的 `progress.DEFAULTS`、`tracking_pins.DEFAULT_ORGS` 維持從 tracking config 讀，並修正 `panel/config.example.json` 的巢狀結構 | 會靜悄悄做錯事 |
 | F5 | `orch_instance.py` 的 `PANEL_DIR` 改用 `realpath`；`orch-instance` 改用 `pwd -P` | 方案 A 的 symlink 下會解析錯 |
 | F6 | `panel_restore_run.py`、`tracking_measure.py` 的 DISPATCH 預設，改成和 panel.py 一致（相鄰目錄） | chill 內部不一致 |
-| F7 | 開 `main`（從 `p1-panel` 的 tip），之後 cutover 指向 main 的 checkout。**目前 `mods/` plugin 讀的是主 checkout 的工作樹**，換分支會連帶改到 live 的 guard | 版本錨點 |
+| F7 | 開 `main`（從 `p1-panel` 的 tip），之後 cutover 指向 main 的 checkout（**2026-10-14 已開，`e9cd873`；文件已改指 main**）。**目前 `mods/` plugin 讀的是主 checkout 的工作樹**，換分支會連帶改到 live 的 guard | 版本錨點 |
 
 ## 5. 分階段切換計畫
 

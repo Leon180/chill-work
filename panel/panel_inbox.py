@@ -142,9 +142,9 @@ def _one(row, now, jobs_dir, projects_dir):
     sid = str(row.get("id") or "")
     working = row.get("pose") == WORKING_POSE
     box = pending(sid, now, jobs_dir)
-    # transcript 只在「可能成立」時才查：不在工作或確定沒有訊息，就不必讀 state.json
-    need = working and not (box.get("known") and box.get("pending", 0) == 0)
-    idle = transcript_idle_s(sid, now, jobs_dir, projects_dir) if need else None
+    # 工作中的一律量 transcript 多久沒長（2026-10-14 A-1）：以前只在「有訊息在等」時量，
+    # 於是「在跑但其實沒動」的 worker 在未結案清單裡沒有停滯時間。likely_stopped 的判定不變（judge 仍要有訊息在等）。
+    idle = transcript_idle_s(sid, now, jobs_dir, projects_dir) if working else None
     verdict, why = judge(working, box, idle)
     return {"inbox": box, "alive": {"transcript_known": idle is not None, "transcript_idle_s": idle,
                                     "likely_stopped": verdict, "why": why}}

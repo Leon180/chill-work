@@ -133,6 +133,19 @@ def _remember(latest, failed, info):
     return latest, failed
 
 
+def unresolved_failures(state, slug):
+    """{env: {run, at, url}}：最近一次部署失敗、而且之後還沒有成功部署的環境。
+
+    `_remember` 已經保證 failed_after[env] 只留「比最近一次成功還新」的失敗；這裡只是把它攤給畫面
+    （2026-10-14：Pipelines #235 的 dev 部署 403 失敗，面板完全沒呈現）。"""
+    out = {}
+    for env, fail in ((state or {}).get("failed_after") or {}).items():
+        ok_at = ((state.get("latest") or {}).get(env) or {}).get("at", "")
+        if fail.get("at", "") > ok_at and fail.get("run"):
+            out[env] = {"run": fail["run"], "at": fail["at"], "url": f"https://github.com/{slug}/actions/runs/{fail['run']}"}
+    return out
+
+
 def env_target(state, env, tag_sha):
     """state（update 的結果）＋ tag_sha(tag)→sha 的函式 → 給 progress_stages.env_stage 的
     {"sha", "version", "from", "at"} 或 {"error"}。"""

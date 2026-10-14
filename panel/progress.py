@@ -178,6 +178,7 @@ class Progress:
             env[name] = pdeploy.env_target(self.state.get("cd_deploys"), name, tag_sha) if not cd_error or \
                 self.state.get("cd_deploys") else {"error": f"讀不到 cd.yml 部署紀錄：{cd_error}"}
         env["prod"] = self._prod(sources, fetched is not None, tag_sha)
+        env["deploy_failed"] = pdeploy.unresolved_failures(self.state.get("cd_deploys"), self.cfg["slug"])
         return env
 
     def _prod(self, sources, git_ok, tag_sha):
@@ -365,7 +366,8 @@ class Progress:
         return {"envs": envs, "develop": (env.get("develop") or "")[:10], "main": (env.get("main") or "")[:10],
                 "prod_version": prod.get("version", ""), "prod_from": prod.get("from", ""), "prod_error": prod.get("error", ""),
                 "dev_last": ({"sha": deploys[-1]["sha"][:10], "at": deploys[-1]["at"]} if deploys else None),
-                "dev_error": env.get("dev_error") or ""}
+                "dev_error": env.get("dev_error") or "",
+                "deploy_failed": env.get("deploy_failed") or {}}
 
     # ── 給面板看 ────────────────────────────────────────
     def snapshot(self):

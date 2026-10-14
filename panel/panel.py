@@ -78,6 +78,7 @@ import panel_decisions   # noqa: E402  決策收件匣（orchestrator 寫、Leon
 import panel_orch        # noqa: E402  orchestrator 入口（登記檔、狀態；見 ORCH-ENTRY.md）
 import panel_instance    # noqa: E402  多 orchestrator 實例：只畫本實例的 worker（見該檔）
 import panel_default_pick  # noqa: E402  伺服端預設角色組合（多實例共用；見該檔）
+import open_items        # noqa: E402  未結案清單（卡在誰／下一步／停滯；純函式，見該檔）
 import panel_respawn     # noqa: E402  respawn 按鈕（檢查全在 orch.sh 那邊）
 import panel_remove      # noqa: E402  claude rm（強認證：未推就拒、打字確認、不刪 orchestrator）
 import panel_restore     # noqa: E402  全部復原：預覽（零副作用）
@@ -838,6 +839,35 @@ def _admit():
         return capacity.admit()
 
 
+VERIFY_DIR = os.path.expanduser(os.environ.get("PANEL_VERIFY_DIR") or "~/.claude/dispatch-verify")
+
+
+def _verify_results(ids):
+    """{id8: auto_verify 結果}，只讀畫面上有的 id。讀不到或壞檔就略過（未結案清單照樣出得來）。"""
+    out = {}
+    for sid in {str(i)[:8] for i in ids if _valid_id(str(i)[:8])}:
+        try:
+            with open(os.path.join(VERIFY_DIR, f"{sid}.json"), encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict):
+            out[sid] = {"status": str(data.get("status") or ""), "at": data.get("at")}
+    return out
+
+
+def open_items_view():
+    """/api/open-items：state＋決策＋任務進度＋auto_verify，全部是面板已經在讀的來源。"""
+    snap = state()
+    try:
+        decisions, _err = panel_instance.filter_decisions(panel_decisions.listing())
+    except panel_decisions.DecisionsError:
+        decisions = []
+    ids = [c.get("id", "") for c in snap.get("cats") or []] + \
+          [h.get("id", "") for h in (snap.get("groups") or {}).get("hidden") or []]
+    return open_items.build(time.time(), snap, decisions, progress.snapshot(), _verify_results(ids))
+
+
 def state():
     with _lock:
         if _cache["data"] and time.time() - _cache["at"] < CACHE_TTL:
@@ -1233,6 +1263,9 @@ class Handler(BaseHTTPRequestHandler):
             except panel_notes.NotesError as exc:
                 payload = {"notes": {}, "error": str(exc), "path": where}
             self._send(200, json.dumps(payload, ensure_ascii=False))
+        elif self.path == "/api/open-items":
+            # 未結案清單（A-1）：唯讀、不開行程、不打外部 API；保護等級同 /api/decisions。
+            self._send(200, json.dumps(open_items_view(), ensure_ascii=False, default=str))
         elif self.path == "/api/decisions":
             # 決策收件匣：保護等級同 /api/notes（Host 檢查、不送 CORS 標頭）。唯讀、不開行程。
             where = panel_decisions.DECISIONS_PATH.replace(os.path.expanduser("~"), "~", 1)

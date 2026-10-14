@@ -12,6 +12,12 @@
     "thermal_speed_limit_below": null
   },
   "debounce_s": 1800,
+  "digest": {
+    "enabled": true,
+    "quiet_s": 21600,
+    "flush_s": 21600
+  },
+  "_comment_digest": "同類警示批次摘要（hwmon_digest.py）：quiet_s 內第一則即時送，之後的進摘要；摘要在最早一筆滿 flush_s 或該類別安靜 quiet_s 後送出。sleep_wake 且有 worker 仍停在錯誤時一律即時送。2026-10-14 決策 490e402f1589。",
   "notify": {
     "instances_file": "~/.claude/orch-instances.json",
     "jobs_dir": "~/.claude/jobs",

@@ -108,7 +108,7 @@ jobs:
       - name: hwmon
         run: |
           set -euo pipefail
-          for t in test_hwmon.py test_hwmon_gate.py test_hwmon_swap_disabled.py; do
+          for t in test_hwmon.py test_hwmon_gate.py test_hwmon_swap_disabled.py test_hwmon_digest.py; do
             echo "::group::$t"; python3 -m unittest discover -s . -p "$t"; echo "::endgroup::"
           done
       # test_k2b.py (above) now passes 27/27: the P2 scrub had named the panel repo

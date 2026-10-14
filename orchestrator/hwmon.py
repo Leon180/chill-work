@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import hwmon_digest as digest  # noqa: E402
 import hwmon_notify as notify  # noqa: E402
 import hwmon_parse as parse    # noqa: E402
 import hwmon_rules as rules    # noqa: E402
@@ -236,7 +237,51 @@ def _notify(cfg, categories, smp, extra, sleep_start):
     return notify.deliver(jobs, notify.recipients(specs), body, "-".join(categories)), rows
 
 
-def tick(cfg, state, runner=run_cmd, now=None, workers=None, caffeinate=None, deliver=_notify):
+def _stuck_after_sleep(cfg, smp, sleep_start):
+    """sleep_wake 時有沒有 worker 仍停在睡眠錯誤（有 → 不進摘要、立即送）。"""
+    specs, _err = notify.instance_specs(cfg.get("notify") or {})
+    jobs = os.path.expanduser((cfg.get("notify") or {}).get("jobs_dir", "~/.claude/jobs"))
+    since = (sleep_start or smp["epoch"]) - float(cfg.get("interrupt_lookback_s", 300))
+    rows = notify.interrupted(jobs, since, cfg.get("interrupt_patterns") or ["went to sleep"],
+                              notify.all_orchestrators(specs))
+    return any(not row["recovered"] for row in rows)
+
+
+def _notify_digest(cfg, ready, smp):
+    specs, _err = notify.instance_specs(cfg.get("notify") or {})
+    jobs = os.path.expanduser((cfg.get("notify") or {}).get("jobs_dir", "~/.claude/jobs"))
+    body = digest.render(ready, notify.summary(smp),
+                         "門檻與摘要設定：hwmon-config.json 的 `digest`；記錄：state/hwmon/events.jsonl。")
+    return notify.deliver(jobs, notify.recipients(specs), body, "digest-" + "-".join(sorted(ready)))
+
+
+def _alerts(cfg, state, smp, breach, now, sleep_start, deliver, stuck, deliver_digest):
+    """去抖動 → 分立即／摘要 → 送。回 (last_sent, digest state)。"""
+    sdir = state_dir(cfg)
+    due, last_sent = rules.debounce(breach, state.get("last_sent") or {}, now, float(cfg.get("debounce_s", 1800)))
+    opts = digest.settings(cfg)
+    urgent = ("sleep_wake",) if opts and "sleep_wake" in due and stuck(cfg, smp, sleep_start) else ()
+    send, dstate = digest.split(due, breach, now, smp["at"], state.get("digest") or {}, opts, urgent)
+    if send:
+        sent, rows = deliver(cfg, send, smp, breach, sleep_start)
+        append_jsonl(os.path.join(sdir, "events.jsonl"),
+                     {"type": "notify", "at": smp["at"], "categories": send, "sent": sent,
+                      "interrupted": [r["id"] for r in rows]}, cfg)
+    buffered = sorted(set(due) - set(send))
+    if buffered:
+        append_jsonl(os.path.join(sdir, "events.jsonl"),
+                     {"type": "digest_buffer", "at": smp["at"], "categories": buffered}, cfg)
+    ready, dstate = digest.flush(dstate, now, opts)
+    if ready:
+        sent = deliver_digest(cfg, ready, smp)
+        append_jsonl(os.path.join(sdir, "events.jsonl"),
+                     {"type": "notify_digest", "at": smp["at"],
+                      "counts": {cat: p["count"] for cat, p in ready.items()}, "sent": sent}, cfg)
+    return last_sent, dstate
+
+
+def tick(cfg, state, runner=run_cmd, now=None, workers=None, caffeinate=None, deliver=_notify,
+         stuck=_stuck_after_sleep, deliver_digest=_notify_digest):
     """取一次樣、寫記錄、判門檻、通知。回新 state（不改傳入的）。
 
     workers：() → 忙碌 worker 數或 None；caffeinate：(state, busy) → (欄位, 說明)。都可注入給測試。"""
@@ -258,12 +303,7 @@ def tick(cfg, state, runner=run_cmd, now=None, workers=None, caffeinate=None, de
 
     streak = rules.load_streak(int(state.get("load_streak") or 0), smp, cfg)
     breach = rules.breaches(smp, streak, cfg, sleep_note)
-    due, last_sent = rules.debounce(breach, state.get("last_sent") or {}, now, float(cfg.get("debounce_s", 1800)))
-    if due:
-        sent, rows = deliver(cfg, due, smp, breach, sleep_start)
-        append_jsonl(os.path.join(sdir, "events.jsonl"),
-                     {"type": "notify", "at": smp["at"], "categories": due, "sent": sent,
-                      "interrupted": [r["id"] for r in rows]}, cfg)
+    last_sent, dstate = _alerts(cfg, state, smp, breach, now, sleep_start, deliver, stuck, deliver_digest)
 
     cafe_fields = {"caffeinate_pid": state.get("caffeinate_pid")}
     last_check = float(state.get("worker_check_epoch") or 0)
@@ -277,7 +317,7 @@ def tick(cfg, state, runner=run_cmd, now=None, workers=None, caffeinate=None, de
 
     return {**state, **cafe_fields, "last_epoch": smp["epoch"], "waketime": smp.get("waketime"),
             "sleeptime": smp.get("sleeptime"), "pmset_cursor": cursor, "load_streak": streak,
-            "last_sent": last_sent, "worker_check_epoch": last_check}
+            "last_sent": last_sent, "digest": dstate, "worker_check_epoch": last_check}
 
 
 # ── 入口 ────────────────────────────────────────────────────

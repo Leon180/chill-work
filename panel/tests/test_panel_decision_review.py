@@ -1,0 +1,104 @@
+"""決策＋報告一次送出（panel._answer_with_review）。決策檔、指標倉、jobs 全在暫存目錄；panel_decisions.answer 用替身記錄呼叫。
+
+    python3 -m unittest tests/test_panel_decision_review.py -v
+"""
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_TMP = tempfile.mkdtemp(prefix="panel-dec-review-")
+for key, sub in (("PANEL_ORCH_REGISTRY", "reg"), ("PANEL_DECISIONS_PATH", "d.json"), ("PANEL_TRACKING_DIR", "tracking"),
+                 ("PANEL_JOBS_DIR", "jobs"), ("PANEL_PROJECTS_DIR", "projects"), ("PANEL_NOTES_PATH", "notes.json"),
+                 ("PANEL_VERIFY_DIR", "verify"), ("ORCH_MAIL_DIR", "store")):
+    os.environ.setdefault(key, os.path.join(_TMP, sub))
+os.environ["PANEL_HEADLESS"] = "1"
+sys.path.insert(0, os.path.join(HERE, ".."))
+import panel  # noqa: E402
+
+REPORT = "# 報告\n\n第一段。\n\n第二段要改。\n"
+AUTHOR = "abcd1234"
+
+
+class AnswerWithReviewTest(unittest.TestCase):
+    def setUp(self):
+        os.environ["ORCH_MAIL_DIR"] = tempfile.mkdtemp(prefix="store-", dir=_TMP)
+        meta, _, _ = panel.panel_mail.om.put(REPORT, "report", AUTHOR, "orch-work", "報告")
+        self.mid = meta["id"]
+        self.answers, self.delivered = [], []
+
+        def fake_answer(did, body, **_kw):
+            self.answers.append((did, dict(body)))
+            return 200, {"ok": True, "message": "已回覆"}
+
+        patches = [mock.patch.object(panel.panel_decisions, "answer", side_effect=fake_answer),
+                   mock.patch.object(panel, "_deliver", side_effect=lambda sid, text, tag: (self.delivered.append((sid, text)) or (True, "ok"))),
+                   mock.patch.object(panel, "_orchestrator_ids", return_value=set()),
+                   mock.patch.object(panel, "ORCH_ENTRY_ENABLED", True)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+
+    def comment(self, exact="第二段要改", block=2):
+        return {"anchor": {"block": block, "quote": {"exact": exact}}, "text": "這段請改寫"}
+
+    def post(self, body):
+        return panel._decision_post("/api/decisions/0123456789ab/answer", body)
+
+    def test_one_submit_answers_and_reviews(self):
+        code, payload = self.post({"choice": "run", "text": "照做", "also_session": False,
+                                   "review": {"mail": self.mid, "comments": [self.comment()]}})
+        self.assertEqual(code, 200, payload)
+        self.assertEqual(len(self.answers), 1)
+        self.assertNotIn("review", self.answers[0][1], "review 不應傳進 panel_decisions.answer")
+        self.assertEqual(self.delivered[0][0], AUTHOR)
+        self.assertRegex(self.delivered[0][1], r"^\[mail [0-9a-f]{16}\] review from leon")
+        _meta, body = panel.panel_mail.om.read(payload["review"]["id"])
+        self.assertIn("照做（選擇：run）", body)                        # 整體說明＝決策的回覆＋選項
+        self.assertIn("這段請改寫", body)
+        self.assertIn("評論：", payload["message"])
+
+    def test_bad_comments_block_the_whole_submit(self):
+        code, payload = self.post({"choice": "run", "text": "", "review": {"mail": self.mid,
+                                                                          "comments": [self.comment("不存在的字")]}})
+        self.assertEqual(code, 400)
+        self.assertIn("決策沒有送出", payload["message"])
+        self.assertEqual(self.answers, [])                               # 決策沒有被回覆
+        self.assertEqual(self.delivered, [])
+
+    def test_no_comments_answers_only(self):
+        before = len(os.listdir(panel.panel_mail.om.store_dir()))
+        code, _ = self.post({"choice": "run", "text": "", "review": {"mail": self.mid, "comments": []}})
+        self.assertEqual(code, 200)
+        self.assertEqual(len(self.answers), 1)
+        self.assertEqual(len(os.listdir(panel.panel_mail.om.store_dir())), before)   # 沒有多一封評論信
+
+    def test_bad_mail_id_rejected(self):
+        code, _ = self.post({"choice": "run", "review": {"mail": "../../etc", "comments": []}})
+        self.assertEqual(code, 400)
+        self.assertEqual(self.answers, [])
+
+    def test_without_review_unchanged(self):
+        code, _ = self.post({"choice": "run", "text": ""})
+        self.assertEqual(code, 200)
+        self.assertEqual(len(self.answers), 1)
+        self.assertEqual(self.delivered, [])
+
+
+class WriteNewTest(unittest.TestCase):
+    """同一秒、同一個 tag 的兩則投遞不能互蓋（舊寫法 open(…, "w")）。"""
+
+    def test_same_name_gets_suffix_not_overwritten(self):
+        box = tempfile.mkdtemp(prefix="inbox-", dir=_TMP)
+        first = panel._write_new(box, "20261014T000000Z-mail-review", "一\n")
+        second = panel._write_new(box, "20261014T000000Z-mail-review", "二\n")
+        self.assertEqual((first, second), ("20261014T000000Z-mail-review-panel.md", "20261014T000000Z-mail-review-2-panel.md"))
+        with open(os.path.join(box, first), encoding="utf-8") as handle:
+            self.assertEqual(handle.read(), "一\n")                  # 第一則還在
+        self.assertTrue(all(n.endswith("-panel.md") for n in os.listdir(box)))   # deliver-inbox 的 glob 照舊對得到
+
+
+if __name__ == "__main__":
+    unittest.main()

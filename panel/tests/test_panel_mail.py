@@ -149,5 +149,55 @@ class ReviewTest(unittest.TestCase):
             pm.read("ffffffffffffffff")
 
 
+class LinkTest(unittest.TestCase):
+    """決策 ↔ 報告（Leon：「報告和決策應該要一起」）。"""
+
+    def setUp(self):
+        os.environ["ORCH_MAIL_DIR"] = tempfile.mkdtemp(prefix="store-", dir=_TMP)
+        self.meta, self.path, _ = pm.om.put(REPORT, "report", AUTHOR, "orch-work", "測試報告", ref="#8190")
+
+    def test_explicit_mail_link_wins(self):
+        d = {"id": "aaaaaaaaaaaa", "links": [f"~/.claude/orch-mail/{self.meta['id']}.md"], "session": "", "ref": ""}
+        self.assertEqual(pm.link_for(d), (self.meta["id"], "link"))
+
+    def test_md_path_link_is_filed_into_store_once(self):
+        home = os.path.realpath(os.path.expanduser("~"))
+        work = tempfile.mkdtemp(prefix="link-", dir=home if os.access(home, os.W_OK) else None)
+        self.addCleanup(lambda: __import__("shutil").rmtree(work, ignore_errors=True))
+        report = os.path.join(work, "PROPOSAL-x.md")
+        with open(report, "w", encoding="utf-8") as handle:
+            handle.write("# 提案\n\n內容。\n")
+        d = {"id": "bbbbbbbbbbbb", "links": [report], "session": "abcd1234", "ref": ""}
+        mid, how = pm.link_for(d)
+        self.assertEqual(how, "path")
+        meta, body = pm.om.read(mid)
+        self.assertEqual((body, meta["from"], meta["ref"]), ("# 提案\n\n內容。\n", "abcd1234", "bbbbbbbbbbbb"))
+        before = len(os.listdir(pm.om.store_dir()))
+        self.assertEqual(pm.link_for(d)[0], mid)                                  # 再連一次：同一封、不多一份
+        self.assertEqual(len(os.listdir(pm.om.store_dir())), before)
+
+    def test_path_outside_home_or_not_md_ignored(self):
+        for link in ("/etc/hosts", "/tmp/x.md", "~/nope-does-not-exist.md"):
+            with self.subTest(link=link):
+                self.assertEqual(pm.link_for({"id": "c" * 12, "links": [link], "session": "", "ref": ""}), (None, ""))
+
+    def test_session_and_ref_fallback(self):
+        d = {"id": "d" * 12, "links": [], "session": AUTHOR, "ref": "#8190"}
+        self.assertEqual(pm.link_for(d), (self.meta["id"], "session+ref"))
+        self.assertEqual(pm.link_for({**d, "ref": "#9999"}), (None, ""))          # 對照：ref 不同就連不上
+
+    def test_link_decisions_adds_fields(self):
+        rows = pm.link_decisions([{"id": "e" * 12, "links": [], "session": AUTHOR, "ref": "#8190"},
+                                  {"id": "f" * 12, "links": [], "session": "", "ref": ""}])
+        self.assertEqual([r["mail"] for r in rows], [self.meta["id"], None])
+
+    def test_check_comments(self):
+        self.assertEqual(pm.check_comments(self.meta["id"], []), [])
+        ok = pm.check_comments(self.meta["id"], [{"anchor": anchor(4, "最後一段"), "text": "改"}])
+        self.assertEqual(ok[0]["text"], "改")
+        with self.assertRaises(pm.MailViewError):
+            pm.check_comments(self.meta["id"], [{"anchor": anchor(4, "不存在"), "text": "改"}])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -31,7 +31,7 @@ const item = (o) => Object.assign({kind: 'session', ref: '', title: '', owner: '
 const openItems = {at: 1, counts: {you: 3, ci: 1, worker: 1, external: 0}, gaps: ['PR review 狀態未接'],
   items: [
     item({kind: 'decision', ref: '0597f8f533ae', title: 'dev flag 怎麼開' + XSS, owner: 'you', next: '回覆決策',
-      age_s: 22 * 86400, severity: 'red', action: {kind: 'decision', id: '0597f8f533ae'}}),
+      age_s: 22 * 86400, severity: 'red', action: {kind: 'decision', id: '0597f8f533ae'}, has_report: true}),
     item({kind: 'session', ref: WORKER, title: WORKER, owner: 'you', next: '驗收交件' + XSS, age_s: 3 * 3600,
       severity: 'orange', action: {kind: 'session', id: WORKER}}),
     item({kind: 'backlog', ref: 'hidden-delivered×32', title: '32 支交件超過 48h 未結案', owner: 'you',
@@ -109,6 +109,11 @@ async function run(browser){
   await page.check('#oi-only');
   check('只看卡在你：只剩 3 列', await page.$$eval('#oi-view tr.oi-row', rs => rs.length) === 3);
   await page.uncheck('#oi-only');
+  check('取消後回到 5 列（負對照）', await page.$$eval('#oi-view tr.oi-row', rs => rs.length) === 5);
+  await page.check('#oi-report');
+  check('只看有報告的決策：只剩 1 列、標「有報告」', await page.$$eval('#oi-view tr.oi-row', rs => rs.length) === 1
+    && (await page.textContent('#oi-view tr.oi-row')).includes('有報告'));
+  await page.uncheck('#oi-report');
   check('取消後回到 5 列（負對照）', await page.$$eval('#oi-view tr.oi-row', rs => rs.length) === 5);
 
   // 動作都是面板既有的：開抽屜、跳到決策、結案盤點

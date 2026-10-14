@@ -1,11 +1,15 @@
-/* 報告檢視＋段落評論的瀏覽器測試（後端 panel_mail.py、前端 js/mail.js）。
+/* 決策＋報告（同一個收件匣）＋段落評論的瀏覽器測試（後端 panel_mail.py／panel.py _answer_with_review、前端 js/mail.js＋js/decisions.js）。
+ * Leon 2026-10-14：「報告和決策應該要一起」——報告畫在決策底下，一次送出＝回覆決策＋評論給作者。
  *
  * 跑法：node tests/mail-browser.cjs
  *       python3 tests/run-browser-engines.py -k mail   # Chromium＋WebKit
  *
  * **後端不攔**：起一份真的面板，指標倉（ORCH_MAIL_DIR）與 jobs 都在暫存目錄；報告用 orch_mail.py put 寫進去，
  * 內容刻意含 XSS、emoji（UTF-16 與 code point 不同長）、程式碼圍欄。送出評論後檢查：倉庫多一封 review、
- * 作者的 inbox 收到**一行**指標。每條「被擋」都有負對照。 */
+ * 作者的 inbox 收到**一行**指標。每條「被擋」都有負對照。
+ * 兩段：(A) 沒有決策的報告 → 收件匣的「只有報告」，自己送評論；(B) 決策 context-link 指到另一份報告 →
+ * 報告畫在決策下，選項＋段落評論一次送出：orchestrator 收到決策回覆、作者收到評論指標。
+ * 假的 `claude` 放在 PATH 前面：`claude agents` 回 ORCH 在工作，現任 orchestrator 就是它（同 decisions-browser）。 */
 const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
@@ -18,17 +22,29 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mail-browser-'));
 const notesPath = path.join(tmp, 'panel-notes.json');
 const store = path.join(tmp, 'orch-mail');
 const jobs = path.join(tmp, 'jobs');
-const AUTHOR = 'abcd1234';
-fs.mkdirSync(path.join(jobs, AUTHOR), {recursive: true});
+const AUTHOR = 'abcd1234', ORCH = 'dddd0004';
+for (const sid of [AUTHOR, ORCH]) fs.mkdirSync(path.join(jobs, sid), {recursive: true});
+const registry = path.join(tmp, 'dispatch-orchestrators');
+fs.writeFileSync(registry, ORCH + '  # orchestrator\n');
+const bin = path.join(tmp, 'bin');
+fs.mkdirSync(bin);
+fs.writeFileSync(path.join(bin, 'claude'),
+  '#!/bin/bash\necho \'[{"id":"' + ORCH + '","kind":"background","state":"working"}]\'\n', {mode: 0o755});
+const decisionsPath = path.join(tmp, 'd.json');
 let PORT = process.env.PANEL_TEST_PORT || '', origin = '';
 
 const XSS = '<img src=x onerror="window.__pwned=1">';
 const REPORT = '# 測試報告\n\n## TL;DR\n- 第一點 ' + XSS + '\n- [惡意](javascript:alert(1)) 連結\n\n'
   + '## 細節\n前面 😀 後面這句要被評論\n\n```\ncode <script>window.__pwned=2</script>\n```\n\n最後一段。\n';
 const mailPy = path.join(ROOT, '..', 'orchestrator', 'orch_mail.py');
-const put = JSON.parse(execFileSync('python3', [mailPy, 'put', '--kind', 'report', '--from', AUTHOR, '--to', 'orch-work',
-  '--summary', '測試報告' + XSS, '--json'], {input: REPORT, env: Object.assign({}, process.env, {ORCH_MAIL_DIR: store}), encoding: 'utf8'}));
-const MID = put.id;
+const putMail = (body, summary) => JSON.parse(execFileSync('python3', [mailPy, 'put', '--kind', 'report', '--from', AUTHOR,
+  '--to', 'orch-work', '--summary', summary, '--json'], {input: body, env: Object.assign({}, process.env, {ORCH_MAIL_DIR: store}), encoding: 'utf8'})).id;
+const MID = putMail(REPORT, '測試報告' + XSS);
+const REPORT2 = '# 要決定的事\n\n選 run 的理由在這段。\n\n風險在這段。\n';
+const MID2 = putMail(REPORT2, '決策附的報告');
+const DID = execFileSync('python3', [path.join(ROOT, 'panel_decisions.py'), 'add', '--session', AUTHOR, '--title', '要不要跑',
+  '--question', '看報告後決定', '--option', 'run=跑', '--option', 'skip=不跑', '--recommend', 'run', '--context-link', '~/.claude/orch-mail/' + MID2 + '.md'],
+  {env: Object.assign({}, process.env, {PANEL_DECISIONS_PATH: decisionsPath, CLAUDE_JOB_DIR: ''}), encoding: 'utf8'}).trim();
 
 const results = [];
 function check(name, ok, detail){
@@ -44,8 +60,9 @@ function freePort(){
 }
 function startServer(){
   const env = Object.assign({}, process.env, {PANEL_PORT: PORT, PANEL_HEADLESS: '1', PANEL_TERMINAL: '0',
-    PANEL_NOTES_PATH: notesPath, PANEL_DECISIONS_PATH: path.join(tmp, 'd.json'), PANEL_TRACKING_DIR: path.join(tmp, 'tracking'),
-    PANEL_ORCH_REGISTRY: path.join(tmp, 'reg'), PANEL_JOBS_DIR: jobs, PANEL_VERIFY_DIR: path.join(tmp, 'verify'),
+    PATH: bin + ':' + process.env.PATH, PANEL_CLAUDE_BIN: path.join(bin, 'claude'),
+    PANEL_NOTES_PATH: notesPath, PANEL_DECISIONS_PATH: decisionsPath, PANEL_TRACKING_DIR: path.join(tmp, 'tracking'),
+    PANEL_ORCH_REGISTRY: registry, PANEL_JOBS_DIR: jobs, PANEL_VERIFY_DIR: path.join(tmp, 'verify'),
     PANEL_PROJECTS_DIR: path.join(tmp, 'projects'), PANEL_CLOSED_PATH: path.join(tmp, 'closed.json'),
     PANEL_ORCH_SH: path.join(tmp, 'no-orch.sh'), ORCH_MAIL_DIR: store});
   const child = spawn('python3', [path.join(ROOT, 'panel.py')], {env, stdio: ['ignore', 'pipe', 'pipe']});
@@ -92,11 +109,18 @@ async function run(browser){
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/api/state', r => r.fulfill({json: {at: 'x', capacity: {}, groups: {counts: {}, hidden: [], missing: []},
     liveness_error: '', cats: []}}));
+  await page.route('**/api/orch/primary', r => r.fulfill({json: {path: '~/x', error: '', agents_error: '', primary: null,
+    current: ORCH, presence: 'alive', label: '', state: '', why: '', inbox: {known: false}}}));
   await page.goto(origin + '/?view=mail');
-  await page.waitForSelector('[data-mail-open="' + MID + '"]', {timeout: 9000});
-  check('?view=mail 進到報告檢視', await page.evaluate(() => document.body.dataset.view) === 'mail');
-  check('清單有這份報告（摘要裡的 XSS 當文字）', (await page.textContent('[data-mail-open="' + MID + '"]')).includes('<img'));
-  await page.click('[data-mail-open="' + MID + '"]');
+  await page.waitForSelector('[data-dec-open="' + MID + '"]', {timeout: 9000});
+  check('舊書籤 ?view=mail 導到決策收件匣', await page.evaluate(() => document.body.dataset.view) === 'decisions');
+  check('沒有獨立的「報告」分頁了', await page.$('[data-view-select="mail"]') === null);
+  check('沒有決策的報告列在「只有報告」（摘要裡的 XSS 當文字）',
+    (await page.textContent('#dec-list')).includes('只有報告（1）')
+    && (await page.textContent('[data-dec-open="' + MID + '"]')).includes('<img'));
+  check('負對照：決策連到的報告不在「只有報告」', await page.$('[data-dec-open="' + MID2 + '"]') === null);
+  check('決策列表標「有報告」', (await page.textContent('[data-dec-open="' + DID + '"]')).includes('有報告'));
+  await page.click('[data-dec-open="' + MID + '"]');
   await page.waitForSelector('#mail-body .mb', {timeout: 5000});
 
   check('區塊數＝後端切法（5 塊：標題、TL;DR、細節、圍欄、最後一段）', await page.$$eval('#mail-body .mb', b => b.length) === 5);
@@ -165,8 +189,48 @@ async function run(browser){
     headers: {'Content-Type': 'application/json', 'Origin': origin}, body: JSON.stringify({overall: 'x'})});
   check('沒有 token 的 POST 被拒（403）', noToken.status === 403);
 
+  await decisionWithReport(page);
   check('沒有 JS 例外', errors.length === 0, errors);
   await page.close();
+}
+
+/* (B) 決策底下的報告：選段落留言 → 只按決策的「送出回覆」一次 → orchestrator 收到回覆、作者收到評論指標 */
+async function decisionWithReport(page){
+  const before = fs.readdirSync(path.join(jobs, AUTHOR, 'inbox')).length;
+  await page.click('[data-dec-open="' + DID + '"]');
+  await page.waitForFunction(() => document.querySelectorAll('#dec-read #mail-body .mb').length === 3, null, {timeout: 9000});
+  check('決策窗格裡畫出報告（3 塊）', true);
+  check('嵌入模式沒有自己的「送出評論」', await page.$('#dec-read [data-mail-send]') === null);
+  check('選得到決策附的報告裡的文字', await selectIn(page, 2, '風險在這段'));
+  await page.waitForSelector('#mail-pin', {timeout: 3000});
+  await page.click('#mail-pin');
+  await page.fill('#mail-comment', '風險要量化');
+  await page.click('[data-mail-add]');
+  await page.click('[data-dec-choice="run"]');
+  await page.fill('#dec-text', '照做');
+  await page.click('[data-dec-send]');
+  const done = await page.waitForFunction(() => /評論/.test((document.getElementById('dec-msg') || {}).textContent || ''),
+    null, {timeout: 9000}).then(() => true, () => false);
+  check('一次送出：訊息含決策與評論的結果', done, await page.textContent('#dec-msg'));
+  const oBox = fs.existsSync(path.join(jobs, ORCH, 'inbox')) ? fs.readdirSync(path.join(jobs, ORCH, 'inbox')) : [];
+  check('orchestrator 收到決策回覆', oBox.some(n => n.includes(DID)), oBox);
+  const aBox = fs.readdirSync(path.join(jobs, AUTHOR, 'inbox'));
+  const fresh = aBox.filter(n => n.includes('mail-review')).map(n => fs.readFileSync(path.join(jobs, AUTHOR, 'inbox', n), 'utf8'));
+  // 同一秒內對同一位作者第二次投遞 mail-review：舊版 do_tell 用秒級檔名＋"w"，會把 (A) 的那一則蓋掉。
+  check('作者多收到一則評論指標（一行；不蓋掉 (A) 那一則）', aBox.length === before + 1
+    && fresh.some(t => /^\[mail [0-9a-f]{16}\] review from leon: /.test(t) && t.trim().split('\n').length === 1), aBox);
+  const sides = fs.readdirSync(path.join(store, 'reviews')).filter(n => n.endsWith('.json'))
+    .map(n => JSON.parse(fs.readFileSync(path.join(store, 'reviews', n), 'utf8')));
+  const mine = sides.find(x => (x.comments || []).some(c => c.text === '風險要量化'));
+  check('評論信記在決策附的報告上、整體說明＝回覆＋選項', !!mine && mine.report === MID2 && /照做（選擇：run）/.test(mine.overall || ''),
+    mine && {report: mine.report, overall: mine.overall});
+  const d = JSON.parse(fs.readFileSync(decisionsPath, 'utf8'));
+  const row = (d.decisions || {})[DID];
+  check('決策標成已回覆、選項 run', row && row.status === 'answered' && row.answer.choice === 'run', row && row.status);
+  await page.waitForFunction(() => /風險要量化/.test((document.querySelector('#dec-read .mail-old') || {}).textContent || ''),
+    null, {timeout: 9000}).catch(() => null);
+  check('送出後報告留在決策下、先前的評論列出來、改成可單獨評論',
+    /風險要量化/.test(await page.textContent('#dec-read .mail-old').catch(() => '')) && await page.$('#dec-read [data-mail-send]') !== null);
 }
 
 (async () => {

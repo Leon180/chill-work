@@ -79,7 +79,7 @@ function startServer(){
     PANEL_NOTES_PATH: notesPath, PANEL_DECISIONS_PATH: decisionsPath, PANEL_TRACKING_DIR: path.join(tmp, 'tracking'),
     PANEL_CLAUDE_BIN: path.join(bin, 'claude'), PANEL_ORCH_REGISTRY: registry, PANEL_JOBS_DIR: jobs,
     PANEL_PROJECTS_DIR: path.join(tmp, 'projects'), PANEL_CLOSED_PATH: path.join(tmp, 'closed.json'),
-    PANEL_ORCH_SH: path.join(tmp, 'no-orch.sh')});
+    PANEL_ORCH_SH: path.join(tmp, 'no-orch.sh'), ORCH_MAIL_DIR: path.join(tmp, 'orch-mail')});   // 決策的 .md 連結會被放進指標倉：放暫存
   const child = spawn('python3', [path.join(ROOT, 'panel.py')], {env, stdio: ['ignore', 'pipe', 'pipe']});
   let log = '';
   child.stdout.on('data', d => { log += d; });

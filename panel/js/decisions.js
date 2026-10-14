@@ -8,6 +8,9 @@
  *   GET  /api/decisions
  *   POST /api/decisions/<id>/answer    {choice, text, also_session}
  *   POST /api/decisions/<id>/withdraw  {reason}
+ *   GET  /api/mail                      （報告清單：沒有決策連到的報告列成「只有報告」）
+ * 報告的閱讀與段落評論交給 js/mail.js（PanelMail.mount）。Leon 2026-10-14：「報告和決策應該要一起」——
+ * 決策連得到報告（伺服器附 d.mail）就把報告畫在問題下面；送出回覆時段落評論一起帶上（body.review）。
  * **請求裡沒有收件人**：送給誰由伺服器決定（現任 orchestrator；勾選時加上這一則登記的來源 session）。
  *
  * ## 渲染（照 PANEL-XSS-AUDIT.md 的做法）
@@ -23,11 +26,14 @@
   var POLL_MS = 10000;
   var MAX_TEXT = 4000;
   var ID_RE = /^[0-9a-f]{12}$/;
+  var MAIL_RE = /^[0-9a-f]{16}$/;
+  var MAIL_MAX = 30;          // 「只有報告」最多列幾封（新的在前）
 
   var TOKEN = '';
   var DATA = [];              // /api/decisions 的最後一份（伺服器已排好序）
+  var MAILS = [];             // 沒有決策連到的報告（/api/mail 扣掉 d.mail）
   var LOAD_ERR = '';
-  var CUR = '';               // 閱讀窗格正在看哪一則
+  var CUR = '';               // 閱讀窗格正在看哪一則（12 碼＝決策；16 碼＝只有報告）
   var READ_KEY = '';          // 閱讀窗格上次畫的是哪個版本（不變就不重畫，免得吃掉打到一半的字）
   var DRAFT = {id: '', choice: '', text: '', also: false};
   var MSG = {text: '', bad: false};
@@ -99,6 +105,8 @@
   function $(id) { return document.getElementById(id); }
   function bytes(text) { return new TextEncoder().encode(text).length; }
   function find(id) { return DATA.find(function (d) { return d.id === id; }) || null; }
+  function findMail(id) { return MAILS.find(function (m) { return m.id === id; }) || null; }
+  function hasMail() { return !!global.PanelMail; }
   function openItems() { return DATA.filter(function (d) { return d.status === 'open'; }); }
 
   function ago(iso) {
@@ -142,7 +150,8 @@
   function itemHtml(d) {
     var tags = (d.urgency === 'urgent' && d.status === 'open' ? '<span class="dec-tag urgent">緊急</span>' : '')
       + (d.status === 'answered' ? '<span class="dec-tag answered">已回覆</span>' : '')
-      + (d.status === 'withdrawn' ? '<span class="dec-tag">已撤回</span>' : '');
+      + (d.status === 'withdrawn' ? '<span class="dec-tag">已撤回</span>' : '')
+      + (d.mail ? '<span class="dec-tag">有報告</span>' : '');
     var age = d.status === 'open' ? '等 ' + ago(d.created_at) : when((d.answer || {}).at || d.withdrawn_at);
     return '<button type="button" class="dec-item' + (d.status === 'open' ? '' : ' closed')
       + (d.urgency === 'urgent' && d.status === 'open' ? ' urgent' : '') + '" data-dec-open="' + esc(d.id)
@@ -150,6 +159,15 @@
       + '<span class="dec-l1">' + tags + '<b>' + esc(d.title) + '</b><span class="dec-age">' + esc(age) + '</span></span>'
       + '<span class="dec-l2">' + esc(who(d.session)) + (d.ref ? ' · ' + esc(d.ref) : '') + '</span>'
       + '<span class="dec-l3">' + esc(summary(d.question)) + '</span></button>';
+  }
+
+  function mailItemHtml(m) {
+    return '<button type="button" class="dec-item' + (m.reviews ? ' closed' : '') + '" data-dec-open="' + esc(m.id)
+      + '" aria-current="' + (m.id === CUR) + '">'
+      + '<span class="dec-l1">' + (m.reviews ? '<span class="dec-tag answered">已評論</span>' : '')
+      + '<b>' + esc(m.description || m.id) + '</b><span class="dec-age">' + esc(when(m.created_at)) + '</span></span>'
+      + '<span class="dec-l2">' + esc(who(m.from)) + (m.ref ? ' · ' + esc(m.ref) : '') + '</span>'
+      + '<span class="dec-l3">' + esc(m.tldr || '') + '</span></button>';
   }
 
   function renderList() {
@@ -164,9 +182,10 @@
       + '<div class="dec-sec">未回覆（' + open.length + '）</div>'
       + (open.length ? open.map(itemHtml).join('') : '<p class="dec-empty">沒有在等你決定的事。</p>')
       + (closed.length ? '<details class="dec-closed"' + (foldOpen ? ' open' : '')
-        + '><summary class="dec-sec">已結束（' + closed.length + '）</summary>' + closed.map(itemHtml).join('') + '</details>' : '');
+        + '><summary class="dec-sec">已結束（' + closed.length + '）</summary>' + closed.map(itemHtml).join('') + '</details>' : '')
+      + (MAILS.length ? '<div class="dec-sec">只有報告（' + MAILS.length + '）</div>' + MAILS.map(mailItemHtml).join('') : '');
     /* 每 10 秒重畫一次列表：焦點在某一則上時要放回去，不然鍵盤使用者每 10 秒被踢回頁首 */
-    if (focus && ID_RE.test(focus)) {
+    if (focus && (ID_RE.test(focus) || MAIL_RE.test(focus))) {
       var back = host.querySelector('[data-dec-open="' + focus + '"]');
       if (back) back.focus({preventScroll: true});
     }
@@ -214,6 +233,7 @@
       + '<div class="dec-q">' + renderQuestion(d.question) + '</div>'
       + (d.links.length ? '<ul class="dec-links" aria-label="相關連結">' + d.links.map(function (l) {
         return '<li>' + linkHtml(l) + '</li>'; }).join('') + '</ul>' : '')
+      + (d.mail ? '<div id="dec-report"></div>' : '<p class="dec-meta">沒有報告</p>')
       + (d.status === 'open' ? formHtml(d) : '')
       + (d.status === 'answered' ? answerHtml(d)
         + '<div class="dec-actions" style="margin-top:10px"><button type="button" class="dec-ghost" data-dec-withdraw>撤回這個回覆</button></div>' : '')
@@ -226,14 +246,24 @@
     var host = $('dec-read');
     if (!host) return;
     var d = find(CUR);
-    var key = d ? d.id + '|' + d.status + '|' + ((d.answer || {}).at || '') + '|' + (NAMES[d.session] || '') : 'none|' + DATA.length;
+    var key = d ? d.id + '|' + d.status + '|' + ((d.answer || {}).at || '') + '|' + (d.mail || '') + '|' + (NAMES[d.session] || '')
+      : CUR + '|' + DATA.length + '|' + MAILS.length;
     if (!force && key === READ_KEY) return;
     READ_KEY = key;
+    var m = d ? null : findMail(CUR);
+    if (m) {
+      host.innerHTML = '<button type="button" class="dec-ghost dec-back" data-dec-back>← 收件匣</button>'
+        + '<h2>' + esc(m.description || m.id) + '</h2><div class="dec-meta"><span class="dec-tag">只有報告</span>'
+        + '<span>來源：' + esc(who(m.from)) + '</span></div><div id="dec-report"></div>';
+      if (hasMail()) global.PanelMail.mount($('dec-report'), m.id, 'standalone', loadMails);
+      return;
+    }
     if (!d) {
       host.innerHTML = '<p class="dec-empty">' + (DATA.length ? '從左邊選一則來看。' : '收件匣是空的。orchestrator 有需要你決定的事時會出現在這裡。') + '</p>';
       return;
     }
     host.innerHTML = readHtml(d);
+    if (d.mail && hasMail()) global.PanelMail.mount($('dec-report'), d.mail, d.status === 'open' ? 'embedded' : 'standalone');
     var ta = $('dec-text');
     if (ta) ta.value = DRAFT.text;
     syncForm();
@@ -296,6 +326,25 @@
       LOAD_ERR = '讀不到決策收件匣：' + e.message;
     }
     render(false);
+    loadMails();
+  }
+
+  /* 報告清單：扣掉已經連到決策的那幾封（它們畫在決策底下）。讀不到不擋決策收件匣。 */
+  async function loadMails() {
+    if (!hasMail()) return;
+    try {
+      var linked = {};
+      DATA.forEach(function (d) { if (d.mail) linked[d.mail] = true; });
+      var got = await global.PanelMail.list();
+      MAILS = got.mails.filter(function (m) { return m && MAIL_RE.test(m.id) && m.kind !== 'review' && !linked[m.id]; })
+        .slice(0, MAIL_MAX);
+      var owner = MAIL_RE.test(CUR) && DATA.find(function (d) { return d.mail === CUR; });   // 深連結指到的報告其實掛在決策下
+      if (owner) { CUR = owner.id; render(true); return; }
+    } catch (e) {
+      MAILS = [];
+      LOAD_ERR = LOAD_ERR || '讀不到報告清單：' + e.message;
+    }
+    render(false);
   }
 
   async function post(id, action, body) {
@@ -307,8 +356,12 @@
       var j = await r.json().catch(function () { return {}; });
       MSG = {text: r.ok ? j.message : failText(r, j), bad: !r.ok};
       if (r.ok && j.decision && ID_RE.test(j.decision.id)) {
-        DATA = DATA.map(function (d) { return d.id === j.decision.id ? j.decision : d; });
-        if (action === 'answer') DRAFT = {id: '', choice: '', text: '', also: false};
+        var mail = (find(j.decision.id) || {}).mail;
+        DATA = DATA.map(function (d) { return d.id === j.decision.id ? Object.assign({}, j.decision, {mail: mail}) : d; });
+        if (action === 'answer') {
+          DRAFT = {id: '', choice: '', text: '', also: false};
+          if (body.review && hasMail()) global.PanelMail.sent('');
+        }
       }
     } catch (e) {
       MSG = {text: '送不出去：' + e.message, bad: true};
@@ -325,7 +378,7 @@
 
   /* ── 事件（掛在自己的容器上，不碰 document 的按鍵）──────────────── */
   function select(id) {
-    if (!ID_RE.test(id)) return;
+    if (!ID_RE.test(id) && !MAIL_RE.test(id)) return;
     if (id !== CUR) MSG = {text: '', bad: false};
     CUR = id;
     document.body.dataset.dec = 'read';
@@ -342,7 +395,10 @@
     var c = t.closest('[data-dec-choice]');
     if (c) { DRAFT.choice = DRAFT.choice === c.dataset.decChoice ? '' : c.dataset.decChoice; syncForm(); return; }
     if (t.closest('[data-dec-send]')) {
-      post(CUR, 'answer', {choice: DRAFT.choice, text: DRAFT.text, also_session: !!DRAFT.also});
+      var cur = find(CUR), body = {choice: DRAFT.choice, text: DRAFT.text, also_session: !!DRAFT.also};
+      var rv = cur && cur.mail && hasMail() ? global.PanelMail.review() : null;
+      if (rv && rv.mail === cur.mail && rv.comments.length) body.review = rv;   // 段落評論跟決策一起送
+      post(CUR, 'answer', body);
       return;
     }
     if (t.closest('[data-dec-withdraw]')) {
@@ -398,5 +454,6 @@
   }
 
   global.PanelDecisions = {init: init, names: names, reload: load, select: select,
-    count: function () { return openItems().length; }};
+    count: function () { return openItems().length; },
+    selectMail: function (mid) { if (MAIL_RE.test(String(mid || ''))) { var d = DATA.find(function (x) { return x.mail === mid; }); select(d ? d.id : mid); } }};
 })(window);

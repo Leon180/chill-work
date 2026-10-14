@@ -76,9 +76,11 @@ def from_decisions(decisions, now, thresholds=None):
     for d in decisions or []:
         if d.get("status") != "open":
             continue
-        out.append(_item("decision", d.get("id", ""), d.get("title", ""), "you", "回覆決策",
-                         _epoch(d.get("created_at")), now, action={"kind": "decision", "id": d.get("id", "")},
-                         thresholds=thresholds))
+        item = _item("decision", d.get("id", ""), d.get("title", ""), "you",
+                     "看報告、回覆決策" if d.get("mail") else "回覆決策",
+                     _epoch(d.get("created_at")), now, action={"kind": "decision", "id": d.get("id", "")},
+                     thresholds=thresholds)
+        out.append({**item, "has_report": bool(d.get("mail"))})
     return out
 
 

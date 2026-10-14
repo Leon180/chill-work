@@ -1089,8 +1089,6 @@
     <!-- 決策收件匣（ADR-0021）：orchestrator 登記「要 Leon 決定的事」，在這裡就地回覆。
          跟「訊息」同一種：換掉舞台那一格，不是覆蓋層。內容全部由 js/decisions.js 畫。 -->
     <button data-view-select="decisions" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-message"></use></svg>決策 <span class="nav-count" id="nav-decisions">–</span></button>
-    <!-- 報告（指標倉 orch-mail；Leon 決策 f0e11233ad54）：讀報告、選段落留言，評論以一行指標回給作者。js/mail.js 畫。 -->
-    <button data-view-select="mail" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-list"></use></svg>報告 <span class="nav-count" id="nav-mail">–</span></button>
   </nav>
   <div class="topbar-actions"><button type="button" id="orch-who" class="orch-who" hidden></button><span id="orch-inbox-badge" class="orch-inbox-badge" role="status" hidden></span><button type="button" id="activity-open" class="icon-button activity-launch off" title="任務動態" aria-label="任務動態" aria-haspopup="dialog" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#icon-bell"></use></svg><span id="activity-open-count" class="activity-launch-count" hidden></span></button><button id="status-toggle" class="icon-button" aria-controls="status-strip status-compact" aria-expanded="true" title="收合狀態列" aria-label="收合狀態列"><svg class="icon" aria-hidden="true"><use href="#icon-panel-top"></use></svg></button><button id="rterm-toggle" class="icon-button" aria-controls="right-term" aria-pressed="true" title="收合或展開 orchestrator 與 worker 終端" aria-label="收合或展開 orchestrator 與 worker 終端"><svg class="icon" aria-hidden="true"><use href="#icon-panel-right"></use></svg></button></div>
 </header>
@@ -1148,7 +1146,6 @@
 <section class="msgs-view" id="msgs-view" aria-label="訊息"></section>
 <section class="dec-view" id="dec-view" aria-label="決策收件匣"></section>
 <section class="oi-view" id="oi-view" aria-label="未結案清單"></section>
-<section class="mail-view" id="mail-view" aria-label="報告"></section>
 <aside id="right-term" aria-label="orchestrator 與終端">
   <div id="rt-split" class="rt-split" role="separator" aria-orientation="vertical" aria-controls="right-term" tabindex="0"
        aria-label="調整舞台與右欄的寬度：拖曳，或用左右鍵（Shift 加大步距）、Home／End；Enter 或雙擊回預設寬"></div>
@@ -1389,7 +1386,7 @@
 <script src="/js/change-flow.js"></script>
 <script src="/js/decisions.js"></script><!-- 決策收件匣（ADR-0021） -->
 <script src="/js/open-items.js"></script><!-- 未結案清單（A-2；GET /api/open-items） -->
-<script src="/js/mail.js"></script><!-- 報告檢視＋段落評論（指標倉；見 panel_mail.py） -->
+<script src="/js/mail.js"></script><!-- 報告閱讀＋段落評論，掛在決策收件匣裡（指標倉；見 panel_mail.py） -->
 <script src="/js/tracking.js"></script>
 <script src="/js/slack.js"></script><!-- 訊息檢視（Slack 唯讀；PANEL_SLACK=1 才會出現） -->
 <script>
@@ -1522,6 +1519,7 @@ function onTabPick(tab){
 let CUR = null, POLL = null;
 PanelExternal.init();                                     // 外部連結：js/external.js
 PanelNotes.init({token: TOKEN});
+PanelMail.init({token: TOKEN});                              // 報告元件：js/mail.js（決策收件匣掛它）
 PanelDecisions.init({token: TOKEN});
 PanelRemove.init({token: TOKEN, onDone: () => tick()});   // claude rm：js/session-remove.js
 PanelRestore.init({token: TOKEN, onDone: () => tick()});  // 全部復原：js/restore.js
@@ -1532,13 +1530,14 @@ PanelOpenItems.init({
   openDecision: id => { setView('decisions'); PanelDecisions.select(id); },
   openCloseSweep: () => PanelCloseSweep.open(),
 });
-PanelMail.init({token: TOKEN});                              // 報告檢視：js/mail.js
 // 首頁＝未結案（Leon 決策 4376f34a4115）。#session= 深連結維持原本的行為（工作空間＋抽屜）；
 // ?view=<focus|list|decisions|open> 可以直接指定檢視（書籤、桌面寵物的深連結、以及只測舞台的瀏覽器測試）。
 // 放進 rAF：setView 會碰到下面才宣告的 let（statusStripPreference），同步呼叫會 TDZ。
 requestAnimationFrame(() => {
   const want = new URLSearchParams(location.search).get('view');
-  if (['focus', 'list', 'decisions', 'open', 'mail'].includes(want)) setView(want);
+  // 報告已併進決策收件匣（Leon 2026-10-14）：舊的 ?view=mail 書籤導到決策，&mail=<id> 直接打開那份報告。
+  if (want === 'mail') { setView('decisions'); PanelDecisions.selectMail(new URLSearchParams(location.search).get('mail')); }
+  else if (['focus', 'list', 'decisions', 'open'].includes(want)) setView(want);
   else if (!readDeepLink()) setView('open');
 });
 document.getElementById('rterm-toggle').onclick = () => setRightOpen(document.body.dataset.rterm === 'closed');
@@ -1802,7 +1801,7 @@ function setView(view){
   /* 訊息檢視換掉的是舞台那一格，而 #detail 就住在那一格上（grid-area:main）。
      不關掉的話它會浮在訊息上面，而且看起來像是「那個對話的詳情」。
      動態那一格（feed）與右欄終端（rt）是別的格子，**刻意不動**。 */
-  if ((view === 'msgs' || view === 'decisions' || view === 'open' || view === 'mail') && typeof closeDetail === 'function'
+  if ((view === 'msgs' || view === 'decisions' || view === 'open') && typeof closeDetail === 'function'
       && document.getElementById('detail').classList.contains('on')) closeDetail();
   document.querySelectorAll('[data-view-select]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.viewSelect === view)));
   document.getElementById('expand-toggle').setAttribute('aria-pressed', String(document.body.dataset.expanded === 'true'));

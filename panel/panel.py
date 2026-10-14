@@ -862,7 +862,8 @@ def open_items_view():
     snap = state()
     try:
         decisions, _err = panel_instance.filter_decisions(panel_decisions.listing())
-    except panel_decisions.DecisionsError:
+        decisions = panel_mail.link_decisions(decisions)        # 未結案清單要能篩「有報告的決策」
+    except (panel_decisions.DecisionsError, OSError, ValueError):
         decisions = []
     ids = [c.get("id", "") for c in snap.get("cats") or []] + \
           [h.get("id", "") for h in (snap.get("groups") or {}).get("hidden") or []]
@@ -915,6 +916,20 @@ def _job_set(jid, **kw):
         _jobs.setdefault(jid, {}).update(kw)
 
 
+def _write_new(box, base, text):
+    """寫一個新檔，不蓋掉既有的：同一秒、同一個 tag 再送一次（例：同一份報告連評兩次）就加 -2、-3。
+    2026-10-14 決策＋評論一次送出的瀏覽器測試抓到：舊寫法 open(…, "w") 會把前一則評論指標蓋掉。"""
+    for n in range(1, 100):
+        name = f"{base}-panel.md" if n == 1 else f"{base}-{n}-panel.md"
+        try:
+            with open(os.path.join(box, name), "x") as fh:
+                fh.write(text)
+            return name
+        except FileExistsError:
+            continue
+    raise OSError("同一秒內的投遞太多")
+
+
 def do_tell(sid, text, tag=""):
     """寫進 worker 的 inbox。它的 Stop hook 會在**回合結束時**遞給它。
 
@@ -932,8 +947,7 @@ def do_tell(sid, text, tag=""):
         return False, f"查無此 job：{sid}"
     os.makedirs(box, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    with open(os.path.join(box, f"{stamp}-{tag}-panel.md" if tag else f"{stamp}-panel.md"), "w") as fh:
-        fh.write(text + "\n")
+    _write_new(box, f"{stamp}-{tag}" if tag else stamp, text + "\n")
     # 下一輪 /api/state 立刻看得到「📨 等牠讀」，不等快取過期
     panel_inbox.invalidate()
     _cache["at"] = 0
@@ -1000,11 +1014,36 @@ def _decision_post(path, body):
         return 404, {"ok": False, "message": "not found"}
     if not ORCH_ENTRY_ENABLED:
         return 404, {"ok": False, "message": "orchestrator 入口已關閉（PANEL_ORCH_ENTRY=0），回覆沒有地方送"}
+    review = body.pop("review", None) if isinstance(body, dict) else None
+    if m.group(2) == "answer" and review is not None:
+        return _answer_with_review(m.group(1), body, review)
     fn = panel_decisions.answer if m.group(2) == "answer" else panel_decisions.withdraw
     code, payload = fn(m.group(1), body, deliver=_deliver, current_orch=_current_orchestrator,
                        orch_ids=_orchestrator_ids())
     panel_inbox.invalidate()
     _cache["at"] = 0
+    return code, payload
+
+
+def _answer_with_review(did, body, review):
+    """決策＋報告一次送出（Leon：「報告和決策應該要一起」）。順序：先驗段落評論 → 回覆決策 → 存評論信並把指標投遞給報告作者。
+    評論不合法 → 400，決策**不回覆**（不會出現「決策送出了、評論沒送」又要 Leon 重送一次的情況）。"""
+    if not isinstance(review, dict) or not re.match(r"^[0-9a-f]{16}$", str(review.get("mail") or "")):
+        return 400, {"ok": False, "message": "review.mail 必須是 16 碼的報告 id"}
+    try:
+        comments = panel_mail.check_comments(review["mail"], review.get("comments") or [])
+    except panel_mail.MailViewError as exc:
+        return 400, {"ok": False, "message": f"段落評論有問題，決策沒有送出：{exc}"}
+    code, payload = panel_decisions.answer(did, body, deliver=_deliver, current_orch=_current_orchestrator,
+                                           orch_ids=_orchestrator_ids())
+    panel_inbox.invalidate()
+    _cache["at"] = 0
+    if code != 200 or not comments:
+        return code, payload
+    overall = str(body.get("text") or "") + (f"（選擇：{body.get('choice')}）" if body.get("choice") else "")
+    rcode, rpay = panel_mail.review(review["mail"], {"overall": overall, "comments": comments}, deliver=_deliver)
+    payload = {**payload, "review": rpay.get("review"), "review_pointer": rpay.get("pointer"),
+               "message": (payload.get("message") or "") + "；評論：" + (rpay.get("message") or "")}
     return code, payload
 
 
@@ -1284,6 +1323,11 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 # 多實例：決策檔本來就一實例一份；掛了別的實例 worker 的那幾條再濾掉
                 rows, inst_err = panel_instance.filter_decisions(panel_decisions.listing())
+                # 每則決策連上它的報告（指標倉；連結裡的 .md 路徑會自動放進倉庫）。連結失敗不影響決策本身。
+                try:
+                    rows = panel_mail.link_decisions(rows)
+                except (OSError, ValueError) as exc:
+                    inst_err = (inst_err + "；" if inst_err else "") + f"報告連結失敗：{type(exc).__name__}"
                 payload = {"decisions": rows, "error": inst_err, "path": where}
             except panel_decisions.DecisionsError as exc:
                 payload = {"decisions": [], "error": str(exc), "path": where}

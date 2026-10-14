@@ -1,70 +1,65 @@
-/* 報告檢視：指標倉（orch-mail）＋段落評論（Leon 決策 f0e11233ad54；後端見 panel_mail.py）。
+/* 報告閱讀＋段落評論的元件（後端 panel_mail.py）。掛在決策收件匣裡（Leon 2026-10-14：「報告和決策應該要一起」）。
  *
- * 像在 plan mode 裡標註計畫：選取報告裡的任一段文字 →「留言」；也可以只寫「整體回覆」。
- * 按「送出評論」後，評論存成倉庫裡的**新一封** review 信，並把**一行指標**投遞給寫報告的 session。
+ * 兩種掛法（decisions.js 呼叫 PanelMail.mount(host, mailId, mode)）：
+ *   - 'embedded'：決策還沒回覆、而且連得到報告 → 畫報告、可以選段落留言；**不另外送出**——
+ *     決策的「送出回覆」會把 PanelMail.review() 一起帶上（選項＋補充＋段落評論一次送，見 panel.py _answer_with_review）。
+ *   - 'standalone'：只有報告、沒有決策（或決策已結束）→ 有自己的「整體回覆」與「送出評論」（POST /api/mail/<id>/review）。
+ * 評論存成指標倉的新一封 review 信，並把一行指標投遞給報告作者。
  *
- * ## 安全（報告與評論都是別的 session／人寫的不可信內容；研究見 annotation-research.md）
- *   - 這個檢視**只用 createElement＋textContent 建 DOM**，不把任何不可信字串放進 innerHTML。
- *   - 報告逐區塊「照原文」畫（行級樣式：標題、程式碼圍欄），不解析行內 Markdown——
- *     畫出來的文字＝原文，所以選取範圍可以精準換回原文位移；`**粗體**` 會以原樣顯示，這是刻意的取捨。
- *   - 連結不變成 <a>（原文顯示）；圖片不載入。
- *
- * ## 錨點：W3C Web Annotation（TextQuoteSelector＋區塊內 TextPositionSelector，以 code point 計）
- *   區塊切法與 panel_mail.blocks() 相同（空行分段、``` 整段一塊）。伺服器會驗 區塊[start:end] == exact。
+ * ## 安全（報告與評論都是不可信內容；研究見 annotation-research.md）
+ *   - **只用 createElement＋textContent 建 DOM**；報告逐區塊照原文畫（行級樣式：標題、程式碼圍欄），不解析行內 Markdown——
+ *     畫出來的文字＝原文，選取範圍才能精準換回原文位移。連結不變成 <a>、圖片不載入。
+ * ## 錨點：W3C TextQuoteSelector＋區塊內 TextPositionSelector（code point）；伺服器驗 區塊[start:end] == exact。
  */
 (function (global) {
   'use strict';
 
   var ID_RE = /^[0-9a-f]{16}$/;
-  var POLL_MS = 20000;
   var TOKEN = '';
-  var LIST = [], LIST_ERR = '';
+  var HOST = null, MODE = 'standalone', ON_SENT = null;
   var CUR = null;            // {meta, body, blocks:[字串], reviews}
-  var DRAFTS = [];           // [{anchor|null, text}]
-  var PENDING = null;        // 選取中、還沒寫評論的錨點
-  var OVERALL = '';          // 整體回覆的草稿（重畫時不能丟）
+  var DRAFTS = [];           // [{anchor, text}]
+  var PENDING = null;
+  var OVERALL = '';
   var MSG = {text: '', bad: false};
+  var LOADING = '';
 
   var CSS = [
-    '.mail-view{grid-area:main;display:none;min-width:0;min-height:0}',
-    'body[data-view="mail"] .mail-view{display:grid;grid-template-columns:320px minmax(0,1fr)}',
-    'body[data-view="mail"] .focus-view,body[data-view="mail"] .list-view{display:none}',
-    '.mail-list{border-right:1px solid var(--line);overflow:auto;min-height:0;padding:12px 10px;background:var(--surface)}',
-    '.mail-item{display:block;width:100%;text-align:left;border:1px solid var(--line-soft);border-radius:6px;background:var(--card);',
-    '  color:var(--text);padding:8px 10px;margin:0 0 6px;cursor:pointer;font:inherit}',
-    '.mail-item[aria-current="true"]{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}',
-    '.mail-item b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-    '.mail-item small{color:var(--subtle);font-size:11px}',
-    '.mail-read{overflow:auto;min-height:0;padding:18px 24px;position:relative}',
-    '.mail-meta{font-size:12px;color:var(--subtle);margin:0 0 10px}',
-    '.mail-trust{font-size:11.5px;color:var(--muted);border-left:3px solid var(--warn);padding:2px 8px;margin:0 0 12px}',
-    '.mb{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13.5px;line-height:1.7;margin:0 0 12px;padding:2px 6px;border-radius:4px}',
+    '.mail-r{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;position:relative}',
+    '.mail-r h3{font-size:14px;margin:0 0 4px}',
+    '.mail-meta{font-size:12px;color:var(--subtle);margin:0 0 8px}',
+    '.mail-trust{font-size:11.5px;color:var(--muted);border-left:3px solid var(--warn);padding:2px 8px;margin:0 0 10px}',
+    '.mb{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.7;margin:0 0 10px;padding:2px 6px;border-radius:4px}',
     '.mb.has-comment{background:var(--accent-soft)}',
-    '.mb .ln-h{font-weight:700;font-size:15px}',
+    '.mb .ln-h{font-weight:700;font-size:14.5px}',
     '.mb.code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--sunken)}',
     '.mail-pin{position:absolute;z-index:5;font:inherit;font-size:12px;border:1px solid var(--accent);border-radius:5px;',
     '  background:var(--surface);color:var(--text);padding:2px 8px;cursor:pointer}',
-    '.mail-compose{border-top:1px solid var(--line);margin-top:16px;padding-top:12px}',
+    '.mail-compose{margin-top:10px}',
     '.mail-draft{border:1px solid var(--line-soft);border-radius:6px;padding:6px 8px;margin:0 0 8px;background:var(--card)}',
-    '.mail-draft blockquote,.mail-old blockquote{margin:0 0 4px;padding-left:8px;border-left:3px solid var(--line);color:var(--muted);',
-    '  white-space:pre-wrap;font-size:12px}',
-    '.mail-compose textarea{width:100%;min-height:64px;font:inherit;box-sizing:border-box}',
+    '.mail-draft blockquote,.mail-old blockquote,.mail-compose>blockquote{margin:0 0 4px;padding-left:8px;border-left:3px solid var(--line);',
+    '  color:var(--muted);white-space:pre-wrap;font-size:12px}',
+    '.mail-compose textarea{width:100%;min-height:56px;font:inherit;box-sizing:border-box}',
     '.mail-actions{display:flex;gap:8px;align-items:center;margin-top:8px}',
-    '.mail-actions button{font:inherit;font-size:12.5px;padding:3px 10px}',
     '.mail-msg{font-size:12px;color:var(--muted)}',
     '.mail-msg.bad{color:var(--danger)}',
     '.mail-old{border:1px solid var(--line-soft);border-radius:6px;padding:8px;margin:0 0 8px;font-size:12.5px}',
     '.mail-old p{white-space:pre-wrap;margin:2px 0}'
   ].join('\n');
 
-  function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text != null) n.textContent = String(text);
     return n;
   }
-  function clear(n) { while (n && n.firstChild) n.removeChild(n.firstChild); }
+  function btn(label, data) {
+    var b = el('button', null, label);
+    b.type = 'button';
+    Object.keys(data).forEach(function (k) { b.dataset[k] = data[k]; });
+    return b;
+  }
+  function q(sel) { return HOST ? HOST.querySelector(sel) : null; }
 
   /* ── 純函式（測試直接呼叫）──────────────────────────────── */
   function blocks(body) {                       // 與 panel_mail.blocks() 同規則
@@ -77,39 +72,16 @@
     if (cur.length) out.push(cur.join('\n'));
     return out;
   }
-  function cp(s) { return Array.from(s).length; }   // UTF-16 → code point 數
   function anchorFor(blockIndex, src, u16Start, u16End) {
     var exact = src.slice(u16Start, u16End);
     var before = Array.from(src.slice(0, u16Start)), after = Array.from(src.slice(u16End));
     var start = before.length;
     return {block: blockIndex,
-            quote: {type: 'TextQuoteSelector', exact: exact,
-                    prefix: before.slice(-32).join(''), suffix: after.slice(0, 32).join('')},
-            position: {type: 'TextPositionSelector', start: start, end: start + cp(exact)}};
+            quote: {type: 'TextQuoteSelector', exact: exact, prefix: before.slice(-32).join(''), suffix: after.slice(0, 32).join('')},
+            position: {type: 'TextPositionSelector', start: start, end: start + Array.from(exact).length}};
   }
 
   /* ── 畫 ──────────────────────────────────────────────── */
-  function renderList() {
-    var host = $('mail-list');
-    if (!host) return;
-    clear(host);
-    host.appendChild(el('h2', null, '報告'));
-    if (LIST_ERR) host.appendChild(el('p', 'mail-msg bad', LIST_ERR));
-    LIST.forEach(function (m) {
-      if (!ID_RE.test(m.id)) return;
-      var b = el('button', 'mail-item');
-      b.type = 'button';
-      b.dataset.mailOpen = m.id;
-      b.setAttribute('aria-current', String(!!(CUR && CUR.meta.id === m.id)));
-      b.appendChild(el('b', null, m.description || m.id));
-      b.appendChild(el('small', null, (m.kind || '') + ' · from ' + (m.from || '?') + ' · ' + String(m.created_at || '').slice(0, 16)
-        + (m.reviews ? ' · 已評論 ' + m.reviews : '')));
-      host.appendChild(b);
-    });
-    var nav = $('nav-mail');
-    if (nav) nav.textContent = String(LIST.length);
-  }
-
   function renderBlock(text, i, commented) {
     var isCode = text.trim().indexOf('```') === 0;
     var div = el('div', 'mb' + (isCode ? ' code' : '') + (commented ? ' has-comment' : ''));
@@ -121,32 +93,27 @@
     return div;
   }
 
-  function renderReader() {
-    var host = $('mail-read');
-    if (!host) return;
-    clear(host);
-    if (!CUR) { host.appendChild(el('p', 'mail-msg', '從左邊選一份報告。')); return; }
+  function render() {
+    if (!HOST) return;
+    while (HOST.firstChild) HOST.removeChild(HOST.firstChild);
+    var wrap = el('div', 'mail-r');
+    wrap.id = 'mail-read';
+    if (LOADING) { wrap.appendChild(el('p', 'mail-msg', LOADING)); HOST.appendChild(wrap); return; }
+    if (!CUR) { wrap.appendChild(el('p', 'mail-msg' + (MSG.bad ? ' bad' : ''), MSG.text || '沒有報告')); HOST.appendChild(wrap); return; }
     var m = CUR.meta;
-    host.appendChild(el('h2', null, m.description || m.id));
-    host.appendChild(el('p', 'mail-meta', m.kind + ' · from ' + m.from + ' → ' + m.to + ' · ' + m.created_at + ' · mail ' + m.id));
-    host.appendChild(el('p', 'mail-trust', '這是另一個 session 寫的內容，照原文顯示（不解析 HTML、不開連結）。選取任一段文字可以留言。'));
+    wrap.appendChild(el('h3', null, '報告：' + (m.description || m.id)));
+    wrap.appendChild(el('p', 'mail-meta', m.kind + ' · from ' + m.from + ' · ' + m.created_at + ' · mail ' + m.id));
+    wrap.appendChild(el('p', 'mail-trust', '另一個 session 寫的內容，照原文顯示（不解析 HTML、不開連結）。選取同一段裡的文字可以留言'
+      + (MODE === 'embedded' ? '，留言會跟決策的回覆一起送出。' : '。')));
     var commented = {};
-    (CUR.reviews || []).forEach(function (r) {
-      (r.comments || []).forEach(function (c) { if (c.anchor) commented[c.anchor.block] = true; });
-    });
+    (CUR.reviews || []).forEach(function (r) { (r.comments || []).forEach(function (c) { if (c.anchor) commented[c.anchor.block] = true; }); });
     var body = el('div', 'mail-body');
     body.id = 'mail-body';
     CUR.blocks.forEach(function (t, i) { body.appendChild(renderBlock(t, i, commented[i])); });
-    host.appendChild(body);
-    host.appendChild(renderOld());
-    host.appendChild(renderCompose());
-  }
-
-  function renderOld() {
-    var wrap = el('div');
+    wrap.appendChild(body);
     (CUR.reviews || []).forEach(function (r) {
       var box = el('div', 'mail-old');
-      box.appendChild(el('small', 'mail-meta', '先前的評論 · ' + r.at + ' · ' + (r.pointer || '')));
+      box.appendChild(el('small', 'mail-meta', '先前的評論 · ' + r.at));
       if (r.overall) box.appendChild(el('p', null, '整體：' + r.overall));
       (r.comments || []).forEach(function (c) {
         if (c.anchor) box.appendChild(el('blockquote', null, c.anchor.quote.exact));
@@ -154,21 +121,19 @@
       });
       wrap.appendChild(box);
     });
-    return wrap;
+    wrap.appendChild(renderCompose());
+    HOST.appendChild(wrap);
   }
 
   function renderCompose() {
     var box = el('div', 'mail-compose');
     box.id = 'mail-compose';
-    box.appendChild(el('h3', null, '這次的評論（' + DRAFTS.length + ' 則段落評論）'));
+    box.appendChild(el('h3', null, '段落評論（' + DRAFTS.length + ' 則）'));
     DRAFTS.forEach(function (d, i) {
       var item = el('div', 'mail-draft');
-      if (d.anchor) item.appendChild(el('blockquote', null, d.anchor.quote.exact));
+      item.appendChild(el('blockquote', null, d.anchor.quote.exact));
       item.appendChild(el('p', null, d.text));
-      var rm = el('button', null, '刪掉這則');
-      rm.type = 'button';
-      rm.dataset.mailDrop = String(i);
-      item.appendChild(rm);
+      item.appendChild(btn('刪掉這則', {mailDrop: String(i)}));
       box.appendChild(item);
     });
     if (PENDING) {
@@ -177,36 +142,34 @@
       ta.id = 'mail-comment';
       ta.placeholder = '對這段的評論…';
       box.appendChild(ta);
-      var add = el('button', null, '加入評論');
-      add.type = 'button';
-      add.dataset.mailAdd = '1';
-      box.appendChild(add);
+      box.appendChild(btn('加入評論', {mailAdd: '1'}));
     }
-    var overall = el('textarea');
-    overall.id = 'mail-overall';
-    overall.placeholder = '整體回覆（可留空）…';
-    overall.value = OVERALL;
-    box.appendChild(overall);
-    var row = el('div', 'mail-actions');
-    var send = el('button', null, '送出評論');
-    send.type = 'button';
-    send.dataset.mailSend = '1';
-    row.appendChild(send);
-    row.appendChild(el('span', 'mail-msg' + (MSG.bad ? ' bad' : ''), MSG.text));
-    box.appendChild(row);
+    if (MODE === 'standalone') {
+      var overall = el('textarea');
+      overall.id = 'mail-overall';
+      overall.placeholder = '整體回覆（可留空）…';
+      overall.value = OVERALL;
+      box.appendChild(overall);
+      var row = el('div', 'mail-actions');
+      row.appendChild(btn('送出評論', {mailSend: '1'}));
+      row.appendChild(el('span', 'mail-msg' + (MSG.bad ? ' bad' : ''), MSG.text));
+      box.appendChild(row);
+    } else if (MSG.text) {
+      box.appendChild(el('p', 'mail-msg' + (MSG.bad ? ' bad' : ''), MSG.text));
+    }
     return box;
   }
 
   /* ── 選取 → 錨點 ─────────────────────────────────────────── */
-  function hidePin() { var p = $('mail-pin'); if (p) p.remove(); }
+  function hidePin() { var p = document.getElementById('mail-pin'); if (p) p.remove(); }
   function onSelection() {
     hidePin();
-    var sel = global.getSelection();
-    if (!CUR || !sel || sel.isCollapsed || !sel.rangeCount) return;
+    var sel = global.getSelection(), body = q('#mail-body');
+    if (!CUR || !body || !sel || sel.isCollapsed || !sel.rangeCount) return;
     var range = sel.getRangeAt(0);
-    var startBlock = (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement).closest('.mb');
-    var endBlock = (range.endContainer.nodeType === 1 ? range.endContainer : range.endContainer.parentElement).closest('.mb');
-    if (!startBlock || startBlock !== endBlock || !$('mail-body').contains(startBlock)) return;   // 只收同一區塊內的選取
+    var nodeOf = function (n) { return n.nodeType === 1 ? n : n.parentElement; };
+    var startBlock = nodeOf(range.startContainer).closest('.mb'), endBlock = nodeOf(range.endContainer).closest('.mb');
+    if (!startBlock || startBlock !== endBlock || !body.contains(startBlock)) return;   // 只收同一區塊內的選取
     var i = Number(startBlock.dataset.b), src = CUR.blocks[i];
     var pre = document.createRange();
     pre.selectNodeContents(startBlock);
@@ -214,83 +177,105 @@
     var s = pre.toString().length, e = s + range.toString().length;
     if (src.slice(s, e) !== range.toString() || !src.slice(s, e).trim()) return;   // 畫面＝原文才收（防位移算錯）
     var anchor = anchorFor(i, src, s, e);
-    var box = range.getBoundingClientRect(), host = $('mail-read'), hb = host.getBoundingClientRect();
-    var pin = el('button', 'mail-pin', '留言');
-    pin.type = 'button';
+    var wrap = q('#mail-read'), box = range.getBoundingClientRect(), wb = wrap.getBoundingClientRect();
+    var pin = btn('留言', {});
+    pin.className = 'mail-pin';
     pin.id = 'mail-pin';
-    pin.style.left = Math.round(box.right - hb.left + host.scrollLeft + 4) + 'px';
-    pin.style.top = Math.round(box.top - hb.top + host.scrollTop - 4) + 'px';
-    pin.addEventListener('mousedown', function (ev) { ev.preventDefault(); });   // 不要讓點按鈕先清掉選取
-    pin.addEventListener('click', function () { PENDING = anchor; hidePin(); renderReader(); focusComment(); });
-    host.appendChild(pin);
+    pin.style.left = Math.round(box.right - wb.left + 4) + 'px';
+    pin.style.top = Math.round(box.top - wb.top - 4) + 'px';
+    pin.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+    pin.addEventListener('click', function () {
+      PENDING = anchor; hidePin(); render();
+      var t = q('#mail-comment'); if (t) t.focus();
+    });
+    wrap.appendChild(pin);
   }
-  function focusComment() { var t = $('mail-comment'); if (t) t.focus(); }
+
+  function onClick(e) {
+    var t = e.target;
+    if (t.closest('[data-mail-add]')) {
+      var ta = q('#mail-comment'), txt = ((ta || {}).value || '').trim();
+      if (!txt || !PENDING) return;
+      DRAFTS.push({anchor: PENDING, text: txt});
+      PENDING = null;
+      render();
+      return;
+    }
+    var d = t.closest('[data-mail-drop]');
+    if (d) { DRAFTS.splice(Number(d.dataset.mailDrop), 1); render(); return; }
+    if (t.closest('[data-mail-send]')) send();
+  }
 
   /* ── 網路 ─────────────────────────────────────────────── */
-  async function loadList() {
-    try {
-      var r = await fetch('/api/mail');
-      var j = await r.json().catch(function () { return {}; });
-      LIST = Array.isArray(j.mails) ? j.mails : [];
-      LIST_ERR = j.error || (r.ok ? '' : 'HTTP ' + r.status + (r.status === 404 ? '（面板後端可能還沒重啟到新版）' : ''));
-    } catch (e) {
-      LIST_ERR = '讀不到報告清單：' + e.message;
-    }
-    renderList();
-  }
-
-  async function open(id) {
-    if (!ID_RE.test(id)) return;
+  async function load(id) {
+    LOADING = '讀取報告中…';
+    render();
     try {
       var r = await fetch('/api/mail/' + id);
       var j = await r.json();
       if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
       CUR = {meta: j.meta, body: j.body, blocks: blocks(j.body), reviews: j.reviews || []};
-      DRAFTS = []; PENDING = null; OVERALL = ''; MSG = {text: '', bad: false};
     } catch (e) {
       CUR = null; MSG = {text: '讀不到這份報告：' + e.message, bad: true};
     }
-    renderList();
-    renderReader();
+    LOADING = '';
+    render();
   }
 
   async function send() {
     if (!CUR) return;
-    var overall = OVERALL;
-    if (!overall.trim() && !DRAFTS.length) { MSG = {text: '還沒有任何評論', bad: true}; renderReader(); return; }
+    if (!OVERALL.trim() && !DRAFTS.length) { MSG = {text: '還沒有任何評論', bad: true}; render(); return; }
     MSG = {text: '送出中…', bad: false};
     try {
       var r = await fetch('/api/mail/' + CUR.meta.id + '/review', {method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-Panel-Token': TOKEN},
-        body: JSON.stringify({overall: overall, comments: DRAFTS})});
+        body: JSON.stringify({overall: OVERALL, comments: DRAFTS})});
       var j = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(j.message || j.error || 'HTTP ' + r.status);
       var id = CUR.meta.id;
-      await open(id);
+      DRAFTS = []; PENDING = null; OVERALL = '';
+      await load(id);
       MSG = {text: j.message, bad: !j.delivered};
-      renderReader();
-      loadList();
+      render();
+      if (typeof ON_SENT === 'function') ON_SENT();
     } catch (e) {
       MSG = {text: '送不出去：' + e.message, bad: true};
-      renderReader();
+      render();
     }
   }
 
-  function onClick(e) {
-    var t = e.target;
-    var o = t.closest('[data-mail-open]');
-    if (o) { open(o.dataset.mailOpen); return; }
-    if (t.closest('[data-mail-add]')) {
-      var txt = (($('mail-comment') || {}).value || '').trim();
-      if (!txt || !PENDING) return;
-      DRAFTS.push({anchor: PENDING, text: txt});
-      PENDING = null;
-      renderReader();
-      return;
+  /* ── 對外 ─────────────────────────────────────────────── */
+  /** 把報告畫進 host。同一份報告重掛（例如決策窗格重畫）時，草稿保留、不重新讀取。 */
+  function mount(host, id, mode, onSent) {
+    if (!host || !ID_RE.test(String(id || ''))) return;
+    var same = CUR && CUR.meta.id === id;
+    HOST = host; MODE = mode === 'embedded' ? 'embedded' : 'standalone'; ON_SENT = onSent || null;
+    if (!host.dataset.mailBound) {             // 同一個 host 重掛時不重複綁事件
+      host.dataset.mailBound = '1';
+      host.addEventListener('click', onClick);
+      host.addEventListener('mouseup', function () { setTimeout(onSelection, 0); });
+      host.addEventListener('input', function (e) { if (e.target.id === 'mail-overall') OVERALL = e.target.value; });
     }
-    var d = t.closest('[data-mail-drop]');
-    if (d) { DRAFTS.splice(Number(d.dataset.mailDrop), 1); renderReader(); return; }
-    if (t.closest('[data-mail-send]')) send();
+    if (same) { render(); return; }
+    DRAFTS = []; PENDING = null; OVERALL = ''; MSG = {text: '', bad: false};
+    load(id);
+  }
+
+  /** 決策要一起送的評論（沒有掛報告就回 null）。 */
+  function review() { return CUR ? {mail: CUR.meta.id, comments: DRAFTS.slice()} : null; }
+
+  /** 決策送出成功後：清掉草稿、重讀（讓剛存的評論出現在「先前的評論」）。 */
+  function sent(message) {
+    if (!CUR) return;
+    DRAFTS = []; PENDING = null; MSG = {text: message || '', bad: false};
+    load(CUR.meta.id);
+  }
+
+  async function list() {
+    var r = await fetch('/api/mail');
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    return {mails: Array.isArray(j.mails) ? j.mails : [], error: j.error || ''};
   }
 
   function init(opts) {
@@ -298,20 +283,8 @@
     var style = document.createElement('style');
     style.textContent = CSS;
     document.head.appendChild(style);
-    var host = $('mail-view');
-    if (host) {
-      var list = el('div', 'mail-list'); list.id = 'mail-list';
-      var read = el('div', 'mail-read'); read.id = 'mail-read';
-      host.appendChild(list);
-      host.appendChild(read);
-      host.addEventListener('click', onClick);
-      host.addEventListener('input', function (e) { if (e.target.id === 'mail-overall') OVERALL = e.target.value; });
-      read.addEventListener('mouseup', function () { setTimeout(onSelection, 0); });
-    }
-    renderReader();
-    loadList();
-    setInterval(loadList, POLL_MS);
   }
 
-  global.PanelMail = {init: init, open: open, _blocks: blocks, _anchorFor: anchorFor};
+  global.PanelMail = {init: init, mount: mount, review: review, sent: sent, list: list,
+                      draftCount: function () { return DRAFTS.length; }, _blocks: blocks, _anchorFor: anchorFor};
 })(window);

@@ -133,6 +133,85 @@ def compose(meta, overall, comments):
     return "\n".join(lines) + "\n"
 
 
+# ── 決策 ↔ 報告的連結（Leon 2026-10-14：「報告和決策應該要一起」）────────────
+_MAIL_IN_LINK = re.compile(r"(?:orch-mail/|mail:|\[mail )([0-9a-f]{16})(?:\.md|\]|$)")
+MAX_IMPORT_BYTES = 1024 * 1024
+
+
+def _import_path(link, decision):
+    """決策的 context-link 是本機 .md 報告路徑 → 放進指標倉（以內容 sha256 定址，重複放不會多一份）。
+    只收家目錄底下、真的存在、≤1 MB 的 .md；其他一律不碰。回 mail id 或 None。"""
+    raw = os.path.expanduser(link)
+    path = os.path.realpath(raw)
+    if not path.endswith(".md") or not path.startswith(os.path.realpath(os.path.expanduser("~")) + os.sep):
+        return None
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path) > MAX_IMPORT_BYTES:
+            return None
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            body = handle.read()
+    except OSError:
+        return None
+    if not body.strip():
+        return None
+    sender = decision.get("session") or "decision"
+    meta, _path, _created = om.put(body, "report", sender, "leon", os.path.basename(path), ref=decision.get("id", ""))
+    return meta["id"]
+
+
+def link_for(decision, mails=None):
+    """回 (mail id 或 None, 怎麼連上的)。順序：連結裡的 mail id → 連結裡的 .md 路徑（自動放進倉庫）→ 同 session＋ref。"""
+    if om is None:
+        return None, ""
+    for link in decision.get("links") or []:
+        m = _MAIL_IN_LINK.search(str(link))
+        if m:
+            try:
+                om.read(m.group(1))
+                return m.group(1), "link"
+            except om.MailError:
+                continue
+    for link in decision.get("links") or []:
+        try:
+            mid = _import_path(str(link), decision)
+        except om.MailError:
+            mid = None
+        if mid:
+            return mid, "path"
+    session, ref = (decision.get("session") or "")[:8], decision.get("ref") or ""
+    if session and ref:
+        rows = mails if mails is not None else [m for m, _ in om.listing()]
+        hits = [m for m in rows if m.get("from") == session and m.get("ref") == ref and m.get("kind") != "review"]
+        if hits:
+            return max(hits, key=lambda m: m.get("created_at", ""))["id"], "session+ref"
+    return None, ""
+
+
+def link_decisions(decisions):
+    """回新的 list：每則決策多 `mail`（id 或 None）與 `mail_how`。倉庫不可用就全部 None。"""
+    if om is None:
+        return [{**d, "mail": None, "mail_how": ""} for d in decisions]
+    mails = [m for m, _ in om.listing()]
+    out = []
+    for d in decisions:
+        mid, how = link_for(d, mails)
+        out.append({**d, "mail": mid, "mail_how": how})
+    return out
+
+
+def check_comments(mid, comments):
+    """合併送出時，回覆決策**之前**先驗段落評論（不合法就整個不送，決策也不回覆）。
+    整體說明＝決策的回覆文字，所以這裡只驗段落評論；沒有段落評論回 []（不另外寫評論信）。"""
+    if not comments:
+        return []
+    _require()
+    try:
+        _meta, report = om.read(mid)
+    except om.MailError as exc:
+        raise MailViewError(str(exc)) from exc
+    return validate_review({"comments": comments}, blocks(report))[1]
+
+
 # ── I/O ─────────────────────────────────────────────────────
 def _require():
     if om is None:

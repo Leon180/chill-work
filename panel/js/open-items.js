@@ -27,6 +27,7 @@
   var DATA = {items: [], counts: {}, gaps: []};
   var LOAD_ERR = '';
   var ONLY_YOU = false;
+  var ONLY_REPORT = false;    // 只看有報告的未回覆決策（決策＋報告一起看，Leon 2026-10-14）
   var CATS = {};              // session id(8) → /api/state 的那一列（panel.html 每次重畫時餵進來）
   var OPTS = {};
   var timer = null;
@@ -40,6 +41,7 @@
     '.oi-count{font-size:12px;color:var(--subtle)}',
     '.oi-count b{color:var(--text)}',
     '.oi-only{margin-left:auto;font-size:12px;display:flex;gap:6px;align-items:center}',
+    '.oi-only.oi-rep{margin-left:0}',
     '.oi-err{color:var(--danger);font-size:12.5px;margin:0 0 10px}',
     '.oi-table{width:100%;border-collapse:collapse;font-size:13px}',
     '.oi-table th{font-size:11px;color:var(--subtle);text-align:left;font-weight:600;padding:4px 8px;border-bottom:1px solid var(--line)}',
@@ -91,7 +93,7 @@
       ? CATS[String(item.ref).slice(0, 8)].name || item.title : item.title;
     return '<tr class="oi-row ' + sev + '">'
       + '<td class="oi-title"><span class="oi-sev ' + sev + '" aria-label="' + esc(sev) + '"></span>' + esc(name || item.ref)
-      + '<small>' + esc(item.kind) + ' · ' + esc(item.ref) + '</small></td>'
+      + '<small>' + esc(item.kind) + ' · ' + esc(item.ref) + (item.has_report ? ' · 有報告' : '') + '</small></td>'
       + '<td class="oi-next">' + esc(item.next) + '</td>'
       + '<td class="oi-age" title="' + esc(item.since ? new Date(item.since * 1000).toLocaleString() : '') + '">' + age(item.age_s) + '</td>'
       + '<td class="oi-act">' + action(item) + '</td></tr>';
@@ -100,12 +102,15 @@
   function render() {
     var host = $('oi-view');
     if (!host) return;
-    var items = (DATA.items || []).filter(function (i) { return !ONLY_YOU || i.owner === 'you'; });
+    var items = (DATA.items || []).filter(function (i) {
+      return (!ONLY_YOU || i.owner === 'you') && (!ONLY_REPORT || (i.kind === 'decision' && i.has_report));
+    });
     var counts = DATA.counts || {};
     var head = '<div class="oi-head"><h2>未結案</h2><span class="oi-count">'
       + OWNER_ORDER.map(function (o) { return esc(OWNER[o]) + ' <b>' + (counts[o] || 0) + '</b>'; }).join(' · ')
       + '</span><label class="oi-only"><input type="checkbox" id="oi-only"' + (ONLY_YOU ? ' checked' : '')
-      + '> 只看卡在你</label></div>';
+      + '> 只看卡在你</label><label class="oi-only oi-rep"><input type="checkbox" id="oi-report"' + (ONLY_REPORT ? ' checked' : '')
+      + '> 只看有報告的決策</label></div>';
     var err = LOAD_ERR ? '<p class="oi-err">' + esc(LOAD_ERR) + '</p>' : '';
     var body = '';
     OWNER_ORDER.forEach(function (o) {
@@ -155,6 +160,7 @@
 
   function onChange(e) {
     if (e.target.id === 'oi-only') { ONLY_YOU = e.target.checked; render(); }
+    if (e.target.id === 'oi-report') { ONLY_REPORT = e.target.checked; render(); }
   }
 
   function init(opts) {

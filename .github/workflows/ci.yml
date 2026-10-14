@@ -60,6 +60,7 @@ jobs:
           set -euo pipefail
           for t in test_k2.py test_k2b.py test_next_action.py test_wake_stuck.py test_regression.py \
                    test_config.py test_instances.py test_settings_overlay.py test_context_sources.py test_worktree_sweep.py \
+                   test_validator_home.py test_hook_refs.py test_config_constants.py \
                    clickup_watch/test_mirror.py; do
             echo "::group::$t"; python3 "$t"; echo "::endgroup::"
           done
@@ -73,6 +74,7 @@ jobs:
           python3 -m unittest discover -s . -p 'test_askguard.py'
           python3 -m unittest discover -s . -p 'test_ctxguard.py'
           python3 -m unittest discover -s . -p 'test_orch_mail.py'
+          python3 -m unittest discover -s . -p 'test_template_home.py'
           bash test_watchdog.sh
       - name: hooks
         working-directory: hooks

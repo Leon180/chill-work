@@ -188,8 +188,12 @@ class EndpointViewTest(unittest.TestCase):
         cls.tmp = tempfile.mkdtemp(prefix="panel-open-items-test-")
         for key, sub in (("PANEL_ORCH_REGISTRY", "dispatch-orchestrators"), ("PANEL_DECISIONS_PATH", "d.json"),
                          ("PANEL_TRACKING_DIR", "tracking"), ("PANEL_JOBS_DIR", "jobs"), ("PANEL_PROJECTS_DIR", "projects"),
-                         ("PANEL_NOTES_PATH", "notes.json"), ("PANEL_VERIFY_DIR", "verify")):
+                         ("PANEL_NOTES_PATH", "notes.json"), ("PANEL_VERIFY_DIR", "verify"),
+                         # 2026-10-14：沒設這兩個時，open_items_view 讀到 live 的事件匯流（並觸發 schema 遷移）與指標倉
+                         ("EVENT_BUS_DB", "event-bus.sqlite3"), ("ORCH_MAIL_DIR", "orch-mail")):
             os.environ.setdefault(key, os.path.join(cls.tmp, sub))
+        os.environ["EVENT_BUS_DB"] = os.path.join(cls.tmp, "event-bus.sqlite3")   # 一律暫存（不吃外面的設定）
+        os.environ["ORCH_MAIL_DIR"] = os.path.join(cls.tmp, "orch-mail")
         os.environ["PANEL_HEADLESS"] = "1"
         import panel                      # noqa: E402  環境變數先設好才 import（模組層會讀）
         cls.panel = panel

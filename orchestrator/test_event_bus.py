@@ -87,5 +87,79 @@ class BusTest(unittest.TestCase):
         self.assertEqual(run("read", "BAD NAME").returncode, 2)
 
 
+
+def tev(task="t-1", kind="task.created", ver=1, payload=None, writer="task.py"):
+    return {"source": "task", "entity": f"task:{task}", "stream": f"task:{task}", "kind": kind, "ts": 1000.0 + ver,
+            "dedup_key": f"task:{task}:{kind}:{ver}", "payload": payload or {"v": ver}, "writer": writer}
+
+
+class StreamTest(unittest.TestCase):
+    """第 1a 期：schema v1、預期版本 append、備份（DESIGN-worker-task-model §4.3、§5.6）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.db = os.path.join(self.tmp.name, "bus.sqlite3")
+
+    def test_migrates_v0_file_in_place(self):
+        import sqlite3
+        conn = sqlite3.connect(self.db)
+        conn.executescript(bus.SCHEMA)                                       # 舊版（v0）的表
+        conn.execute("INSERT INTO events (source, entity, kind, ts, dedup_key, ingested_at) VALUES"
+                     " ('clickup','clickup:task/x','comment',1,'old',1)")
+        conn.commit()
+        conn.close()
+        rows = bus.query(self.db)
+        self.assertEqual((rows[0]["dedup_key"], rows[0]["stream"], rows[0]["payload"]), ("old", None, ""))
+        conn = bus.connect(self.db)
+        self.assertEqual(conn.execute("PRAGMA user_version").fetchone()[0], bus.SCHEMA_VERSION)
+        self.assertEqual(conn.execute("PRAGMA synchronous").fetchone()[0], 2)          # FULL
+        conn.close()
+        bus.connect(self.db).close()                                          # 重跑遷移無事
+
+    def test_expected_version_append(self):
+        seq, how = bus.append_stream(tev(ver=1), 0, self.db)
+        self.assertEqual(how, "written")
+        self.assertEqual(bus.append_stream(tev(ver=1), 0, self.db), (seq, "duplicate"))   # 重送＝已寫過，不是衝突
+        with self.assertRaises(bus.Conflict) as ctx:
+            bus.append_stream(tev(kind="task.attempt", ver=1), 0, self.db)    # 別人先寫了 v1
+        self.assertEqual(ctx.exception.current, 1)
+        bus.append_stream(tev(kind="task.attempt", ver=2), 1, self.db)
+        got = bus.read_stream("task:t-1", self.db)
+        self.assertEqual([(r["stream_ver"], r["kind"], r["writer"]) for r in got],
+                         [(1, "task.created", "task.py"), (2, "task.attempt", "task.py")])
+        self.assertEqual(json.loads(got[0]["payload"]), {"v": 1})
+        self.assertEqual(bus.stream_version("task:t-1", self.db), 2)
+        self.assertEqual(bus.stream_version("task:other", self.db), 0)
+
+    def test_unique_stream_version_enforced_by_db(self):
+        import sqlite3
+        bus.append_stream(tev(ver=1), 0, self.db)
+        conn = bus.connect(self.db)
+        with self.assertRaises(sqlite3.IntegrityError):
+            with conn:
+                conn.execute("INSERT INTO events (source, entity, kind, ts, dedup_key, ingested_at, stream, stream_ver)"
+                             " VALUES ('task','task:t-1','x',1,'other-key',1,'task:t-1',1)")
+        conn.close()
+
+    def test_stream_validation_and_payload_cap(self):
+        for bad in ({**tev(), "stream": "../x"}, {**tev(), "payload": {"x": "a" * (bus.PAYLOAD_MAX + 1)}},
+                    {**tev(), "writer": "Bad Writer"}):
+            with self.subTest(bad=str(bad)[:60]), self.assertRaises(bus.BusError):
+                bus.append_stream(bad, 0, self.db)
+        with self.assertRaises(bus.BusError):
+            bus.append_stream(tev(), -1, self.db)
+
+    def test_backup_keeps_n_and_checks_integrity(self):
+        bus.append_stream(tev(), 0, self.db)
+        dest = os.path.join(self.tmp.name, "backups")
+        for day in range(5):
+            target, _ = bus.backup(dest, self.db, keep=3, now=1_790_000_000 + day * 86400)
+        names = sorted(os.listdir(dest))
+        self.assertEqual(len(names), 3)
+        self.assertEqual(os.path.basename(target), names[-1])
+        self.assertEqual(len(bus.read_stream("task:t-1", target)), 1)        # 備份讀得回來
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -210,6 +210,20 @@ def _awaiting_since(jid, awaiting, now):
     return now, prs
 
 
+def _task_event(jid, doc, awaiting):
+    """第 1a 期（DESIGN-worker-task-model §14）：把這次驗證寫成 task.verified（三值條件）。
+    intent 沒有 task id（DISPATCH_TASKS 關著派的）→ 回 None、零寫入。匯流壞了 task.py 會 spool；這裡再壞也不擋收工。
+    回值（dedup_key＋hash）存進本記錄，`task.py check` 用它比對匯流裡的事件有沒有被改。"""
+    if doc is None:
+        return None
+    try:
+        import task
+        return task.verified(jid, doc, [str(a.get("pr")) for a in awaiting or [] if isinstance(a, dict)],
+                             writer="auto_verify.hook")
+    except Exception as exc:  # noqa: BLE001 — shadow 期：舊記錄仍是權威，task 事件寫不進去只記下原因
+        return {"error": f"{type(exc).__name__}: {exc}"[:300]}
+
+
 def run(jid, trigger="manual", sleep=time.sleep, retry=True):
     """跑一次（必要時重驗一次）並寫記錄。回記錄。retry=False：不重驗、不 sleep（容量閘門裡用）。"""
     rc, doc, err = verify_once(jid)
@@ -232,6 +246,9 @@ def run(jid, trigger="manual", sleep=time.sleep, retry=True):
                       f"runner 卡住／required check 沒觸發／draft 不跑 CI？｜{detail}")
     failing = [{k: r.get(k) for k in ("index", "kind", "ok", "detail")}
                for r in (doc or {}).get("results") or [] if r.get("ok") is not True]
+    task_event = _task_event(jid, doc, extra.get("awaiting") or awaiting)
+    if task_event:
+        extra = {**extra, "task_event": task_event}
     return write_record(jid, {"status": status, "detail": detail, "trigger": trigger,
                               "quarantined": status in QUARANTINE, "runs": runs,
                               "failing": failing[:20], "missing": (doc or {}).get("missing") or [],

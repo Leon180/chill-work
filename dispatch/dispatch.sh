@@ -138,6 +138,17 @@ import json,sys
 sys.path.insert(0,'$SKILL_DIR'); import inbox
 inbox.record_intent(sys.argv[1], json.loads(sys.argv[2]))" "$sid" "$INTENT_JSON" 2>/dev/null
   fi
+  # 第 1a 期（DESIGN-worker-task-model §14；DISPATCH_TASKS=1 才開）：派出後記 task.attempt{session}。
+  # session 已經起來了，寫不進匯流就進 spool（task.py 自己處理），這裡只在連 spool 都失敗時出聲。
+  if [ -n "$sid" ] && [ "${DISPATCH_TASKS:-0}" = 1 ]; then
+    local ij="${INTENT_JSON:-}" tid
+    [ -n "$ij" ] || ij='{}'
+    tid=$(python3 -c "import json,sys;print(json.loads(sys.argv[1]).get('task',''))" "$ij" 2>/dev/null)
+    if [ -n "$tid" ]; then
+      python3 "$SKILL_DIR/task.py" attempt "$tid" --session "$sid" >/dev/null \
+        || echo "⚠️ task.attempt 寫不進去（連 spool 都失敗）：${tid}／${sid}。補記：python3 ${SKILL_DIR}/task.py attempt ${tid} --session ${sid}" >&2
+    fi
+  fi
   # 把 8 碼 id 放進標題最前面。orchestrator 在對話裡用 id 稱呼 session，
   # 而 agent view 顯示的是名字 —— 不放進去，人就得手動對照兩份清單。
   # PR 編號這裡不查（剛派出去必然還沒有），由 `--relabel` 之後補。
@@ -529,6 +540,20 @@ print(json.dumps({'slug':sys.argv[3],'name':sys.argv[4],'why':sys.argv[5],'ticke
                   'require':[x for x in sys.argv[-1].split(',') if x]}, ensure_ascii=False))
 " "${#EXPECT[@]}" "${#AFTER[@]}" "$SLUG" "$NAME" "$WHY" "$TICKET" ${EXPECT[@]+"${EXPECT[@]}"} ${AFTER[@]+"${AFTER[@]}"} "$REQUIRE")
 export INTENT_JSON
+
+# 第 1a 期（DESIGN-worker-task-model §14、§5.6；Leon 決策 4e787f71fb29：匯流寫不進去就拒派）：
+# 派工（或排隊）前先寫 task.created。**fail-closed**——這時還沒起任何 session，拒派沒有副作用。
+# DISPATCH_TASKS=0（預設）＝今天的行為、零匯流寫入。task id 放進 intent，之後的 attempt／verified 都靠它串起來。
+if [ "${DISPATCH_TASKS:-0}" = 1 ]; then
+  TASK_ID=$(python3 "$SKILL_DIR/task.py" create --intent "$INTENT_JSON") || {
+    echo "task.created 寫不進事件匯流，拒絕派發。原因見上一行；DISPATCH_TASKS=0 可暫時退回舊路徑。" >&2
+    exit 2
+  }
+  INTENT_JSON=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);d['task']=sys.argv[2];print(json.dumps(d,ensure_ascii=False))" \
+    "$INTENT_JSON" "$TASK_ID")
+  export INTENT_JSON
+  echo "任務 ${TASK_ID}（python3 ${SKILL_DIR}/task.py show ${TASK_ID}）"
+fi
 
 # 把「必須提出的宣稱」寫進 prompt——worker 不知道要求就交不出來，
 # 而事後才說「你少列了」等於用驗證懲罰一個沒被告知的人。

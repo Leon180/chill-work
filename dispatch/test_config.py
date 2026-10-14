@@ -62,6 +62,13 @@ class WorkerSettingsTemplate(unittest.TestCase):
         self.assertIn("CHILL_GUARD_STRICT=1", guard[0]["command"])
         self.assertTrue(guard[0]["command"].split()[-1].startswith("{home}/"))
 
+    def test_task_store_denied_to_worker_tools(self):
+        """第 1a 期：worker 的 Edit／Write 不能碰事件匯流與 spool（工具層；python 繞得過，見設計 §4.3 殘餘風險）。"""
+        deny = self.data["permissions"]["deny"]
+        for target in ("event-bus.sqlite3*", "task-spool.jsonl"):
+            for tool in ("Edit", "Write"):
+                self.assertIn(f"{tool}({{home}}/.claude/{target})", deny)
+
     def test_stop_hooks_use_home(self):
         cmds = [h["command"] for r in self.data["hooks"]["Stop"] for h in r["hooks"]]
         self.assertTrue(all("{home}/" in c for c in cmds), cmds)

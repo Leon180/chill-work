@@ -25,7 +25,7 @@ BRANCH = "fix/LeonLi/CU-86k2-gate"
 TRIP_URL = "git@github.com:example-org/example-repo.git"
 SKILL_FILES = ("verify.py", "next_action.py", "auto_verify.py", "capacity.py", "inbox.py",
                "config.py", "config.json", "dispatch.sh", "worker-contract.md",
-               "worker-settings.template.json", "verify_rules.py")
+               "worker-settings.template.json", "verify_rules.py", "task.py")
 
 GH_STUB = r"""#!/bin/bash
 printf '%s\n' "$*" >> "$FIX/gh.log"
@@ -168,7 +168,9 @@ class World:
                                 "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
         env = {"HOME": self.home, "FIX": self.fix, "LANG": "en_US.UTF-8", "PATH": path,
                "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "K2_VERIFY_RETRY_DELAY": "0",
-               "HWMON_PY": self.hwmon}
+               "HWMON_PY": self.hwmon,
+               # 第 1a 期：task.py 從這裡 import event_bus；匯流與 spool 落在暫存 HOME 的 ~/.claude/ 底下
+               "ORCH_MAIL_LIB": os.path.normpath(os.path.join(HERE, os.pardir, "orchestrator"))}
         for tool in ("gh", "claude"):
             if shutil.which(tool, path=path) != os.path.join(self.bin, tool):
                 raise SystemExit(f"中止：{tool} 沒有解析到 stub")
@@ -463,6 +465,53 @@ def _(w):
     item = json.load(open(os.path.join(w.home, ".claude", "dispatch-queue", "k2-q.json")))
     assert item["intent"].get("expect") == ["/abs/REPORT.md"], item.get("intent")
     assert "必須包含以下項目" in item["prompt"], item["prompt"][-200:]
+
+
+def _bus(w):
+    return os.path.join(w.home, ".claude", "event-bus.sqlite3")
+
+
+def _task_show(w, tid):
+    rc, out, err = w.py(os.path.join(w.skill, "task.py"), "show", tid, "--json")
+    assert rc == 0, (rc, out[-300:], err[-300:])
+    return json.loads(out)
+
+
+@case("D5 v1 dispatch.sh＋DISPATCH_TASKS=1：派工前寫 task.created、派出後 task.attempt；intent 帶 task id（task.verified 在 test_task.py 的 AutoVerifyHookTest）")
+def _(w):
+    w.agents()
+    proc = subprocess.run(["bash", os.path.join(w.skill, "dispatch.sh"), "k2-t", "貓", _prompt(w),
+                           "--expect", "/abs/REPORT.md", "--require", "pr_state"],
+                          env=w.env(DISPATCH_TASKS="1"), capture_output=True, text=True, errors="replace", timeout=120)
+    out = proc.stdout + proc.stderr
+    assert proc.returncode == 0 and _bg_calls(w), (proc.returncode, out[-400:])
+    book = json.load(open(os.path.join(w.home, ".claude", "dispatch-intent.json")))
+    tid = book.get("5eed5eed", {}).get("task", "")
+    assert tid.startswith("t-"), book
+    got = _task_show(w, tid)
+    assert [e["kind"] for e in got["events"]] == ["task.created", "task.attempt"], got["events"]
+    assert got["session"] == "5eed5eed" and got["state"] == "running", got
+
+
+@case("D6 v1 dispatch.sh＋DISPATCH_TASKS=1：匯流不可寫 → 拒派、claude --bg 從未被叫；DISPATCH_TASKS 未設 → 零匯流寫入")
+def _(w):
+    w.agents()
+    blocked = os.path.join(w.home, "ro")
+    os.makedirs(blocked)
+    os.chmod(blocked, 0o500)
+    try:
+        proc = subprocess.run(["bash", os.path.join(w.skill, "dispatch.sh"), "k2-t", "貓", _prompt(w),
+                               "--expect", "/abs/REPORT.md"],
+                              env=w.env(DISPATCH_TASKS="1", EVENT_BUS_DB=os.path.join(blocked, "bus.sqlite3")),
+                              capture_output=True, text=True, errors="replace", timeout=120)
+    finally:
+        os.chmod(blocked, 0o700)
+    out = proc.stdout + proc.stderr
+    assert proc.returncode == 2 and "拒絕派發" in out, (proc.returncode, out[-400:])
+    assert not _bg_calls(w), _bg_calls(w)
+    rc, out = w.dispatch("k2-off", "貓", _prompt(w), "--expect", "/abs/REPORT.md")
+    assert rc == 0 and _bg_calls(w), (rc, out[-300:])
+    assert not os.path.exists(_bus(w)), "旗標關閉時不應建立匯流檔"
 
 
 @case("D4 v1 dispatch.sh：settings 少了收工 hook → 派發拒絕；--wake 等非派發指令不受影響（頂層 VALIDATE 不含這條）")

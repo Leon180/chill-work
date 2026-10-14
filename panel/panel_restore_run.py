@@ -33,7 +33,9 @@ import panel_respawn
 import panel_restore
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_DISPATCH = os.path.expanduser(os.environ.get("DISPATCH_DIR") or "~/.claude/skills/dispatch")
+# 與 panel.py 的 DISPATCH 同一個預設：repo 裡相鄰的 dispatch/（不是已安裝的 ~/.claude/skills/dispatch）
+_DISPATCH = os.path.expanduser(os.environ.get("DISPATCH_DIR") or os.path.normpath(
+    os.path.join(HERE, os.pardir, "dispatch")))
 DISPATCH_SH = os.environ.get("PANEL_DISPATCH_SH") or os.path.join(_DISPATCH, "dispatch.sh")
 WAKE_MESSAGE = os.path.join(HERE, "restore", "resume-after-disconnect.md")
 WAKE_TIMEOUT_S = float(os.environ.get("PANEL_WAKE_TIMEOUT_S") or 180)

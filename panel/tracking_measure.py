@@ -30,7 +30,9 @@ import tracking_bind       # noqa: E402
 import tracking_poll       # noqa: E402
 import tracking_sources as src  # noqa: E402
 
-DISPATCH = os.environ.get("DISPATCH_DIR", os.path.expanduser("~/.claude/skills/dispatch"))
+# 與 panel.py 的 DISPATCH 同一個預設：repo 裡相鄰的 dispatch/（不是已安裝的 ~/.claude/skills/dispatch）
+DISPATCH = os.environ.get("DISPATCH_DIR") or os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "dispatch"))
 
 
 def _get(panel, path):

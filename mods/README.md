@@ -27,6 +27,20 @@ python3 <chill-work>/mods/settings_hooks.py status   # 看 settings.json 現在�
 
 ## 測試
 
-- `python3 mods/test_settings_hooks.py`（CI 跑）
-- `claude plugin test mods/chill-guards`（TS：askguard／watermark／狀態列／token-audit，需 claude CLI）
-- 型別：`tsc -p`（tsconfig 見 plugin-authoring types 檔頭）
+- `python3 mods/test_settings_hooks.py`（CI 跑）。
+- `claude plugin test mods/chill-guards`，需要 claude CLI：
+  - `unit-*.test.ts`：純函式，不碰 `$`；
+  - `engine-*.test.ts`：經由 `$` 跑完整條鏈。每個 guard 涵蓋 7 種情況：block、allow、讀檔失敗、process 失敗、逾時、stop_hook_active、下層已擋；
+  - `tests/fixtures/stop-cases.ts`：從線上真實回合整理的 golden 案例。
+- 型別檢查：`tsc -p`（tsconfig 的寫法在 plugin-authoring types 檔的開頭）。
+- CI（`.github/workflows/ci.yml` 的 `mod-tests`）：釘死 Claude Code 版本，並把版本印在 log 裡。不然 CC 升級造成的紅燈，會被誤判成 mod 的回歸。
+
+## 改動前後的回歸流程（Leon 的「改前改後跑 regression」）
+
+1. 改動前，在主分支跑 `claude plugin test mods/chill-guards`，記下通過數。
+2. 改動。
+3. 再跑同一組測試，比對通過數和 golden 結果。有差異就寫進 `chill-guards/CHANGELOG.md`（寫「行為差異＋對應的測試」）。
+4. 跑 `claude plugin validate mods/chill-guards --strict` 和 `claude plugin validate mods`。
+5. 行為有變就升 `version`，並打 tag `chill-guards--vX.Y.Z`（之後要回滾：`git checkout <tag> -- mods/chill-guards`）。
+
+線上誤擋或漏擋時，把那個回合的最後一則 assistant 文字去識別化，加進 `stop-cases.ts`，**先讓測試變紅**再修。

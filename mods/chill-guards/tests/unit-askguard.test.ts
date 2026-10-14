@@ -1,10 +1,10 @@
-// Ports ~/orchestrator/test_askguard.py (detection + evaluate), then drives
-// the classic.Stop hook through the engine with the registry, transcript and
-// panel answered by the test.
+// Unit: askguard's pure rules (detection + evaluate), no `$`. Ports
+// ~/orchestrator/test_askguard.py. Golden cases from real transcripts run here
+// too (fixtures/stop-cases.ts); the engine path is in engine-askguard.test.ts.
 
-import type { On, SessionMessage } from 'claude-code'
-import { describe, expect, mock, test } from 'claude-code/testing'
+import { describe, expect, test } from 'claude-code/testing'
 import { evaluate, findQuestions, turnTexts, type TurnMessage } from '../hooks/askguard'
+import { STOP_CASES } from './fixtures/stop-cases'
 
 const ORCH = '261c2659'
 const ORCH_SID = `${ORCH}-2a4f-48ca-9d78-f94b8555ab0b`
@@ -101,91 +101,14 @@ describe('evaluate', () => {
   })
 })
 
-// ── through the engine ───────────────────────────────────────
-
-type World = { below?: { block?: string }; registry?: string; rows: SessionMessage[]; panel?: { exitCode: number; stdout: string }; panelCalls: number[] }
-
-const row = (role: 'user' | 'assistant', text: string): SessionMessage => ({ role, text, toolUses: [] })
-
-function world(on: On, w: World): void {
-  mock.env(on, { HOME: '/home/test' })
-  on('fs.read', ($, e) => {
-    if (w.registry === undefined) {
-      throw new Error('ENOENT')
+describe('golden: real Stop texts', () => {
+  test('every case gets its expected verdict', async () => {
+    for (const c of STOP_CASES) {
+      expect({ name: c.name, got: await decide([user('x'), say(c.text)]) }).toEqual({ name: c.name, got: c.expect })
     }
-    return { value: w.registry }
   })
-  // chill-guards 0.2 reads only files that exist; orch-instances.json is absent (→ work alone).
-  on('fs.exists', ($, e) => ({ value: e.path.endsWith('/dispatch-orchestrators') && w.registry !== undefined }))
-  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 1_000_000 }, rateLimits: [] } }))
-  on('session.messages', () => ({ value: w.rows }))
-  on('process.run', () => {
-    w.panelCalls.push(1)
-    return { value: { exitCode: w.panel?.exitCode ?? 0, stdout: w.panel?.stdout ?? '[]', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
-  })
-  on('ui.toast', () => ({ value: undefined }))
-  on('ui.log', () => ({ value: undefined }))
-  on('classic.Stop', () => (w.below ?? {}))
-}
-
-const stop = { stop_hook_active: false, session_id: ORCH_SID } as const
-
-describe('classic.Stop hook', () => {
-  test('blocks the orchestrator asking without an id', async ($, on) => {
-    const w: World = { registry: REGISTRY, rows: [row('user', 'x'), row('assistant', '要我合併嗎？')], panelCalls: [] }
-    world(on, w)
-    const out = await $.classic.Stop({ ...stop, last_assistant_message: '要我合併嗎？' })
-    expect(out.block).toContain('panel_decisions.py add')
-    expect(w.panelCalls.length).toBe(0)
-  })
-  test('allows when the id exists in the panel', async ($, on) => {
-    const w: World = {
-      registry: REGISTRY,
-      rows: [row('user', 'x'), row('assistant', `決策 ${KNOWN}：要我合併嗎？`)],
-      panel: { exitCode: 0, stdout: JSON.stringify([{ id: KNOWN, status: 'open' }]) },
-      panelCalls: [],
-    }
-    world(on, w)
-    const out = await $.classic.Stop({ ...stop, last_assistant_message: `決策 ${KNOWN}：要我合併嗎？` })
-    expect(out.block).toBeUndefined()
-    expect(w.panelCalls.length).toBe(1)
-  })
-  test('allows a worker session without reading anything more', async ($, on) => {
-    const w: World = { registry: REGISTRY, rows: [row('user', 'x'), row('assistant', '要我合併嗎？')], panelCalls: [] }
-    world(on, w)
-    const out = await $.classic.Stop({ stop_hook_active: false, session_id: WORKER_SID, last_assistant_message: '要我合併嗎？' })
-    expect(out.block).toBeUndefined()
-  })
-  test('fails open when the panel list fails', async ($, on) => {
-    const w: World = {
-      registry: REGISTRY,
-      rows: [row('user', 'x'), row('assistant', '0123456789ab 要我合併嗎？')],
-      panel: { exitCode: 1, stdout: '' },
-      panelCalls: [],
-    }
-    world(on, w)
-    const out = await $.classic.Stop({ ...stop, last_assistant_message: '0123456789ab 要我合併嗎？' })
-    expect(out.block).toBeUndefined()
-    expect(w.panelCalls.length).toBe(1)
-  })
-  test('fails open when the registry is missing', async ($, on) => {
-    world(on, { rows: [row('user', 'x'), row('assistant', '要我合併嗎？')], panelCalls: [] })
-    const out = await $.classic.Stop({ ...stop, last_assistant_message: '要我合併嗎？' })
-    expect(out.block).toBeUndefined()
-  })
-  test('stop_hook_active lets the continuation end', async ($, on) => {
-    world(on, { registry: REGISTRY, rows: [row('user', 'x'), row('assistant', '要我合併嗎？')], panelCalls: [] })
-    const out = await $.classic.Stop({ ...stop, stop_hook_active: true, last_assistant_message: '要我合併嗎？' })
-    expect(out.block).toBeUndefined()
-  })
-  test('a block from a settings hook beneath is kept, not doubled', async ($, on) => {
-    world(on, {
-      below: { block: 'askguard.py said so' },
-      registry: REGISTRY,
-      rows: [row('user', 'x'), row('assistant', '要我合併嗎？')],
-      panelCalls: [],
-    })
-    const out = await $.classic.Stop({ ...stop, last_assistant_message: '要我合併嗎？' })
-    expect(out.block).toBe('askguard.py said so')
+  test('the golden set is balanced (both verdicts present)', () => {
+    expect(STOP_CASES.some(c => c.expect === 'block')).toBe(true)
+    expect(STOP_CASES.some(c => c.expect === 'allow')).toBe(true)
   })
 })

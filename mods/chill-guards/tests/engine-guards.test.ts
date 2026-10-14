@@ -1,13 +1,9 @@
-// chill-guards 0.2: the watermark for every instance's orchestrator, fail-open
-// Stop on any error, the status line (ctx% + hwmon pending digest), and
-// /token-audit. Pure helpers first, then through the engine.
+// Engine: the context watermark (ctxguard) for every instance's orchestrator,
+// fail-open Stop on any error, the status line (ctx% + hwmon pending digest),
+// and /token-audit, all through `$`. Pure helpers are in unit-helpers.test.ts.
 
 import type { On, SessionContextUsage } from 'claude-code'
 import { describe, expect, mock, test } from 'claude-code/testing'
-import { hwmonText, pendingOf, statusLine } from '../hooks/hwmon-view'
-import { registries } from '../hooks/instances'
-import { auditArgs, tokenAuditScript } from '../hooks/token-audit'
-import { handoverPath } from '../hooks/watermark'
 
 const HOME = '/home/test'
 const WORK_ORCH = '261c2659-2a4f-48ca-9d78-f94b8555ab0b'
@@ -20,39 +16,6 @@ const HWMON_STATE = JSON.stringify({ digest: {
   pressure: { last_seen: 1, pending: null },
 } })
 
-describe('pure helpers', () => {
-  test('registries: work always, others from orch-instances.json, malformed → work + error', () => {
-    expect(registries(HOME, undefined).list).toEqual([{ instance: 'work', path: `${HOME}/.claude/dispatch-orchestrators` }])
-    const both = registries(HOME, JSON.stringify({ instances: [{ name: 'personal', panel_port: 8790 }, { name: 'BAD' }] }))
-    expect(both.list.map(r => r.path)).toEqual([`${HOME}/.claude/dispatch-orchestrators`, `${HOME}/.claude/dispatch-orchestrators-personal`])
-    const broken = registries(HOME, '{nope')
-    expect(broken.list).toHaveLength(1)
-    expect(broken.error).toContain('不是 JSON')
-  })
-  test('handover path per instance', () => {
-    expect(handoverPath(HOME, NOW)).toBe(`${HOME}/orchestrator-HANDOVER-2026-10-14.md`)
-    expect(handoverPath(HOME, NOW, 'personal')).toBe(`${HOME}/orchestrator-HANDOVER-personal-2026-10-14.md`)
-  })
-  test('hwmon pending digest → status text', () => {
-    expect(hwmonText(pendingOf(HWMON_STATE))).toBe('hwmon 待摘要 sleep_wake×4')
-    expect(hwmonText(pendingOf('{}'))).toBeUndefined()
-    expect(hwmonText(pendingOf('not json'))).toBeUndefined()
-    expect(statusLine('ctx 55%', 'hwmon 待摘要 x×1')).toBe('ctx 55% · hwmon 待摘要 x×1')
-    expect(statusLine(undefined, undefined)).toBeUndefined()
-  })
-  test('token-audit args: whitelist, --no-log added, no shell words', () => {
-    expect(auditArgs('')).toEqual({ argv: ['--no-log'] })
-    expect(auditArgs('--days 1 --top 5')).toEqual({ argv: ['--days', '1', '--top', '5', '--no-log'] })
-    expect(auditArgs('--session 82221177 --whole')).toEqual({ argv: ['--session', '82221177', '--whole'] })
-    expect('error' in auditArgs('--freeze')).toBe(true)
-    expect('error' in auditArgs('--session $(rm -rf ~)')).toBe(true)
-    expect('error' in auditArgs('--days')).toBe(true)
-    expect(tokenAuditScript(HOME, undefined)).toBe(`${HOME}/.claude/skills/dispatch/token_audit.py`)
-  })
-})
-
-// ── through the engine ───────────────────────────────────────
-
 type World = {
   files: Record<string, string>
   mtimes?: Record<string, number>
@@ -64,6 +27,7 @@ type World = {
   toasts: string[]
   status: (string | undefined)[]
   below?: { block?: string }
+  usageCalls?: number
 }
 
 const ctx = (percent: number): SessionContextUsage => ({ tokens: percent * 10_000, window: WINDOW, percent })
@@ -89,7 +53,10 @@ function world(on: On, w: World): void {
     }
     return { value: { kind: 'file', size: 1, mtimeMs, isLink: false } }
   })
-  on('session.usage', () => ({ value: { startedAt: 0, context: w.context ?? { window: WINDOW }, rateLimits: [] } }))
+  on('session.usage', () => {
+    w.usageCalls = (w.usageCalls ?? 0) + 1           // asserted below: a skipped hook must not "pass"
+    return { value: { startedAt: 0, context: w.context ?? { window: WINDOW }, rateLimits: [] } }
+  })
   on('session.id', () => ({ value: w.sessionId ?? WORK_ORCH }))
   on('session.messages', () => ({ value: [{ role: 'user', text: 'x', toolUses: [] }, { role: 'assistant', text: '已派工。', toolUses: [] }] }))
   on('process.run', ($, e) => {
@@ -120,8 +87,16 @@ const stop = (sessionId: string) => ({ stop_hook_active: false, session_id: sess
 
 describe('classic.Stop watermark for every instance', () => {
   test('work orchestrator ≥70 blocks with the work handover path', async ($, on) => {
-    world(on, fresh({ context: ctx(72) }))
+    const w = fresh({ context: ctx(72) })
+    world(on, w)
     expect((await $.classic.Stop(stop(WORK_ORCH))).block).toContain('orchestrator-HANDOVER-2026-10-14.md')
+    expect(w.usageCalls).toBeGreaterThan(0)
+  })
+  test('stop_hook_active lets the continuation end without reading usage', async ($, on) => {
+    const w = fresh({ context: ctx(95) })
+    world(on, w)
+    expect((await $.classic.Stop({ ...stop(WORK_ORCH), stop_hook_active: true })).block).toBeUndefined()
+    expect(w.usageCalls).toBeUndefined()
   })
   test('personal orchestrator is guarded too, with its own handover path', async ($, on) => {
     world(on, fresh({ context: ctx(81), sessionId: PERSONAL_ORCH }))
@@ -133,6 +108,7 @@ describe('classic.Stop watermark for every instance', () => {
     expect((await $.classic.Stop(stop(WORKER))).block).toBeUndefined()
     expect((await $.classic.Stop(stop('23ba5310-0000'))).block).toBeUndefined()
     expect(w.toasts).toEqual([])
+    expect(w.usageCalls).toBeUndefined()            // not an orchestrator → never reads usage
   })
   test('a broken orch-instances.json still guards work (fallback)', async ($, on) => {
     const w = fresh({ context: ctx(90) })

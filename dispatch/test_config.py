@@ -40,5 +40,32 @@ class StatePath(unittest.TestCase):
             self.assertNotIn("example-board", text, name)
 
 
+class WorkerSettingsTemplate(unittest.TestCase):
+    """worker-settings.template.json：git 守門 fail-closed、路徑一律 {home}（不得有打包時誤換的 /Users/me）。"""
+
+    def setUp(self):
+        import json
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(here, "worker-settings.template.json"), encoding="utf-8") as handle:
+            self.raw = handle.read()
+        self.data = json.loads(self.raw)
+
+    def test_no_scrubbed_home_paths(self):
+        self.assertNotIn("/Users/me/", self.raw, "打包時把 {home} 換成了 /Users/me：裝到 live 後 hook 會指到不存在的檔")
+
+    def test_git_guard_fail_closed_for_workers(self):
+        rows = self.data["hooks"]["PreToolUse"]
+        hooks = [h for r in rows if r.get("matcher") == "Bash" for h in r["hooks"]]
+        guard = [h for h in hooks if h["command"].endswith("/.claude/hooks/block-dangerous-git.sh")]
+        self.assertEqual(len(guard), 1)
+        self.assertEqual(guard[0].get("onFailure"), "block")
+        self.assertIn("CHILL_GUARD_STRICT=1", guard[0]["command"])
+        self.assertTrue(guard[0]["command"].split()[-1].startswith("{home}/"))
+
+    def test_stop_hooks_use_home(self):
+        cmds = [h["command"] for r in self.data["hooks"]["Stop"] for h in r["hooks"]]
+        self.assertTrue(all("{home}/" in c for c in cmds), cmds)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

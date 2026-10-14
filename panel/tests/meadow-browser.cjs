@@ -14,7 +14,7 @@ const fs = require('node:fs');
 const {chromium} = require('/private/tmp/workroom-design-qa/node_modules/playwright');
 const output='/private/tmp/workroom-meadow-qa';
 const origin='http://127.0.0.1:8797';
-const url=origin+'/?scene=meadow&props=meadow&relations=meadow&actorMode=mixed&actor=chiikawa-motion-v1';
+const url=origin+'/?scene=meadow&props=meadow&relations=meadow&actorMode=mixed&actor=chiikawa-motion-v1&view=focus';
 const cats=Array.from({length:15},(_,i)=>({id:(0xabcdef10+i).toString(16),name:'Meadow task '+(i+1),group:i<3?'waiting':i<10?'working':i<12?'stopped':'delivered',pose:i<2?'hand':i<3?'sign':i<10?'typing':i<12?'sleep':'deliver',says:[]}));
 (async()=>{
   fs.mkdirSync(output,{recursive:true});

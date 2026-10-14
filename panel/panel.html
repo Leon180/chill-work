@@ -1082,6 +1082,8 @@
 <header class="topbar">
   <div class="brand"><span class="brand-mark" aria-hidden="true">W</span><div><h1>WORKROOM</h1><span class="theme-label">POCKET CHIBI / 21</span></div></div>
   <nav class="segmented" aria-label="工作檢視">
+    <!-- 未結案（A-2，Leon 決策 4376f34a4115：「卡在你」當首頁）：卡在誰／下一步／停滯多久。內容由 js/open-items.js 畫。 -->
+    <button data-view-select="open" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-list"></use></svg>未結案 <span class="nav-count" id="nav-open">–</span></button>
     <button data-view-select="focus" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#icon-layout-dashboard"></use></svg>工作空間 <span class="nav-count" id="nav-attention">–</span></button>
     <button data-view-select="list" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#icon-list"></use></svg>任務列表 <span class="nav-count" id="nav-all">–</span></button>
     <!-- 決策收件匣（ADR-0021）：orchestrator 登記「要 Leon 決定的事」，在這裡就地回覆。
@@ -1143,6 +1145,7 @@
      一邊看 Slack 一邊跟 orchestrator 說話是這個方案才有的。內容全部由 js/slack.js 畫。 -->
 <section class="msgs-view" id="msgs-view" aria-label="訊息"></section>
 <section class="dec-view" id="dec-view" aria-label="決策收件匣"></section>
+<section class="oi-view" id="oi-view" aria-label="未結案清單"></section>
 <aside id="right-term" aria-label="orchestrator 與終端">
   <div id="rt-split" class="rt-split" role="separator" aria-orientation="vertical" aria-controls="right-term" tabindex="0"
        aria-label="調整舞台與右欄的寬度：拖曳，或用左右鍵（Shift 加大步距）、Home／End；Enter 或雙擊回預設寬"></div>
@@ -1382,6 +1385,7 @@
 <script src="/js/progress.js"></script>
 <script src="/js/change-flow.js"></script>
 <script src="/js/decisions.js"></script><!-- 決策收件匣（ADR-0021） -->
+<script src="/js/open-items.js"></script><!-- 未結案清單（A-2；GET /api/open-items） -->
 <script src="/js/tracking.js"></script>
 <script src="/js/slack.js"></script><!-- 訊息檢視（Slack 唯讀；PANEL_SLACK=1 才會出現） -->
 <script>
@@ -1518,6 +1522,20 @@ PanelDecisions.init({token: TOKEN});
 PanelRemove.init({token: TOKEN, onDone: () => tick()});   // claude rm：js/session-remove.js
 PanelRestore.init({token: TOKEN, onDone: () => tick()});  // 全部復原：js/restore.js
 PanelCloseSweep.init({token: TOKEN, onDone: () => tick()});  // 結案盤點：js/close-sweep.js
+// 未結案清單（A-2）：每列的動作都接到面板既有的動作，不新增寫入。
+PanelOpenItems.init({
+  openCat: k => openDetail(k),
+  openDecision: id => { setView('decisions'); PanelDecisions.select(id); },
+  openCloseSweep: () => PanelCloseSweep.open(),
+});
+// 首頁＝未結案（Leon 決策 4376f34a4115）。#session= 深連結維持原本的行為（工作空間＋抽屜）；
+// ?view=<focus|list|decisions|open> 可以直接指定檢視（書籤、桌面寵物的深連結、以及只測舞台的瀏覽器測試）。
+// 放進 rAF：setView 會碰到下面才宣告的 let（statusStripPreference），同步呼叫會 TDZ。
+requestAnimationFrame(() => {
+  const want = new URLSearchParams(location.search).get('view');
+  if (['focus', 'list', 'decisions', 'open'].includes(want)) setView(want);
+  else if (!readDeepLink()) setView('open');
+});
 document.getElementById('rterm-toggle').onclick = () => setRightOpen(document.body.dataset.rterm === 'closed');
 if (!TERM_LIVE) {
   // 沒有終端的右欄：拿掉 iframe 容器與連線對象列（不是藏起來），換成「跟 orchestrator 說話」＋唯讀權限清單。
@@ -1779,7 +1797,7 @@ function setView(view){
   /* 訊息檢視換掉的是舞台那一格，而 #detail 就住在那一格上（grid-area:main）。
      不關掉的話它會浮在訊息上面，而且看起來像是「那個對話的詳情」。
      動態那一格（feed）與右欄終端（rt）是別的格子，**刻意不動**。 */
-  if ((view === 'msgs' || view === 'decisions') && typeof closeDetail === 'function'
+  if ((view === 'msgs' || view === 'decisions' || view === 'open') && typeof closeDetail === 'function'
       && document.getElementById('detail').classList.contains('on')) closeDetail();
   document.querySelectorAll('[data-view-select]').forEach(el => el.setAttribute('aria-pressed', String(el.dataset.viewSelect === view)));
   document.getElementById('expand-toggle').setAttribute('aria-pressed', String(document.body.dataset.expanded === 'true'));
@@ -2149,6 +2167,7 @@ function render(s){
   refreshDetailInbox(s);
   PanelNotes.renderOrphans(s);
   PanelDecisions.names(s);
+  PanelOpenItems.cats(s);
 
   if (!WORLD){
     // 驗不過就直接說是哪個檔的哪一條壞了，不要靜靜退化成空舞台。

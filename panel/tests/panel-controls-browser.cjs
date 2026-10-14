@@ -109,7 +109,7 @@ const openById = async (page, id) => {
       await page.waitForFunction(() => (document.getElementById('panel-confirm') || {}).open === false);
     };
     await page.route('**/api/state', route => route.fulfill({json: snapshot}));
-    await page.goto(origin + '/');
+    await page.goto(origin + '/?view=focus');   // 首頁改成「未結案」（A-2）；這支測的是舞台
     await page.waitForFunction(() => window.__last && window.__last.cats.length === 5);
 
     // ── 背景喚醒：場上 ⏰、佇列與列表標出來 ──

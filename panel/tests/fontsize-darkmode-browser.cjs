@@ -173,7 +173,7 @@ async function clickAppearance(page, selector){
       const page = await browser.newPage({viewport: {width: 1440, height: 1000}});
       const errors = []; page.on('pageerror', e => errors.push(e.message));
       await page.route('**/api/state', r => r.fulfill({json: snapshot}));
-      await page.goto(origin + '/');
+      await page.goto(origin + '/?view=focus');
       await page.waitForFunction(() => window.__last && window.__last.cats.length === 4);
       await page.click('#appearance-menu > summary');
 
@@ -225,7 +225,7 @@ async function clickAppearance(page, selector){
       });
       await page2.route('**/api/state', r => r.fulfill({json: snapshot}));
       const err2 = []; page2.on('pageerror', e => err2.push(e.message));
-      await page2.goto(origin + '/');
+      await page2.goto(origin + '/?view=focus');
       /* 沒等到 __last 的意思是**整個面板沒起來**——js/prefs.js 的 localStorage 一丟例外，
          內嵌 script 就整段死掉。那確實是紅的，但 30 秒的 TimeoutError 讀起來像測試壞了，
          所以在這裡換成講得出原因的斷言（tests/appearance_mutants.py 靠這句話認這一條）。 */
@@ -252,7 +252,7 @@ async function clickAppearance(page, selector){
       const page = await browser.newPage({viewport: {width: 1440, height: 1000}});
       const errors = []; page.on('pageerror', e => errors.push(e.message));
       await page.route('**/api/state', r => r.fulfill({json: snapshot}));
-      await page.goto(origin + '/');
+      await page.goto(origin + '/?view=focus');
       await page.waitForFunction(() => window.__last && window.__last.cats.length === 4);
       await page.click('#appearance-menu > summary');
 
@@ -315,8 +315,8 @@ async function clickAppearance(page, selector){
 
     // ══ 3. 深色：三態、跟隨系統、對比度、舞台只降亮度 ═══════════════════
     const contrastTable = [];
-    for (const skin of [{q: '', name: 'pocket'}, {q: '?scene=neo&props=neo&relations=neo', name: 'neo'},
-                        {q: '?scene=meadow&props=meadow&relations=meadow', name: 'meadow'}]) {
+    for (const skin of [{q: '?view=focus', name: 'pocket'}, {q: '?view=focus&scene=neo&props=neo&relations=neo', name: 'neo'},
+                        {q: '?view=focus&scene=meadow&props=meadow&relations=meadow', name: 'meadow'}]) {
       const page = await browser.newPage({viewport: {width: 1440, height: 1000}});
       const errors = []; page.on('pageerror', e => errors.push(e.message));
       await page.route('**/api/state', r => r.fulfill({json: snapshot}));
@@ -438,7 +438,7 @@ async function clickAppearance(page, selector){
       const page = await browser.newPage({viewport: {width: 1200, height: 800}, colorScheme: 'dark'});
       const errors = []; page.on('pageerror', e => errors.push(e.message));
       await page.route('**/api/state', r => r.fulfill({json: snapshot}));
-      await page.goto(origin + '/');
+      await page.goto(origin + '/?view=focus');
       await page.waitForFunction(() => window.__last);
       await page.click('#appearance-menu > summary');
       const read = () => page.evaluate(() => ({

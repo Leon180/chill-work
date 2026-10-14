@@ -76,6 +76,8 @@ TESTS = (
     # 決策收件匣（ADR-0021，2026-09-22）：自己起面板（PANEL_TERMINAL=0、決策檔／jobs／登記檔都在暫存目錄、
     # PATH 前放假的 claude）。/api/decisions 與兩條 POST **不攔**——送出後驗暫存 inbox 真的多了檔。
     {"name": "decisions-browser.cjs", "needs_panel": False},
+    # 未結案清單（A-2，2026-10-14）：自己起面板、/api/state 與 /api/open-items 用假資料（含 XSS 與 javascript: 連結）
+    {"name": "open-items-browser.cjs", "needs_panel": False},
 )
 # 測試裡寫死的截圖目錄 → 暫存子目錄（不要把 /private/tmp 或 docs/shots 弄髒）
 SHOT_DIRS = {

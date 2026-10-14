@@ -99,7 +99,7 @@ async function startFixture() {
     page.on('pageerror', e => errors.push('pageerror: ' + e.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push('console: ' + msg.text()); });
     await routes(page);
-    await page.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await page.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     const frameOf = id => page.frames().find(f => f.url().startsWith(TERM + '/term?id=' + id));
     await page.waitForSelector('#rt-frames iframe[data-rt-kind="orch"]', {timeout: 15000});
     const r1 = await page.evaluate(() => ({
@@ -346,7 +346,7 @@ async function startFixture() {
     const rbBefore = await live();
     const rb = await browser.newPage({viewport: {width: 1440, height: 900}});
     await routes(rb, deadOrch);
-    await rb.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await rb.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     const rbText = await until(async () => {
       const t = await rb.textContent('#rt-empty');
       return /都已結束/.test(t) ? t : null;
@@ -373,7 +373,7 @@ async function startFixture() {
     ev.on('console', msg => { if (msg.type() === 'error') evErrors.push('console: ' + msg.text()); });
     await ev.route('**/api/state*', r => r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(evSnap)}));
     await ev.route('**/api/orch', r => r.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify(deadOrch)}));
-    await ev.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await ev.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     await ev.waitForSelector('#blocked-list [data-term-id]', {timeout: 15000});
     const chipId = await ev.$eval('#blocked-list [data-term-id]', n => n.dataset.termId);
     const [A, B, C] = EW.filter(id => id !== chipId);     // chipId 留給「全部都在等」那一組從 chip 開
@@ -470,7 +470,7 @@ async function startFixture() {
     const dErrors = [];
     dp.on('pageerror', e => dErrors.push(e.message));
     await routes(dp);
-    await dp.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await dp.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     await dp.waitForSelector('#rt-frames iframe');
     await dp.click('#work-status > summary');
     await dp.waitForSelector('#active-list [data-queue-id="' + W3 + '"]');
@@ -529,7 +529,7 @@ async function startFixture() {
     const sErrors = [];
     sp.on('pageerror', e => sErrors.push(e.message));
     await routes(sp);
-    await sp.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await sp.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     await sp.waitForSelector('#rt-frames iframe[data-rt-kind="orch"]');
     const rtW = () => sp.$eval('#right-term', n => Math.round(n.getBoundingClientRect().width));
     const layoutW = () => sp.$eval('.work-layout', n => Math.round(n.getBoundingClientRect().width));
@@ -617,7 +617,7 @@ async function startFixture() {
       }
     });
     await routes(lsp);
-    await lsp.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await lsp.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     await lsp.waitForSelector('#blocked-list [data-term-id]', {timeout: 15000});
     const lsW0 = await lsp.$eval('#right-term', n => Math.round(n.getBoundingClientRect().width));
     await lsp.focus('#rt-split');
@@ -634,7 +634,7 @@ async function startFixture() {
     await evil.waitForFunction(() => document.title === 'DONE', null, {timeout: 20000});
     const pr = (await live()).page_rejected;
     check('R6 同機別的 port 的頁面框終端 → 伺服器不吐頁（403）',
-      pr.some(x => x.dest === 'iframe' && x.referer !== PANEL + '/'), pr);
+      pr.some(x => x.dest === 'iframe' && !String(x.referer || '').startsWith(PANEL + '/')), pr);
     check('R6 那一頁的 frame 裡沒有任何帶 token 的終端頁', (await tokenFrames(evil)) === 0, '');
     await evil.close();
 
@@ -668,7 +668,7 @@ async function startFixture() {
     // 少了這條，「面板根本壞掉」也會讓上面兩條變綠。
     const topPage = await browser.newPage({viewport: {width: 1440, height: 900}});
     await routes(topPage);
-    await topPage.goto(PANEL + '/');
+    await topPage.goto(PANEL + '/?view=focus');
     await until(async () => await topPage.$('#rt-frames iframe'), 15000);
     const topSrc = await topPage.$eval('#rt-frames iframe', n => n.getAttribute('src'));
     check('R6 對照：同一份面板在頂層載入時，右欄真的去要了終端（證明上面不是空測）',
@@ -682,7 +682,7 @@ async function startFixture() {
     remote.on('request', r => { if (r.url().startsWith(TERM)) termReqs.push(r.url()); });
     await routes(remote);
     let rewritten = false;
-    await remote.route(PANEL + '/', async route => {
+    await remote.route(PANEL + '/?view=focus', async route => {
       const res = await route.fetch();
       const original = await res.text();
       const body = original.replace('const LAYER_RAW = "local";', 'const LAYER_RAW = "remote";')
@@ -690,7 +690,7 @@ async function startFixture() {
       rewritten = body.includes('const LAYER_RAW = "remote";') && body.includes('const TERM_PORT = "";') && body !== original;
       route.fulfill({status: 200, contentType: 'text/html; charset=utf-8', body});
     });
-    await remote.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await remote.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     await remote.waitForFunction(() => document.querySelectorAll('#rt-perms .rt-perm').length === 2, null, {timeout: 15000});
     // 沒有終端時「跟 orchestrator 說話」畫在 #rt-orch-say（2026-09-16 起，之前是 #rt-orch 裡的卡片）
     await remote.waitForSelector('#rt-orch-say textarea');
@@ -718,7 +718,7 @@ async function startFixture() {
     // ── R8 ≤760px ──
     const mob = await browser.newPage({viewport: {width: 390, height: 844}});
     await routes(mob);
-    await mob.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await mob.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     await mob.waitForSelector('#blocked-list [data-term-id]', {timeout: 15000});
     await mob.waitForSelector('#rt-frames iframe');
     const mobFrame = await until(async () => {
@@ -762,7 +762,7 @@ async function startFixture() {
        「訊息根本沒送到」在綠燈下長得一模一樣。 */
     const look = await browser.newPage({viewport: {width: 1440, height: 900}});
     await routes(look);
-    await look.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await look.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     await look.waitForSelector('#rt-frames iframe[data-rt-kind="orch"]');
     const lookFrame = await until(async () =>
       look.frames().find(f => f.url().startsWith(TERM + '/term?id=' + ORCH)));
@@ -852,7 +852,7 @@ async function startFixture() {
     // ── R9 ≤1280px ──
     const mid = await browser.newPage({viewport: {width: 1280, height: 800}});
     await routes(mid);
-    await mid.goto(PANEL + '/', {waitUntil: 'domcontentloaded'});
+    await mid.goto(PANEL + '/?view=focus', {waitUntil: 'domcontentloaded'});
     await mid.waitForSelector('#rt-frames iframe');
     const w9 = await mid.$eval('#right-term', n => n.getBoundingClientRect().width);
     check('R9 ≤1280px：右欄收窄到 360px（對照組 R1 在 1440px 是 420px）', Math.abs(w9 - 360) <= 1, w9);

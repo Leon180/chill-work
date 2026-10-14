@@ -13,7 +13,7 @@ const snapshot = {at:'UI test fixture',capacity:{busy:3,load:0.5,awaiting:3},cat
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     await page.route('**/api/state',route=>route.fulfill({json:snapshot}));
-    await page.goto(origin+'/?actorMode=mixed');
+    await page.goto(origin+'/?actorMode=mixed&view=focus');
     await page.waitForFunction(()=>document.querySelectorAll('#cats .cat').length===9);
     await page.waitForFunction(()=>[...document.querySelectorAll('#cats .actor-img')].every(i=>i.complete&&i.naturalWidth===256));
     const assignments = () => page.locator('#cats .cat').evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.id,n.dataset.actor])));

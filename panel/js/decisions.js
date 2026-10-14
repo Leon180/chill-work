@@ -397,6 +397,6 @@
     render(false);
   }
 
-  global.PanelDecisions = {init: init, names: names, reload: load,
+  global.PanelDecisions = {init: init, names: names, reload: load, select: select,
     count: function () { return openItems().length; }};
 })(window);

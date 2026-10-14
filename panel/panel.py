@@ -1600,6 +1600,7 @@ JS_FILES = {
     "/js/progress.js": "progress.js",
     "/js/change-flow.js": "change-flow.js",   # 變更流向（以 PR 為主體的漏網清單；只讀，見 progress_flow.py）
     "/js/decisions.js": "decisions.js",       # 決策收件匣（見 panel_decisions.py、ADR-0021）
+    "/js/open-items.js": "open-items.js",     # 未結案清單（A-2；GET /api/open-items，見 open_items.py）
 }
 
 # ── 角色／擺設／場景的素材 ───────────────────────────────

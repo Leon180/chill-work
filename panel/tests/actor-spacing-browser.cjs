@@ -13,7 +13,7 @@ const cats = Array.from({length:45},(_,i)=>({id:(0xac000000+i).toString(16),name
     await page.route('**/api/state',r=>r.fulfill({json:{at:'Spacing test fixture',capacity:{busy:45,load:0.5,awaiting:0},cats}}));
     for(const [name,width,height] of [['desktop',1440,1000],['mobile',390,844]]) {
       await page.setViewportSize({width,height});
-      await page.goto('http://127.0.0.1:8797/?actorMode=mixed');
+      await page.goto('http://127.0.0.1:8797/?actorMode=mixed&view=focus');
       await page.waitForFunction(()=>document.querySelectorAll('#cats .actor-img').length===45 && [...document.querySelectorAll('#cats .actor-img')].every(i=>i.complete&&i.naturalWidth===256));
       for(let sample=0;sample<8;sample++) {
         await page.waitForTimeout(700);

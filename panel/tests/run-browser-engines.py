@@ -82,6 +82,8 @@ TESTS = (
     {"name": "pets-browser.cjs", "needs_panel": False},
     # 報告檢視＋段落評論（2026-10-14）：真的後端、暫存指標倉與 jobs；選取→錨點→送出→作者 inbox 收到一行指標
     {"name": "mail-browser.cjs", "needs_panel": False},
+    # 面板重啟後舊分頁送出：403 bad token → 自動換 token 重送（2026-10-14 Leon 遇到）。自己起面板、中途重啟。
+    {"name": "token-refresh-browser.cjs", "needs_panel": False},
 )
 # 測試裡寫死的截圖目錄 → 暫存子目錄（不要把 /private/tmp 或 docs/shots 弄髒）
 SHOT_DIRS = {

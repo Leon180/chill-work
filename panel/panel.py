@@ -1146,6 +1146,8 @@ class Handler(BaseHTTPRequestHandler):
         if ctype.startswith("text/html"):
             self.send_header("Content-Security-Policy",
                              _csp(_is_loopback(self.client_address[0])))
+            # HTML 裡寫死了這次啟動的 TOKEN：不能讓瀏覽器快取／bfcache 拿舊頁面（舊 token）出來。
+            self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(raw)
 
@@ -1308,6 +1310,21 @@ class Handler(BaseHTTPRequestHandler):
             run = panel_restore_run.status(jid) if re.match(r"^[A-Za-z0-9_-]{6,32}$", jid) else None
             self._send(200 if run else 404, json.dumps(run or {"error": "查無這一批"},
                                                        ensure_ascii=False))
+        elif self.path == "/api/token":
+            # 2026-10-14 Leon 在面板回覆時遇到 403「bad token」：TOKEN 每次啟動重產，重啟前開著的分頁
+            # 送出就失敗（草稿還在畫面上）。前端遇到 bad token 會打這條換新 token、重送一次（panel.html）。
+            # 曝露程度＝GET / 的 HTML（本來就內嵌 token）：同樣過 Host 檢查（上面）；另外跨站來的直接拒絕。
+            # 別的網站讀不到回應（沒有 CORS 標頭）。
+            if not self._same_site_ok() or not self._origin_ok():
+                self._send(403, json.dumps({"error": "cross-site request"}))
+                return
+            self.send_response(200)
+            body = json.dumps({"token": TOKEN}).encode()
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
         elif self.path == "/api/notes":
             # 便條是 Leon 自己的字，跟 /api/history 同一個保護等級（Host 檢查、
             # 不送 CORS 標頭＝別的網站讀不到回應）。

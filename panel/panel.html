@@ -1391,6 +1391,33 @@
 <script src="/js/slack.js"></script><!-- 訊息檢視（Slack 唯讀；PANEL_SLACK=1 才會出現） -->
 <script>
 const TOKEN = "__TOKEN__";
+/* token 自動換新（2026-10-14：Leon 在面板回覆決策時被 403「bad token」擋下）。
+   TOKEN 每次面板啟動重產；重啟前就開著的分頁，送出時會帶舊 token。這裡包一層 fetch：
+   **只有**帶 X-Panel-Token 的請求、而且伺服器明確回 403 {"error":"bad token"} 時，
+   才 GET /api/token 換新、用新 token 重送**一次**。打字到一半的回覆與段落評論不會因此遺失。
+   其他 403（bad host／bad origin／cross-site）照原樣回給呼叫端，不重試。 */
+(function () {
+  const raw = window.fetch.bind(window);
+  let current = TOKEN;
+  async function refresh() {
+    const r = await raw('/api/token', {cache: 'no-store'});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || typeof j.token !== 'string' || !j.token) throw new Error('token refresh failed: HTTP ' + r.status);
+    current = j.token;
+  }
+  window.fetch = async function (input, init) {
+    const h = init && init.headers;
+    if (!h || h instanceof Headers || !Object.prototype.hasOwnProperty.call(h, 'X-Panel-Token')) return raw(input, init);
+    const withToken = t => Object.assign({}, init, {headers: Object.assign({}, h, {'X-Panel-Token': t})});
+    const res = await raw(input, withToken(current));
+    if (res.status !== 403) return res;
+    const j = await res.clone().json().catch(() => null);
+    if (!j || j.error !== 'bad token') return res;
+    try { await refresh(); } catch (e) { return res; }
+    return raw(input, withToken(current));
+  };
+  window.PanelToken = {get: () => current};
+})();
 // 層級**由伺服器看對方 IP 決定**（panel.py do_GET）。"local" 以外一律當遠端層。
 const LAYER_RAW = "__LAYER__";
 const LAYER = LAYER_RAW === 'local' ? 'local' : 'remote';

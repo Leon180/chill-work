@@ -6,6 +6,7 @@
     python3 token_audit.py --days 1       # 只看今天
     python3 token_audit.py --no-log       # 只印不寫
     python3 token_audit.py --since 2026-08-27 --until 2026-08-31
+    python3 token_audit.py --session 82221177 --top 15   # 單一 session 的 context 內容來源
 
 為什麼每一條方法都長這樣（2026-09-03，三份 subagent 審查推翻第一版後定案）：
 
@@ -609,8 +610,19 @@ def main():
                     help="把目前視窗凍結成迴歸基準（用已封閉的過去視窗）")
     ap.add_argument("--verify", action="store_true",
                     help="對凍結基準重算比對；不符代表演算法變了")
+    ap.add_argument("--session", help="單一 session 的 context 內容來源分類（id 或前綴；見 context_sources.py）")
+    ap.add_argument("--whole", action="store_true", help="--session：看整份，不只最後一次 compact 之後")
+    ap.add_argument("--with-snapshots", action="store_true", help="--session：也計入 prompt_snapshot 附件")
     args = ap.parse_args()
 
+    if args.session:
+        import context_sources
+        try:
+            print(context_sources.report(PROJECTS, args.session, args.top, args.whole, args.with_snapshots))
+        except (ValueError, OSError) as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            sys.exit(2)
+        return
     if args.verify:
         sys.exit(verify_against_golden())
 

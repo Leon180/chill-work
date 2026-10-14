@@ -98,3 +98,20 @@ v2 只 fork 它真的要改的東西（`config` / `projects` / `branch_rules` / 
 - **從不寫入 `~/.claude/skills/dispatch/`。** v1 正在服役。
 - **從不動任何 `~/.claude/projects/*/memory/`。**
 - `--add-dir` 拒絕 `~`、`~/.claude`、以及 `~/orchestrator` 自己。
+
+## askguard：對話提問沒附決策 id 就擋（Stop hook）
+
+`askguard.py` 讓「要 Leon 決定的事先 `panel_decisions.py add`、拿到 id 才在回覆裡引用」
+（memory `decisions-in-orchestrator-window`）在回合結束時被檢查，而不是靠記得。
+
+- **只對現任 orchestrator**（`~/.claude/dispatch-orchestrators` 最後一支非註解行）生效；worker 連 transcript 都不讀。
+- 取本回合最後一則 assistant 文字，剝掉程式碼、行內 code、引用行、表格列、引號內文字後比對 `RULES`
+  （中英提問句型，可用 `ASKGUARD_RULES` 指向 JSON 換掉）。命中但本回合沒有出現
+  `panel_decisions.py list` 裡存在的 12 碼 id → 回 `{"decision":"block"}` 要求先 add。
+- 面板路徑預設是本檔 **realpath** 的 sibling `../panel/panel_decisions.py`（`ASKGUARD_PANEL_DIR` 可改）；
+  `~/orchestrator` 是指向 chill-work 的 symlink 時也解得到。
+- **fail-open**：stdin／transcript／登記檔讀不到、面板 list 失敗或逾時（5s）、`stop_hook_active` 續跑 →
+  放行並寫 `~/.claude/logs/askguard.log`。它是提醒，不是安全邊界。
+- 測試：`python3 -m unittest discover -s orchestrator -p test_askguard.py`（全離線）。
+- 安裝（**principal-only**）：`./install.sh` 渲染 `orchestrator/askguard.hook.json`（指令＝本機 realpath，gitignore），
+  把它當成一個元素加進 `~/.claude/settings.json` 的 `hooks.Stop` 陣列。移除＝刪掉那一段。

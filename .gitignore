@@ -43,3 +43,8 @@ orchestrator/graft/
 dispatch/fixtures/board-*.json
 **/com.leon.*.plist
 panel/*.out
+# install.sh 渲染的 askguard hook 片段（含本機絕對路徑）
+orchestrator/askguard.hook.json
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/

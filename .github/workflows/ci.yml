@@ -69,6 +69,7 @@ jobs:
           python3 test_k2_orch.py
           python3 -m unittest discover -s . -p 'test_v2.py'
           python3 -m unittest discover -s . -p 'test_orch_instance.py'
+          python3 -m unittest discover -s . -p 'test_askguard.py'
           bash test_watchdog.sh
       - name: hooks
         working-directory: hooks

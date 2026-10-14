@@ -367,7 +367,8 @@
       var linked = {};
       DATA.forEach(function (d) { if (d.mail) linked[d.mail] = true; });
       var got = await global.PanelMail.list();
-      MAILS = got.mails.filter(function (m) { return m && MAIL_RE.test(m.id) && m.kind !== 'review' && !linked[m.id]; });
+      // 只列 kind=report：decision／fyi 類的信是通知，不是交付物（決策本身已經在上面）
+      MAILS = got.mails.filter(function (m) { return m && MAIL_RE.test(m.id) && m.kind === 'report' && !linked[m.id]; });
       var owner = MAIL_RE.test(CUR) && DATA.find(function (d) { return d.mail === CUR; });   // 深連結指到的報告其實掛在決策下
       if (owner) { CUR = owner.id; render(true); return; }
     } catch (e) {

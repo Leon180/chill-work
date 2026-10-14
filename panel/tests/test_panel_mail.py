@@ -264,6 +264,20 @@ class StateTest(unittest.TestCase):
         self.assertEqual(self.state(done)["state"], "closed")                            # 已有狀態的不動
         self.assertEqual(pm.backfill_states(decisions), [])                              # 再跑一次沒事做
 
+    def test_backfill_dry_run_never_imports_paths(self):
+        home = os.path.realpath(os.path.expanduser("~"))
+        work = tempfile.mkdtemp(prefix="bf-", dir=home if os.access(home, os.W_OK) else None)
+        self.addCleanup(lambda: __import__("shutil").rmtree(work, ignore_errors=True))
+        report = os.path.join(work, "REPORT-x.md")
+        with open(report, "w", encoding="utf-8") as handle:
+            handle.write("# 路徑報告\n")
+        decisions = [{"id": "ffffffffffff", "links": [report], "session": AUTHOR, "ref": ""}]
+        before = sorted(os.listdir(pm.om.store_dir()))
+        pm.backfill_states(decisions)
+        self.assertEqual(sorted(os.listdir(pm.om.store_dir())), before)                 # dry-run：倉庫一個檔都沒多
+        plan = pm.backfill_states(decisions, apply=True)
+        self.assertIn("ffffffffffff", [p[2] for p in plan])                              # --apply：放進去並 attached
+
 
 if __name__ == "__main__":
     unittest.main()

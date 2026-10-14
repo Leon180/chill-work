@@ -160,7 +160,7 @@ def _import_path(link, decision):
     return meta["id"]
 
 
-def link_for(decision, mails=None):
+def link_for(decision, mails=None, import_paths=True):
     """回 (mail id 或 None, 怎麼連上的)。順序：連結裡的 mail id → 連結裡的 .md 路徑（自動放進倉庫）→ 同 session＋ref。"""
     if om is None:
         return None, ""
@@ -172,7 +172,7 @@ def link_for(decision, mails=None):
                 return m.group(1), "link"
             except om.MailError:
                 continue
-    for link in decision.get("links") or []:
+    for link in (decision.get("links") or []) if import_paths else []:
         try:
             mid = _import_path(str(link), decision)
         except om.MailError:
@@ -249,18 +249,18 @@ LABELS = {"delivered": "待看", "relayed": "已轉述", "attached": "掛在決�
 
 
 def backfill_states(decisions, apply=False):
-    """既有報告補狀態（沒有狀態檔的才補）：有決策引用 → attached，其餘 → relayed（orchestrator 已轉述過）。
-    回 [(mail id, 新狀態, 決策 id)]。apply=False 只算不寫。"""
+    """既有報告（kind=report）補狀態，沒有狀態檔的才補：有決策引用 → attached，其餘 → relayed（orchestrator 已轉述過）。
+    回 [(mail id, 新狀態, 決策 id)]。apply=False 只算不寫——連 .md 路徑也不放進倉庫（那種引用在 dry-run 看不到，
+    會在 --apply 時放進去並標 attached）。"""
     _require()
-    mails = [m for m, _ in om.listing()]
     linked = {}
     for d in decisions or []:
-        mid, _how = link_for(d, mails)
+        mid, _how = link_for(d, [m for m, _ in om.listing()], import_paths=apply)
         if mid and mid not in linked:
             linked[mid] = d.get("id", "")
     plan = []
-    for meta in mails:
-        if meta.get("kind") in ("review", "ack") or os.path.exists(om.state_path(meta["id"])):
+    for meta, _path in om.listing():
+        if meta.get("kind") != "report" or os.path.exists(om.state_path(meta["id"])):
             continue
         did = linked.get(meta["id"], "")
         plan.append((meta["id"], "attached" if did else "relayed", did))
@@ -284,9 +284,6 @@ def _main(argv=None):
     print(f"{'已寫' if args.apply else '預計'} {len(plan)} 封（沒有狀態檔的才算）")
     return 0
 
-
-if __name__ == "__main__":
-    sys.exit(_main())
 
 
 def check_comments(mid, comments):
@@ -384,3 +381,6 @@ def review(mid, body, deliver, now=None):
         delivered = False
         message = f"已存；寫報告的「{author}」不是 session id，沒有可以投遞的 inbox"
     return 200, {"ok": True, "review": side, "pointer": pointer, "delivered": delivered, "message": message}
+
+if __name__ == "__main__":
+    sys.exit(_main())

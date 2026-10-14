@@ -481,15 +481,25 @@ sys.exit(0 if ok else 1)" "${2:?缺 slug}" "${3:-}"
     _require_verify_hook || { echo "worker-settings.json 無效，拒絕派發。" >&2; exit 2; }
     _admit || { echo "仍然滿載：$(_reason)"; exit 1; }
     # K-2 ①：沒有 intent.expect 的（本修正之前排進來的）不派，跳過並列出，不刪。
+    # 同一個形狀：沒有 repo 欄位的（2026-10-14 修正前排進來的）也不派——它的 cwd 一律是預設 repo，
+    # 原本有沒有帶 --repo 已經無從得知；照派就是默默開在錯的 repo，而 worker 起來後才發現已經燒了額度。
     NEXT=$(python3 -c "
 import capacity, json, sys
 q = capacity.queued(capacity._current_instance())   # 多實例：只放自己實例排的
-ok = [x for x in q if ((x.get('intent') or {}).get('expect'))]
+def why_not(x):
+    if not (x.get('intent') or {}).get('expect'):
+        return '沒有 --expect，拒絕派發；請帶 --expect 重派'
+    if not x.get('repo'):
+        return '沒有 repo 欄位（修正前排的，原 --repo 已遺失；預設 repo 是 ' + str(x.get('cwd') or '?') + '），拒絕派發；請帶 --repo 重派'
+    return ''
+ok = [x for x in q if not why_not(x)]
 for x in q:
-    if x not in ok:
-        print('跳過（沒有 --expect，拒絕派發；請帶 --expect 重派）：' + str(x.get('slug')), file=sys.stderr)
+    if why_not(x):
+        print('跳過（' + why_not(x) + '）：' + str(x.get('slug')), file=sys.stderr)
 print(json.dumps(ok[0], ensure_ascii=False) if ok else '')")
-    [ -z "$NEXT" ] && { echo "佇列裡沒有可派的（空的，或全部缺 --expect）"; exit 0; }
+    [ -z "$NEXT" ] && { echo "佇列裡沒有可派的（空的，或全部缺 --expect／repo）"; exit 0; }
+    # 排隊時的 repo 原樣還原，並重驗一次（排隊到 drain 之間目錄可能被搬走）；不合格就整支退出，佇列項保留。
+    _set_repo "$(python3 -c "import json,sys;print(json.loads(sys.argv[1])['repo'])" "$NEXT")"
     INTENT_JSON=$(python3 -c "import json,sys;print(json.dumps(json.loads(sys.argv[1])['intent'], ensure_ascii=False))" "$NEXT")
     export INTENT_JSON
     SLUG=$(python3 -c "import json,sys;print(json.loads(sys.argv[1])['slug'])" "$NEXT")
@@ -598,9 +608,12 @@ import capacity, sys
 import json
 # 排 REQ_PROMPT（含必備宣稱段落）而不是原 prompt，且 intent 跟著走——否則 drain 出去的 worker
 # 不知道要交什麼、verify 也不知道要驗什麼（K-2 在排隊路徑上會失效）。
-capacity.enqueue(sys.argv[1], sys.argv[2], open(sys.argv[3]).read(), add_dirs=sys.argv[5:],
+# cwd＝這次的 REPO（含 --repo 覆寫）明示傳入。2026-10-14 之前沒傳，佇列項的 cwd 被補成預設 repo，
+# drain 也不讀它，於是排過隊的 --repo 派工一律開在預設 repo（cf-explainer-mvp）。
+capacity.enqueue(sys.argv[1], sys.argv[2], open(sys.argv[3]).read(), cwd=sys.argv[5],
+                 prompt_file=sys.argv[6], add_dirs=sys.argv[7:],
                  intent=json.loads(sys.argv[4]))
-" "$SLUG" "$NAME" "$REQ_PROMPT" "$INTENT_JSON" ${ADD_DIRS[@]+"${ADD_DIRS[@]}"}
+" "$SLUG" "$NAME" "$REQ_PROMPT" "$INTENT_JSON" "$REPO" "$PROMPT_FILE" ${ADD_DIRS[@]+"${ADD_DIRS[@]}"}
   echo "已排隊，未派發：$(_reason)"
   echo "  佇列：$(python3 -c 'import capacity;print(len(capacity.queued(capacity._current_instance())))') 筆（本實例）。收工後跑 dispatch.sh --drain 釋放。"
 fi

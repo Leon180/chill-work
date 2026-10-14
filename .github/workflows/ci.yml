@@ -64,6 +64,10 @@ jobs:
                    clickup_watch/test_mirror.py; do
             echo "::group::$t"; python3 "$t"; echo "::endgroup::"
           done
+      # 排隊 → drain 保住 --repo／--add-dir；--mutate 是負對照（拿掉修正任一處，對應案例必須變紅）
+      - name: dispatch (drain keeps --repo, with negative controls)
+        working-directory: dispatch
+        run: python3 test_drain_repo.py --mutate
       - name: orchestrator
         working-directory: orchestrator
         run: |

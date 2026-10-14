@@ -79,6 +79,18 @@ class WorkerSettingsTemplate(unittest.TestCase):
             with open(os.path.join(here, rel), encoding="utf-8") as handle:
                 self.assertNotIn("/Users/me/", handle.read(), rel)
 
+    def test_skill_hooks_match_repo_hooks(self):
+        """dispatch/hooks/ 是裝進 ~/.claude/skills/dispatch/hooks/ 的那份（live 的 ~/.claude/hooks/* 是指向它的 symlink）；
+        repo 根目錄的 hooks/ 是改動與測試的地方。2026-10-14 兩份分岔：git 守門的嚴格模式（5a1bdea）與 deliver-inbox 的指標化
+        （9f931ed）都只改了根目錄那份，照 skill 安裝等於沒裝。兩份必須逐位元組相同。"""
+        here = os.path.dirname(os.path.abspath(__file__))
+        root = os.path.join(here, os.pardir, "hooks")
+        for name in sorted(os.listdir(os.path.join(here, "hooks"))):
+            if not os.path.exists(os.path.join(root, name)):
+                continue
+            with open(os.path.join(here, "hooks", name), "rb") as a, open(os.path.join(root, name), "rb") as b:
+                self.assertEqual(a.read(), b.read(), f"dispatch/hooks/{name} 與 hooks/{name} 不同")
+
     def test_stop_hooks_use_home(self):
         cmds = [h["command"] for r in self.data["hooks"]["Stop"] for h in r["hooks"]]
         self.assertTrue(all("{home}/" in c for c in cmds), cmds)

@@ -4,7 +4,9 @@
 # （2026-10-14 以前這支測的是 $HOME/.claude/hooks/deliver-inbox.sh、寫進真的 ~/.claude/jobs——測到的是 live，不是 repo。）
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 H="$HERE/deliver-inbox.sh"
+# 根目錄 hooks/ 與 dispatch/hooks/（skill 那份，兩份必須相同）都要跑得起來：往上找 orchestrator/
 MAIL_PY="$HERE/../orchestrator/orch_mail.py"
+[ -f "$MAIL_PY" ] || MAIL_PY="$HERE/../../orchestrator/orch_mail.py"
 TMPHOME="$(mktemp -d)"
 ERR="$TMPHOME/err.txt"
 SID="deadbeef-0000-0000-0000-000000000000"

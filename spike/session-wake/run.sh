@@ -103,8 +103,8 @@ if want Q1 || want Q2 || want Q3 || want Q4 || want Q5; then
   got=$(python3 -c 'import json,sys;d=open(sys.argv[1]).read().strip();print((json.loads(d) if d else {}).get("id",""))' "$OUT/raw/q1.agent.json")
   s=$(sentinels q1)
   if [ -z "$got" ]; then row Q1 "❓ agents --json 裡找不到（launch 輸出見檔案）；狀態 $st" "raw/q1.launch"
-  elif [ "${got#"${ID1:0:8}"}" != "$got" ] || [ "$got" = "$ID1" ]; then row Q1 "✅ 用了指定的 uuid（$got）；$st；$s → $(verdict "$s" "$st")" "raw/q1.*"
-  else row Q1 "❌ id 不是指定的 uuid：$got（指定 $ID1）；$st" "raw/q1.*"; fi
+  elif [ "${got#"${ID1:0:8}"}" != "$got" ] || [ "$got" = "$ID1" ]; then row Q1 "✅ 用了指定的 uuid（${got}）；${st}；$s → $(verdict "$s" "$st")" "raw/q1.*"
+  else row Q1 "❌ id 不是指定的 uuid：${got}（指定 ${ID1}）；$st" "raw/q1.*"; fi
 fi
 
 # ── Q2：claude stop＋不帶旗標 --bg --resume ───────────────────
@@ -113,7 +113,7 @@ if want Q2; then
   ( cd "$OUT/repo" && $CLAUDE --bg --resume "$ID1" "$(task_prompt q2)" ) > "$OUT/raw/q2.resume" 2>&1
   st=$(wait_done "$ID1"); s=$(sentinels q2)
   note=$(grep -h "note:" "$OUT/raw/q2.resume" | head -1)
-  row Q2 "stop＋無旗標 resume：$st；$s → $(verdict "$s" "$st")；${note:-沒有 note:（同 id）}" "raw/q2.*"
+  row Q2 "stop＋無旗標 resume：${st}；$s → $(verdict "$s" "$st")；${note:-沒有 note:（同 id）}" "raw/q2.*"
 fi
 
 # ── Q3：claude respawn ───────────────────────────────────────
@@ -122,7 +122,7 @@ if want Q3; then
   $CLAUDE respawn "$ID1" > "$OUT/raw/q3.respawn" 2>&1; sleep 5
   ( cd "$OUT/repo" && $CLAUDE --bg --resume "$ID1" "$(task_prompt q3)" ) > "$OUT/raw/q3.resume" 2>&1
   st=$(wait_done "$ID1"); s=$(sentinels q3)
-  row Q3 "respawn 後送下一回合：$st；$s → $(verdict "$s" "$st")；$(grep -h "note:" "$OUT"/raw/q3.* | head -1)" "raw/q3.*"
+  row Q3 "respawn 後送下一回合：${st}；$s → $(verdict "$s" "$st")；$(grep -h "note:" "$OUT"/raw/q3.* | head -1)" "raw/q3.*"
 fi
 
 # ── Q4：不 stop，直接對 done 的 session --resume --bg ─────────
@@ -130,7 +130,7 @@ if want Q4; then
   ID4=$(uuid); launch q4a "$ID4"; wait_done "$ID4" > /dev/null
   ( cd "$OUT/repo" && $CLAUDE --resume "$ID4" --bg "$(task_prompt q4)" ) > "$OUT/raw/q4.resume" 2>&1
   st=$(wait_done "$ID4"); s=$(sentinels q4); same=$(agent_json "$ID4" | grep -c .)
-  row Q4 "不 stop 直接送：$st；$s → $(verdict "$s" "$st")；原 id 還在：$([ "$same" -gt 0 ] && echo 是 || echo 否)；$(grep -h "note:" "$OUT/raw/q4.resume" | head -1)" "raw/q4.*"
+  row Q4 "不 stop 直接送：${st}；$s → $(verdict "$s" "$st")；原 id 還在：$([ "$same" -gt 0 ] && echo 是 || echo 否)；$(grep -h "note:" "$OUT/raw/q4.resume" | head -1)" "raw/q4.*"
 fi
 
 # ── Q5：stop 後重傳 --settings／--add-dir 再 resume ───────────
@@ -140,7 +140,7 @@ if want Q5; then
   ( cd "$OUT/repo" && $CLAUDE --bg --resume "$ID5" --settings "$OUT/settings.json" --add-dir "$OUT/adddir" \
       "$(task_prompt q5)" ) > "$OUT/raw/q5.resume" 2>&1
   st=$(wait_done "$ID5"); s=$(sentinels q5)
-  row Q5 "stop＋重傳旗標 resume：$st；$s → $(verdict "$s" "$st")；$(grep -h "note:\|started a copy" "$OUT/raw/q5.resume" | head -1)" "raw/q5.*"
+  row Q5 "stop＋重傳旗標 resume：${st}；$s → $(verdict "$s" "$st")；$(grep -h "note:\|started a copy" "$OUT/raw/q5.resume" | head -1)" "raw/q5.*"
 fi
 
 # ── Q6：收集所有 note: 行 ─────────────────────────────────────
@@ -161,7 +161,7 @@ if want Q7; then
   st=$(wait_done "$ID7")
   c=$( [ -e "$OUT/q7-claude" ] && cat "$OUT/q7-claude" | head -1 || echo "沒跑成" )
   b=$( [ -e "$OUT/q7-bus" ] && echo "寫得進" || echo "寫不進" )
-  row Q7 "Bash(claude:*) deny 下，python3 起 claude：$c；python3 寫匯流：$b；$st（預期兩者都「能」＝§6.4 的缺口）" "raw/q7.launch"
+  row Q7 "Bash(claude:*) deny 下，python3 起 claude：${c}；python3 寫匯流：${b}；${st}（預期兩者都「能」＝§6.4 的缺口）" "raw/q7.launch"
   row Q7-sandbox "未測：沙箱需要在 --settings 加 sandbox 區塊、且要看 go test／git push（ssh）／gh——等 Q1–Q7 結果出來再設計（避免一次燒太多 session）" "—"
 fi
 

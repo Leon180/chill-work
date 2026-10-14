@@ -25,6 +25,56 @@
 #
 # ⚠️ hook 註冊在 session 啟動時固化（RETRACTIONS R13 補述），
 # **只對之後新開的 session 生效**。已經在跑的 session 收不到。
+#
+# ── 只投遞指標（2026-10-14，orch-mail phase b）──
+#
+# 投遞的每個字都進 session 的 context、之後每回合重讀。所以：
+#   - 本來就是一行、≤ 280 字元的訊息，或已經是 `[mail <id>] …` 指標行 → 原樣投遞；
+#   - 其餘 → `orch_mail.py put` 存進指標倉，只投遞一行指標（收件方用 get --tldr／--section 按需讀）。
+# fail-open：找不到 orch_mail.py、或 put 失敗 → 退回原本的整份投遞。訊息絕不因為指標倉而遺失。
+# orch_mail.py 的位置：ORCH_MAIL_PY → 本檔 realpath 的 ../orchestrator/（chill-work）→ ~/orchestrator/（live）。
+
+HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)"
+MAIL_PY=""
+if [ -n "${ORCH_MAIL_PY:-}" ]; then
+  CANDS=("$ORCH_MAIL_PY")          # 明確指定就只用它（不存在＝停用指標倉、整份投遞）
+else
+  CANDS=("$HERE/../orchestrator/orch_mail.py" "$HOME/orchestrator/orch_mail.py")
+fi
+for cand in "${CANDS[@]}"; do
+  [ -f "$cand" ] && { MAIL_PY="$cand"; break; }
+done
+
+INLINE_MAX=280
+
+# 一則訊息 → stdout 印出要投遞的文字（指標行或原文）。
+deliver_one() {  # file to_id
+  local f="$1" to="$2" name kind from summary body pointer
+  body=$(cat "$f")
+  if [ "$(printf '%s' "$body" | wc -l | tr -d ' ')" -eq 0 ] && [ "${#body}" -le "$INLINE_MAX" ] \
+     || printf '%s' "$body" | head -1 | grep -q '^\[mail [0-9a-f]\{16\}\]'; then
+    printf '%s\n' "$body"
+    return
+  fi
+  name=$(basename "$f")
+  case "$name" in
+    *dec-*) kind=decision ;;
+    *) kind=fyi ;;
+  esac
+  case "$name" in
+    hwmon-*) from=hwmon ;;
+    *-orchestrator.md|*-orchestrator.txt) from=orchestrator ;;
+    *-panel.md) from=panel ;;
+    *) from=inbox ;;
+  esac
+  summary=$(printf '%s\n' "$body" | grep -m1 -v '^[[:space:]]*$' | sed 's/^[#>*[:space:]-]*//' | cut -c1-100)
+  if [ -n "$MAIL_PY" ] && pointer=$(printf '%s' "$body" | python3 "$MAIL_PY" put --kind "$kind" --from "$from" \
+       --to "$to" --summary "${summary:-$name}" --ref "$name" --no-inline 2>/dev/null) && [ -n "$pointer" ]; then
+    printf '%s\n' "$pointer"
+  else
+    printf '%s\n' "$body"     # fail-open：指標倉不能用就整份投遞
+  fi
+}
 
 INPUT=$(cat)
 SID=$(printf '%s' "$INPUT" | jq -r '.session_id // empty')
@@ -48,10 +98,13 @@ mkdir -p "$BOX/.done"
   echo
   for f in "${FILES[@]}"; do
     echo "───────── $(basename "$f") ─────────"
-    cat "$f"
+    deliver_one "$f" "${SID:0:8}"
     echo
   done
   echo "─────────────────────────────────────"
+  if [ -n "$MAIL_PY" ]; then
+    echo "[mail …] 是指標：內容在指標倉。讀摘要 python3 $MAIL_PY get <id> --tldr；讀一段 get <id> --section 標題；讀完 ack <id>。"
+  fi
   echo "訊息已標記為已讀。處理完之後若沒有其他事就正常結束回合。"
 } >&2
 

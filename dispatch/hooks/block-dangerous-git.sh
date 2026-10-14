@@ -39,11 +39,20 @@ INPUT=$(cat)
 # jq 的位置不能靠 PATH。**worker 的 PATH 未必有 homebrew**，而 jq 不在時
 # `COMMAND` 會是空字串 → grep 找不到 → exit 0 → **整份守門安靜地變成 no-op**。
 # 那正是 RETRACTIONS R26 的病：守門存在但不守，而且不出聲。
+#
+# 2026-10-14 嚴格模式（CHILL_GUARD_STRICT=1，worker 的 settings 用）：worker 無人看守，守門失效時
+# **擋**（exit 2）而不是放行。互動 session 維持放行但大聲說——Leon 2026-10-14 的教訓：user 層 hook
+# 指向不存在的檔會擋住所有 session，所以 fail-closed 只開在 worker 層（DESIGN-worker-task-model §10.3）。
+# CHILL_GUARD_JQ_CANDIDATES 只給測試用（模擬找不到 jq）。
 JQ=""
-for c in jq /opt/homebrew/bin/jq /usr/local/bin/jq /usr/bin/jq; do
+for c in ${CHILL_GUARD_JQ_CANDIDATES:-jq /opt/homebrew/bin/jq /usr/local/bin/jq /usr/bin/jq}; do
   command -v "$c" >/dev/null 2>&1 && { JQ="$c"; break; }
 done
 if [ -z "$JQ" ]; then
+  if [ "${CHILL_GUARD_STRICT:-}" = 1 ]; then
+    echo "BLOCKED: git guard cannot run (jq not found) and this session is in strict mode — refusing unchecked Bash. Fix PATH or install jq." >&2
+    exit 2
+  fi
   # 找不到 jq 就**大聲說**。放行是刻意的（擋掉全部工具呼叫代價太大），
   # 但絕不能安靜——安靜的放行與「沒有危險指令」長得一模一樣。
   echo "GUARD DISABLED: jq not found, this call was NOT checked. Fix PATH or install jq." >&2

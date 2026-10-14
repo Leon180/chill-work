@@ -2,7 +2,8 @@
 # block-dangerous-git.sh 的正反案例測試。
 # 案例字串放在這個檔案裡而不是 Bash 指令列，因為指令列會先經過 hook 本身
 # ——被自己的守門擋下（這正是新版「寧可誤擋不要漏放」的預期行為）。
-H="$HOME/.claude/hooks/block-dangerous-git.sh"
+# 預設測 repo 裡這一份（改了就測得到）；GUARD_UNDER_TEST 可指到 live 的 ~/.claude/hooks/ 那份比對。
+H="${GUARD_UNDER_TEST:-$(dirname "$0")/block-dangerous-git.sh}"
 
 run() { printf '%s' "$1" | jq -Rs '{tool_input:{command:.}}' | bash "$H" >/dev/null 2>&1; echo $?; }
 
@@ -66,6 +67,16 @@ git log --oneline --graph
 git worktree list
 git fetch origin main
 CASES
+
+echo
+echo "=== 找不到 jq：互動 session 放行（大聲）、worker 嚴格模式擋 ==="
+nojq() { printf '%s' '{"tool_input":{"command":"git status"}}' | env CHILL_GUARD_JQ_CANDIDATES=/nonexistent/jq "$@" bash "$H" 2>&1 >/dev/null; echo "rc=$?"; }
+out=$(nojq)
+case "$out" in *"GUARD DISABLED"*"rc=0"*) echo "  OK   預設：放行＋警告"; pass=$((pass+1));; *) echo "  MISS 預設應放行並警告：$out"; fail=$((fail+1));; esac
+out=$(nojq CHILL_GUARD_STRICT=1)
+case "$out" in *BLOCKED*"rc=2"*) echo "  OK   嚴格：擋"; pass=$((pass+1));; *) echo "  MISS 嚴格模式應擋：$out"; fail=$((fail+1));; esac
+out=$(printf '%s' '{"tool_input":{"command":"git status"}}' | CHILL_GUARD_STRICT=1 bash "$H" 2>&1; echo "rc=$?")
+case "$out" in *"rc=0"*) echo "  OK   嚴格＋有 jq：安全指令照放（負對照）"; pass=$((pass+1));; *) echo "  MISS 嚴格模式誤擋安全指令：$out"; fail=$((fail+1));; esac
 
 echo
 echo "通過 $pass / 失敗 $fail"

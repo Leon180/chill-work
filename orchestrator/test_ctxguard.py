@@ -137,7 +137,48 @@ class RunTest(unittest.TestCase):
             proc = subprocess.run([sys.executable, os.path.join(link, "ctxguard.py"), "--print-hook"],
                                   capture_output=True, text=True, check=True)
             cmd = json.loads(proc.stdout)["hooks"][0]["command"]
-            self.assertEqual(cmd, f"python3 {os.path.join(ctxguard.HERE, 'ctxguard.py')}")
+            real = os.path.join(ctxguard.HERE, "ctxguard.py")
+            self.assertEqual(cmd, f"test -f {real} && python3 {real}; exit 0")
+
+
+class HookCommandRcTest(unittest.TestCase):
+    """Stop hook rc=2 會擋下所有 session 的結束：用 sh -c 真的跑渲染出來的指令，任何情況都必須 rc=0。"""
+
+    def _sh(self, command, stdin, **env):
+        merged = {k: v for k, v in dict(os.environ, **env).items() if v is not None}
+        return subprocess.run(["/bin/sh", "-c", command], input=stdin, capture_output=True, text=True,
+                              env=merged, timeout=30)
+
+    def test_missing_file_rc0(self):
+        """2026-10-14 的事故：hook 指向還不存在的路徑，python 回 rc=2。"""
+        cmd = ctxguard.hook_command("/nonexistent/orchestrator/ctxguard.py")
+        self.assertEqual(subprocess.run(["python3", "/nonexistent/orchestrator/ctxguard.py"],
+                                        capture_output=True).returncode, 2, "對照組：裸 python3 確實 rc=2")
+        proc = self._sh(cmd, "{}")
+        self.assertEqual((proc.returncode, proc.stdout), (0, ""))
+
+    def test_unexpected_exception_rc0(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = {"CTXGUARD_REGISTRIES": "[[1]]", "CTXGUARD_LOG": os.path.join(tmp, "log"),
+                   "CTXGUARD_STATE": os.path.join(tmp, "state.json")}
+            proc = self._sh(ctxguard.hook_command(), json.dumps({"session_id": ORCH_SID, "transcript_path": "/x"}), **env)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            with open(env["CTXGUARD_LOG"], encoding="utf-8") as handle:
+                self.assertIn("fail-open", handle.read())
+
+    def test_block_still_delivered_with_rc0(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            reg = os.path.join(tmp, "reg")
+            transcript = os.path.join(tmp, "t.jsonl")
+            with open(reg, "w", encoding="utf-8") as handle:
+                handle.write(ORCH + "\n")
+            with open(transcript, "w", encoding="utf-8") as handle:
+                handle.write(json.dumps(assistant(900_000)) + "\n")
+            env = {"CTXGUARD_REGISTRIES": json.dumps([["work", reg]]), "HOME": tmp,
+                   "CTXGUARD_LOG": os.path.join(tmp, "log"), "CTXGUARD_STATE": os.path.join(tmp, "state.json")}
+            proc = self._sh(ctxguard.hook_command(), json.dumps({"session_id": ORCH_SID, "transcript_path": transcript}), **env)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(json.loads(proc.stdout)["decision"], "block")
 
 
 if __name__ == "__main__":

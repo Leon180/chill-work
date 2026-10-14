@@ -27,7 +27,9 @@ import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 SCRIPT = os.path.join(HERE, os.path.basename(__file__))
-DISPATCH_DIR = os.path.normpath(os.path.join(HERE, os.pardir, "dispatch"))
+# instances.py：chill-work 是 sibling ../dispatch；live（裝在 ~/orchestrator）是 ~/.claude/skills/dispatch。
+DISPATCH_DIRS = (os.path.normpath(os.path.join(HERE, os.pardir, "dispatch")),
+                 os.path.expanduser("~/.claude/skills/dispatch"))
 sys.path.insert(0, HERE)
 import askguard  # noqa: E402  共用 current_orchestrator 與 read_transcript
 
@@ -121,8 +123,9 @@ def registries():
     override = os.environ.get("CTXGUARD_REGISTRIES")
     if override:
         return [tuple(pair) for pair in json.loads(override)]
-    if DISPATCH_DIR not in sys.path:
-        sys.path.append(DISPATCH_DIR)
+    found = next((d for d in DISPATCH_DIRS if os.path.isfile(os.path.join(d, "instances.py"))), None)
+    if found and found not in sys.path:
+        sys.path.append(found)
     try:
         import instances
         return [(spec["name"], spec["registry"]) for spec in instances.load(instances.config_path())]
@@ -201,15 +204,25 @@ def run(stdin_text, now=None):
         return ""
 
 
+def hook_command(script=SCRIPT):
+    """Stop hook 的 rc=2 會擋下每一支 session 的結束（python 找不到檔就是 rc=2）。
+    所以指令一律包成：檔案不在就跳過，任何結束碼都改成 0。2026-10-14 實際踩過：指向不存在的路徑。"""
+    return f"test -f {script} && python3 {script}; exit 0"
+
+
 def hook_entry(script=SCRIPT):
-    return {"hooks": [{"type": "command", "command": f"python3 {script}", "timeout": 15}]}
+    return {"hooks": [{"type": "command", "command": hook_command(script), "timeout": 15}]}
 
 
 def main():
     if sys.argv[1:] == ["--print-hook"]:
         print(json.dumps(hook_entry(), ensure_ascii=False, indent=2))
         return 0
-    out = run(sys.stdin.read())
+    try:
+        out = run(sys.stdin.read())
+    except Exception as exc:  # noqa: BLE001  hook 絕不能因為 bug 擋住結束；記下來、放行
+        log(f"fail-open：未預期的例外 {type(exc).__name__}: {exc}")
+        return 0
     if out:
         print(out)
     return 0

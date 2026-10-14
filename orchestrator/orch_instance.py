@@ -32,8 +32,10 @@ import sys
 import time
 
 V2_DIR = os.path.dirname(os.path.abspath(__file__))
+# 面板是 repo 裡的相鄰目錄。用 realpath：方案 A 下 ~/orchestrator 是指向 <repo>/orchestrator 的 symlink，
+# abspath 只會把 ~/orchestrator/.. 正規化成 ~，得到不存在的 ~/panel（askguard 同理用 realpath）。
 PANEL_DIR = os.path.expanduser(os.environ.get("ORCH_PANEL_DIR") or os.path.normpath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "panel")))
+    os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir, "panel")))
 LAUNCH_PATH = "{home}/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 PROMPT_TEMPLATE = os.path.join(V2_DIR, "templates", "orchestrator-prompt.md")
 

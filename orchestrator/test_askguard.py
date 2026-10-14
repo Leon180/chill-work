@@ -244,7 +244,8 @@ class PathTest(unittest.TestCase):
             self.assertEqual(got, os.path.join(os.path.dirname(self.HERE), "panel", "panel_decisions.py"))
             hook = json.loads(subprocess.run([sys.executable, os.path.join(link, "askguard.py"), "--print-hook"],
                                              capture_output=True, text=True, check=True).stdout)
-            self.assertEqual(hook["hooks"][0]["command"], f"python3 {os.path.join(self.HERE, 'askguard.py')}")
+            real = os.path.join(self.HERE, "askguard.py")
+            self.assertEqual(hook["hooks"][0]["command"], f"test -f {real} && python3 {real}; exit 0")
 
     def test_panel_dir_override(self):
         got = self._py("import askguard; print(askguard.DEFAULT_PANEL_CMD[1])", self.HERE, ASKGUARD_PANEL_DIR="/x/p")
@@ -252,7 +253,16 @@ class PathTest(unittest.TestCase):
 
     def test_print_hook_shape(self):
         entry = askguard.hook_entry("/abs/askguard.py")
-        self.assertEqual(entry, {"hooks": [{"type": "command", "command": "python3 /abs/askguard.py", "timeout": 15}]})
+        self.assertEqual(entry, {"hooks": [{"type": "command", "timeout": 15,
+                                            "command": "test -f /abs/askguard.py && python3 /abs/askguard.py; exit 0"}]})
+
+    def test_missing_file_hook_exits_0(self):
+        """對照組：裸 python3 對不存在的檔 rc=2（Stop hook rc=2＝擋下所有 session）；包過的指令 rc=0。"""
+        missing = "/nonexistent/orchestrator/askguard.py"
+        self.assertEqual(subprocess.run(["python3", missing], capture_output=True).returncode, 2)
+        cmd = askguard.hook_entry(missing)["hooks"][0]["command"]
+        proc = subprocess.run(["/bin/sh", "-c", cmd], input="{}", capture_output=True, text=True, timeout=30)
+        self.assertEqual((proc.returncode, proc.stdout), (0, ""))
 
 
 if __name__ == "__main__":

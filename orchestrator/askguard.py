@@ -270,8 +270,12 @@ def run(stdin_text):
 
 
 def hook_entry(script=SCRIPT):
-    """settings.json `hooks.Stop` 陣列裡的一個元素（指向這支檔案的 realpath）。"""
-    return {"hooks": [{"type": "command", "command": f"python3 {script}", "timeout": HOOK_TIMEOUT_S}]}
+    """settings.json `hooks.Stop` 陣列裡的一個元素（指向這支檔案的 realpath）。
+
+    包成「檔案不在就跳過、結束碼一律 0」：python 找不到檔是 rc=2，而 Stop hook rc=2 會擋下每一支 session
+    （2026-10-14 ctxguard 的 live patch 指向不存在的路徑，實際發生過）。"""
+    command = f"test -f {script} && python3 {script}; exit 0"
+    return {"hooks": [{"type": "command", "command": command, "timeout": HOOK_TIMEOUT_S}]}
 
 
 def main():

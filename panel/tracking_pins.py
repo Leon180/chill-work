@@ -2,7 +2,8 @@
 
 - 網址用嚴格正則驗證：只收 `https://github.com/<owner>/<repo>/pull/<n>` 或 `/issues/<n>`，
   可帶結尾斜線或 `#片段`（從留言複製的連結常帶 `#issuecomment-…`）；其他一律拒絕。
-- 只收設定裡的 org（預設只有 example-org；`config.json` 的 `github_orgs` 可擴充）。
+- 只收設定裡的 org（`config.json` 的 `github_orgs`）。**沒設＝一個 org 都不收**，拒絕訊息會說要設哪個鍵；
+  2026-10-14 前預設是 scrub 過的範例 org，live 沒設這個鍵，切過去會靜悄悄地收不到自家 org 的 pin 與通知。
 - 存在 `<追蹤目錄>/pins.json`，原子寫入、權限 600，跨重啟保留。
 - 上限 50 條，**超過就拒絕並說明，不截斷**（不會替你丟掉舊的釘選）。
 - 檔案壞了**不覆寫**：讀不到或形狀不對時，新增／移除都拒絕，讓人先處理那個檔。
@@ -14,7 +15,7 @@ import re
 
 PIN_CAP = 50
 URL_MAX = 300
-DEFAULT_ORGS = ("example-org",)
+DEFAULT_ORGS = ()
 FILE_NAME = "pins.json"
 
 _OWNER = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})"
@@ -54,6 +55,8 @@ def parse_url(url, orgs):
     if not m:
         return None, "格式不符：只收 https://github.com/<owner>/<repo>/pull/<編號> 或 …/issues/<編號>"
     owner, name, path, number = m.groups()
+    if not orgs:
+        return None, "追蹤設定（config.json）沒設 github_orgs——一個 org 都不收"
     if not org_allowed(owner, orgs):
         return None, f"只收這些 org 的 repo：{'、'.join(orgs)}（{owner} 不在內）"
     repo = f"{owner}/{name}"

@@ -6,11 +6,25 @@
 規則要由執行端決定，不能由 worker 在 claim 裡自標豁免（K-2 原則，test_k2 G3 守著）：
 
 - 這個檔在 `~/.claude/skills/**`，worker 被 deny 寫入；
-- 判定只讀三種執行端的資料：本檔常數、派工方寫的 intent（`dispatch-intent.json`，
+- 判定只讀三種執行端的資料：本檔常數（含同目錄 config.json 的登記值，同樣 deny worker 寫入）、派工方寫的 intent（`dispatch-intent.json`，
   K-2b 起同樣 deny worker 寫入）、git 自己回報的狀態。claim 裡的任何欄位都不參與。
 """
 import os
 import re
+
+
+def setting(path, default):
+    """讀 dispatch config（config.json 的點號路徑）。config 模組或檔案不在時回 default。
+
+    呼叫端的 default 一律要是**安全**的值（空＝一律擋），不能是範例值：
+    2026-10-14 前這些是寫死的常數，P2 scrub 把它們換成範例 org，裝到 live 會靜悄悄地做錯事。
+    """
+    try:
+        import config
+        value = config.get(path, default)
+    except (ImportError, RuntimeError):
+        return default
+    return default if value is None else value
 
 # ── ① clean_worktree：哪些**未追蹤**的檔不算「沒 commit」 ─────────────
 # 流程產物：契約規定寫在 worktree 根目錄、而且**不 commit**（next_action.check_untracked 還會擋 commit 它）。
@@ -121,7 +135,13 @@ STATUS_ARGS = ("status", "--porcelain=v1", "-z", "--untracked-files=all")
 #      但改不了自己在哪個 repo 裡——只看 url 的話，主 repo 的 worker 改一行 config 就能豁免）；
 #   3. origin 的 pushurl 被設成「不是 URL」的值（`DISABLED-use-personal`）。
 #      有人把 pushurl 改回能推，這個 repo 就回到一般規則。
-LOCAL_MERGE_REPOS = {"example-org/chill-work": "~/chill-work/.git"}
+# 來源：config 的 panel.repo（owner/name）＋ panel.local_git_dir。任一沒設＝登記表為空＝沒有 repo 享有豁免。
+def _local_merge_repos():
+    repo, git_dir = setting("panel.repo", ""), setting("panel.local_git_dir", "")
+    return {str(repo).lower(): str(git_dir)} if repo and git_dir else {}
+
+
+LOCAL_MERGE_REPOS = _local_merge_repos()
 _URL_REPO = re.compile(r"[:/]([A-Za-z0-9][A-Za-z0-9-]*)/([A-Za-z0-9._-]+?)(?:\.git)?/?$")
 
 

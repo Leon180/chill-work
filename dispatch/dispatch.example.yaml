@@ -1,0 +1,52 @@
+# dispatch skill 的私有設定範本。複製到 ~/.config/chill-work/dispatch.yaml 再填真值（不進 repo）。
+# SKILL.md 開頭要求先讀這份的 approval_gate。值標 DISCOVER 的，第一次跑時補上並寫回。
+# 程式（next_action／verify／record／backup.sh）讀的是同目錄的 config.json，不是這份；
+# 這份是給模型讀的工作規則與身分。
+
+identity:
+  name: "Your Name"
+  git_authors: ["you@example.com"]
+  gh_account: "example-user"          # 每次用 gh 前先 gh auth switch --user <這個>
+  clickup_user_id: DISCOVER
+
+clickup:
+  workspace_id: "00000000"
+  task_url_prefix: "https://app.clickup.com/t/00000000/"
+  sprint_list_ids: DISCOVER
+  cs_creator_user_ids: DISCOVER       # 開票的 CS 同事（numeric id）
+  cs_list_ids: DISCOVER
+  open_statuses: ["to do", "open", "in progress", "reopen", "pending"]
+
+repo:
+  root: "~/example-repo"
+  main_branch: "main"
+  spec_dir: "specs/"
+  worktree_root: "~/"
+  prod_tag: DISCOVER
+
+approval_gate:
+  rule: "工作流中任何涉及改動的步驟，一律先分析、回報、等確認後才執行。"
+  counts_as_change:
+    - "修改任何檔案（含產生檔）"
+    - "git commit / push / merge / rebase / force push / 刪分支"
+    - "gh run rerun"
+    - "gh pr merge / 關閉 PR / 改 PR 標題或內容"
+    - "ClickUp 開票、改狀態、留言"
+    - "建立或刪除 worktree"
+    - "任何寄信、外送到第三方服務的動作"
+  not_a_change:
+    - "唯讀查詢：git log/diff/show、gh pr view/checks、grep、讀檔"
+    - "本機唯讀驗證（不寫入 repo 檔案）"
+    - "產出分析、報告、修法選項"
+  exception: >
+    使用者在該次指令中明確要求執行時，授權只涵蓋那個動作本身，不外溢到其他 PR、檔案或後續步驟。
+  on_deviation: >
+    執行中發現與回報內容不符（根因判錯、範圍變大），停下重新回報，不要自行擴大範圍。
+
+output_discipline:
+  - "先數再鑽：git grep -c 取分布 → 挑 2-3 個檔案 → 才看行號"
+  - "多張票／多個 PR：一次抓完存檔，再本地比對"
+
+conventions:
+  - "Feature/fix work happens in a git worktree, never in the main checkout."
+  - "Never claim a build/test passed without pasting the command output."

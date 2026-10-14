@@ -10,7 +10,7 @@
 
 import { atom, read, update } from 'claude-code'
 import type { ClassicEventOf, ClassicResultOf, EngineInterface, Register } from 'claude-code'
-import { evaluate, turnTexts, type Verdict } from './askguard'
+import { currentOrchestrator, evaluate, turnTexts, type Verdict } from './askguard'
 import { hwmonText, pendingOf, statusLine } from './hwmon-view'
 import { registries } from './instances'
 import { TOKEN_AUDIT_TIMEOUT_MS, USAGE, auditArgs, tokenAuditScript } from './token-audit'
@@ -62,6 +62,13 @@ async function askguardVerdict($: EngineInterface, e: StopInput): Promise<Verdic
   if (registry === undefined) {
     return { decision: 'allow', why: 'fail-open：沒有 dispatch-orchestrators' }
   }
+  // 不是現任 orchestrator 就到此為止：連 transcript 都不讀（同 askguard.py 的 run()）。
+  // 0.2.0 先讀 messages 才判斷身分，worker 每次結束回合都白讀一次自己的 transcript。
+  const sessionId = String(e.session_id ?? '')
+  const orchestrator = currentOrchestrator(registry)
+  if (orchestrator === '' || sessionId.slice(0, 8) !== orchestrator) {
+    return { decision: 'allow', why: `非現任 orchestrator（session=${sessionId.slice(0, 8)}）` }
+  }
   const rows = await $.session.messages()
   if ('deny' in rows) {
     return { decision: 'allow', why: 'fail-open：session.messages denied' }
@@ -69,7 +76,7 @@ async function askguardVerdict($: EngineInterface, e: StopInput): Promise<Verdic
   const texts = turnTexts(rows)
   const last = e.last_assistant_message ?? ''
   const withLast = last.trim() !== '' && texts.at(-1) !== last ? [...texts, last] : texts
-  return evaluate({ sessionId: String(e.session_id ?? ''), texts: withLast, registry, listIds: () => panelDecisionIds($) })
+  return evaluate({ sessionId, texts: withLast, registry, listIds: () => panelDecisionIds($) })
 }
 
 // ── ctxguard（context watermark）────────────────────────────

@@ -11,7 +11,17 @@
 目前是用本機相對路徑的 marketplace，從原地載入，所以 `version` 欄位不影響實際載入哪一版——**真正的版本就是 git commit**。
 如果以後改從 GitHub marketplace 安裝，manifest 裡有 `version` 就一定要升號，否則使用者收不到更新。
 
-## Unreleased（只改測試與 CI，沒有行為變化 → 不升號）
+## 0.2.1（2026-10-14）— patch：worker 不再讀自己的 transcript
+- **行為差異**：askguard 先比對登記檔、確認這支是現任 orchestrator，才讀 `session.messages()`。
+  0.2.0 是先讀 messages 才判斷身分，所以每支 worker 每次結束回合都白讀一次 transcript
+  （規格 askguard.py 的寫法是「worker 連 transcript 都不讀」）。擋或不擋的判定結果都不變。
+- 對應的測試：`engine-askguard` 的「allow: a worker session — its transcript is never read」。
+  它斷言 `session.messages` 沒被叫到、也沒去問面板。
+  - 前一版這條斷言寫的是 `fs.read === 1`，Leon 實跑得到 2，原因是 askguard 和 ctxguard 各讀一次登記檔，這本來就是正確行為。
+  - 所以那一版的問題在測試寫錯，而它剛好讓我們看到實作真正的缺口（多讀了 transcript）。
+- 這一版也包含下面「測試分層與 CI」那段的所有內容。
+
+## 測試分層與 CI（併入 0.2.1）
 - 測試依職責拆檔：`unit-*.test.ts`（純函式，不碰 `$`）、`engine-*.test.ts`（經由 `$.classic.Stop`、`$.command.run`）。
   用檔名前綴分，不用子目錄：`claude plugin test` 會不會遞迴找子目錄沒有實測過，找漏了測試會**靜默不跑**。
 - `tests/fixtures/stop-cases.ts`：askguard 的 golden 案例。3 個取自線上真的擋下的回合（2026-10-12、13，已去識別化），3 個是反例。

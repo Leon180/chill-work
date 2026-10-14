@@ -84,12 +84,17 @@ describe('classic.Stop: askguard', () => {
     expect(out.block).toBeUndefined()
     expect(w.calls['process.run']).toBe(1)
   })
-  test('allow: a worker session', async ($, on) => {
+  test('allow: a worker session — its transcript is never read', async ($, on) => {
     const w = asking()
     world(on, w)
     expect((await $.classic.Stop({ stop_hook_active: false, session_id: WORKER_SID, last_assistant_message: '要我合併嗎？' })).block)
       .toBeUndefined()
-    expect(w.calls['fs.read']).toBe(1)                      // it did read the registry, then let it go
+    // 規格（askguard.py）：worker 連 transcript 都不讀。登記檔會被讀（askguard 與 ctxguard 各一次，
+    // 兩個 guard 各自判斷身分），所以只斷言「有讀登記檔、沒讀 transcript、沒問面板」，不數登記檔讀幾次。
+    // 2026-10-14 第一版寫成 fs.read === 1：Leon 實跑得到 2（兩個 guard 各讀一次），而 0.2.0 其實還讀了 messages。
+    expect(w.calls['fs.read']).toBeGreaterThan(0)
+    expect(w.calls['session.messages']).toBeUndefined()
+    expect(w.calls['process.run']).toBeUndefined()
   })
   test('fail-open: the registry is missing', async ($, on) => {
     const w = asking({ registry: undefined })

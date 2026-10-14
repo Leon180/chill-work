@@ -514,6 +514,19 @@ def _(w):
     assert not os.path.exists(_bus(w)), "旗標關閉時不應建立匯流檔"
 
 
+@case("D7 v1 dispatch.sh：旗標檔 ~/.claude/dispatch-tasks.on 開啟 task 事件；DISPATCH_TASKS=0 明示關閉優先於旗標檔")
+def _(w):
+    w.agents()
+    flag = os.path.join(w.home, ".claude", "dispatch-tasks.on")
+    _write(flag, "")
+    proc = subprocess.run(["bash", os.path.join(w.skill, "dispatch.sh"), "k2-off", "貓", _prompt(w),
+                           "--expect", "/abs/REPORT.md"], env=w.env(DISPATCH_TASKS="0"),
+                          capture_output=True, text=True, errors="replace", timeout=120)
+    assert proc.returncode == 0 and not os.path.exists(_bus(w)), (proc.returncode, (proc.stdout + proc.stderr)[-300:])
+    rc, out = w.dispatch("k2-on", "貓", _prompt(w), "--expect", "/abs/REPORT.md")
+    assert rc == 0 and "任務 t-" in out and os.path.exists(_bus(w)), (rc, out[-300:])
+
+
 @case("D4 v1 dispatch.sh：settings 少了收工 hook → 派發拒絕；--wake 等非派發指令不受影響（頂層 VALIDATE 不含這條）")
 def _(w):
     tpl = os.path.join(w.skill, "worker-settings.template.json")

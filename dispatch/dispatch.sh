@@ -111,6 +111,12 @@ if not any("auto_verify.py hook" in c for c in stops):
 HOOKCHECK
 }
 
+# 第 1a 期的開關：環境變數 DISPATCH_TASKS（0／1）優先；沒設時看旗標檔 ~/.claude/dispatch-tasks.on（Leon 開關用，rm 即關）。
+_tasks_on() {
+  if [ -n "${DISPATCH_TASKS:-}" ]; then [ "$DISPATCH_TASKS" = 1 ] && echo 1 || echo 0; return; fi
+  [ -e "$HOME/.claude/dispatch-tasks.on" ] && echo 1 || echo 0
+}
+
 # LAUNCH_CWD 有值時（--wake 分岔後的改派）：在**既有** worktree 裡起，不帶 -w（-w 會另開新 worktree）。
 # 其餘旗標與一般派發完全相同——改派的意義就是讓它跟一般派發同一套 settings／權限模式。
 _launch() {   # slug name prompt_file [add_dir...]
@@ -140,7 +146,7 @@ inbox.record_intent(sys.argv[1], json.loads(sys.argv[2]))" "$sid" "$INTENT_JSON"
   fi
   # 第 1a 期（DESIGN-worker-task-model §14；DISPATCH_TASKS=1 才開）：派出後記 task.attempt{session}。
   # session 已經起來了，寫不進匯流就進 spool（task.py 自己處理），這裡只在連 spool 都失敗時出聲。
-  if [ -n "$sid" ] && [ "${DISPATCH_TASKS:-0}" = 1 ]; then
+  if [ -n "$sid" ] && [ "$(_tasks_on)" = 1 ]; then
     local ij="${INTENT_JSON:-}" tid
     [ -n "$ij" ] || ij='{}'
     tid=$(python3 -c "import json,sys;print(json.loads(sys.argv[1]).get('task',''))" "$ij" 2>/dev/null)
@@ -544,7 +550,7 @@ export INTENT_JSON
 # 第 1a 期（DESIGN-worker-task-model §14、§5.6；Leon 決策 4e787f71fb29：匯流寫不進去就拒派）：
 # 派工（或排隊）前先寫 task.created。**fail-closed**——這時還沒起任何 session，拒派沒有副作用。
 # DISPATCH_TASKS=0（預設）＝今天的行為、零匯流寫入。task id 放進 intent，之後的 attempt／verified 都靠它串起來。
-if [ "${DISPATCH_TASKS:-0}" = 1 ]; then
+if [ "$(_tasks_on)" = 1 ]; then
   TASK_ID=$(python3 "$SKILL_DIR/task.py" create --intent "$INTENT_JSON") || {
     echo "task.created 寫不進事件匯流，拒絕派發。原因見上一行；DISPATCH_TASKS=0 可暫時退回舊路徑。" >&2
     exit 2

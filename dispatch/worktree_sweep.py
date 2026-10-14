@@ -176,6 +176,82 @@ def gather(repo, intent, closed, with_size=True):
     return rows
 
 
+# ── apply：封存＋刪除（只對「這次 dry-run 判 remove」∩「Leon 核可的清單」）────────────
+def _sha(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def archive_one(row, dest_root, stamp, put=None):
+    """把 row["archive"] 的檔複製到 <dest_root>/<名稱>-<stamp>/（保留相對路徑），.md 另外 put 進指標倉。
+    回 (ok, dest, 訊息, mail 指標清單)。每一份都比對 sha256；少一份就不 ok（呼叫端不會刪這個 worktree）。"""
+    import shutil
+    name = os.path.basename(row["path"].rstrip("/"))
+    dest = os.path.join(dest_root, f"{name}-{stamp}")
+    pointers = []
+    for rel in row["archive"]:
+        src = os.path.join(row["path"], rel)
+        if not os.path.isfile(src):
+            return False, dest, f"要封存的檔不見了：{rel}", pointers
+        target = os.path.join(dest, rel)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.copy2(src, target)
+        if _sha(src) != _sha(target):
+            return False, dest, f"封存後 sha256 不符：{rel}", pointers
+        if put and rel.endswith(".md"):
+            with open(src, encoding="utf-8", errors="replace") as handle:
+                body = handle.read()
+            if body.strip():
+                pointers.append(put(body, name, rel))
+    copied = sum(len(files) for _, _, files in os.walk(dest)) if os.path.isdir(dest) else 0
+    if copied < len(row["archive"]):
+        return False, dest, f"封存數不符：應 {len(row['archive'])}、實際 {copied}", pointers
+    return True, dest, f"封存 {len(row['archive'])} 個", pointers
+
+
+def apply(repo, rows, approved, dest_root, stamp, put=None, git=None):
+    """rows：剛重跑的 gather 結果；approved：Leon 核可的 worktree 路徑集合。
+    回 {removed:[{path,size_kb,archived,dest}], excluded:[{path,why}], failed:[{path,why}], prune}。"""
+    git = git or (lambda *a: subprocess.run(["git", "-C", repo, *a], capture_output=True, text=True, timeout=300, check=False))
+    out = {"removed": [], "excluded": [], "failed": [], "prune": ""}
+    now = {r["path"]: r for r in rows}
+    for path in sorted(approved - set(now)):
+        out["excluded"].append({"path": path, "why": "核可清單裡有、但這次已經不在 worktree 清單"})
+    for r in rows:
+        if r["path"] not in approved:
+            if r["verdict"] == "remove":
+                out["excluded"].append({"path": r["path"], "why": "這次新判 remove，但不在核可清單（下次再核可）"})
+            continue
+        if r["verdict"] != "remove":
+            out["excluded"].append({"path": r["path"], "why": f"核可後狀態變了，這次判 {r['verdict']}：" + "；".join(r["reasons"])})
+            continue
+        ok, dest, msg, pointers = archive_one(r, dest_root, stamp, put) if r["archive"] else (True, "", "沒有要封存的檔", [])
+        if not ok:
+            out["failed"].append({"path": r["path"], "why": msg})
+            continue
+        # 封存＝**搬走**：副本已比對過 sha256，才刪掉原檔（只刪清單裡那幾個）。不搬走的話未追蹤的報告還在，
+        # 不加 --force 的 remove 會拒絕（2026-10-14 在暫存 repo 實測到）。其他未追蹤檔仍會讓 remove 拒絕＝我們要的保護。
+        try:
+            for rel in r["archive"]:
+                os.remove(os.path.join(r["path"], rel))
+        except OSError as exc:
+            out["failed"].append({"path": r["path"], "why": f"封存後移走原檔失敗：{exc}（副本在 {dest}）"})
+            continue
+        proc = git("worktree", "remove", r["path"])          # **不加 --force**
+        if proc.returncode != 0:
+            out["failed"].append({"path": r["path"], "why": "git worktree remove 失敗：" + (proc.stderr or proc.stdout).strip()[:300]})
+            continue
+        out["removed"].append({"path": r["path"], "size_kb": r["size_kb"], "archived": len(r["archive"]), "dest": dest,
+                               "mail": pointers})
+    proc = git("worktree", "prune")
+    out["prune"] = "ok" if proc.returncode == 0 else (proc.stderr or "").strip()[:300]
+    return out
+
+
 def render(rows, repo):
     order = {"remove": 0, "manual": 1, "prune": 2, "keep": 3}
     total = {}

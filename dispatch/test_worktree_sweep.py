@@ -150,6 +150,41 @@ class GatherTest(unittest.TestCase):
         again = {os.path.basename(r["path"]): r for r in ws.gather(self.repo, intent, set(), with_size=False)}
         self.assertEqual(again["clean"]["verdict"], "keep")
 
+    def test_apply_archives_then_removes_only_approved_and_still_remove(self):
+        """暫存 repo 裡實測：核可的 clean 被封存（含被忽略的報告）後移除；
+        核可後才變 dirty 的不刪；沒核可的不刪；git worktree remove 不加 --force。"""
+        intent = {"aaaa0001": {"slug": "clean"}, "aaaa0002": {"slug": "local"}, "aaaa0003": {"slug": "dirty"}}
+        closed = {"aaaa0001", "aaaa0002", "aaaa0003"}
+        # git 回的是 realpath（macOS 的 /var → /private/var）；實際使用時核可清單來自同一份 git 輸出，所以一致
+        wt = os.path.join(os.path.realpath(self.repo), ".claude", "worktrees")
+        approved = {os.path.join(wt, "clean"), os.path.join(wt, "dirty")}      # dirty：假裝核可時還是乾淨的
+        rows = ws.gather(self.repo, intent, closed, with_size=False)
+        dest_root = os.path.join(self.tmp.name, "archive")
+        puts = []
+        result = ws.apply(self.repo, rows, approved, dest_root, "20261014",
+                          put=lambda body, name, rel: puts.append((name, rel)) or f"[mail x] {rel}")
+        removed = [os.path.basename(r["path"]) for r in result["removed"]]
+        self.assertEqual(removed, ["clean"], result["failed"])
+        self.assertFalse(os.path.exists(os.path.join(wt, "clean")))
+        archived = os.path.join(dest_root, "clean-20261014")
+        self.assertTrue(os.path.isfile(os.path.join(archived, "REPORT-x.md")))
+        self.assertTrue(os.path.isfile(os.path.join(archived, "STATUS-y.md")))      # 被忽略的報告也封存了
+        self.assertEqual(sorted(rel for _, rel in puts), ["REPORT-x.md", "STATUS-y.md"])
+        why = {os.path.basename(e["path"]): e["why"] for e in result["excluded"]}
+        self.assertIn("狀態變了", why["dirty"])                                    # 核可後變了 → 排除
+        self.assertTrue(os.path.isdir(os.path.join(wt, "dirty")))
+        self.assertTrue(os.path.isdir(os.path.join(wt, "local")))                  # 沒核可 → 不動
+        self.assertEqual(result["prune"], "ok")
+
+    def test_apply_skips_removal_when_archive_fails(self):
+        intent = {"aaaa0001": {"slug": "clean"}}
+        rows = [r for r in ws.gather(self.repo, intent, {"aaaa0001"}, with_size=False) if r["path"].endswith("clean")]
+        rows[0]["archive"] = rows[0]["archive"] + ["MISSING-REPORT.md"]           # 封存清單裡有一份不見了
+        result = ws.apply(self.repo, rows, {rows[0]["path"]}, os.path.join(self.tmp.name, "a"), "x")
+        self.assertEqual(result["removed"], [])
+        self.assertIn("不見了", result["failed"][0]["why"])
+        self.assertTrue(os.path.isdir(rows[0]["path"]))                            # 封存失敗 → 不刪
+
     def test_render_has_summary_and_rows(self):
         rows = ws.gather(self.repo, {}, set(), with_size=False)
         text = ws.render(rows, self.repo)

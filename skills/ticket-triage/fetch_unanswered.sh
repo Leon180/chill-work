@@ -66,7 +66,7 @@ while :; do
       --data-urlencode "include_closed=false" \
       --data-urlencode "subtasks=true" \
       --data-urlencode "date_updated_gt=$CUTOFF_MS" \
-      --data-urlencode "page=$page")" || { echo "抓 task 清單失敗（page $page）" >&2; exit 1; }
+      --data-urlencode "page=$page")" || { echo "抓 task 清單失敗（page ${page}）" >&2; exit 1; }
   n="$(jq '.tasks | length' <<<"$chunk")"
   jq -c '.tasks[] | select(.status.type != "done" and .status.type != "closed")' <<<"$chunk" >> "$tasks"
   (( n < 100 )) && break

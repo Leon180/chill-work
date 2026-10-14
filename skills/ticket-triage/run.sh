@@ -83,7 +83,7 @@ REPORT="$OUT/$STAMP-report.md"
   echo "掃到 **$COUNT** 項待辦，其中 **$DIVE_N** 項由 agent 排查，其餘為機械動作。"
   if [[ "$DEFERRED" -gt 0 ]]; then
     echo
-    echo "> ⚠️ 另有 **$DEFERRED** 項符合排查條件但超過單次上限（$AGENT_MAX），本輪未處理，下一輪會再進榜。"
+    echo "> ⚠️ 另有 **$DEFERRED** 項符合排查條件但超過單次上限（${AGENT_MAX}），本輪未處理，下一輪會再進榜。"
     jq -r --argjson b "$NEEDS_DIVE" --argjson n "$AGENT_MAX" \
       "[.[] | select(.bucket as \$x | \$b | index(\$x))] | .[\$n:] | .[] | \"> · \(.repo | split(\"/\") | .[1])#\(.number) \(.bucket)\"" "$INBOX"
   fi

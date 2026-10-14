@@ -40,5 +40,5 @@ if ! claude plugin list 2>/dev/null | grep -q "$PLUGIN"; then
 fi
 
 python3 "$MODS/settings_hooks.py" retire
-echo "完成。新開的 session 會載入 $PLUGIN；已開著的 session 跑 /reload-plugins。"
-echo "驗證：claude plugin list | grep $PLUGIN；在任一 session 打 /token-audit --days 1"
+echo "完成。新開的 session 會載入 ${PLUGIN}；已開著的 session 跑 /reload-plugins。"
+echo "驗證：claude plugin list | grep ${PLUGIN}；在任一 session 打 /token-audit --days 1"

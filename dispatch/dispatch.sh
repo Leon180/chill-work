@@ -111,15 +111,18 @@ if not any("auto_verify.py hook" in c for c in stops):
 HOOKCHECK
 }
 
+# LAUNCH_CWD 有值時（--wake 分岔後的改派）：在**既有** worktree 裡起，不帶 -w（-w 會另開新 worktree）。
+# 其餘旗標與一般派發完全相同——改派的意義就是讓它跟一般派發同一套 settings／權限模式。
 _launch() {   # slug name prompt_file [add_dir...]
   local slug="$1" name="$2" prompt_file="$3"; shift 3
-  local args=() d body
+  local args=() d body where="$REPO" wt=(-w "$slug")
   for d in "$@"; do args+=(--add-dir "$d"); done
+  if [ -n "${LAUNCH_CWD:-}" ]; then where="$LAUNCH_CWD"; wt=(); fi
   body="$(_compose_prompt "$prompt_file")" || return 1
   local out sid
-  out=$( ( cd "$REPO" && claude --bg --permission-mode acceptEdits --remote-control "$slug" \
+  out=$( ( cd "$where" && claude --bg --permission-mode acceptEdits --remote-control "$slug" \
       --settings "$SETTINGS" ${args[@]+"${args[@]}"} \
-      -w "$slug" -n "$name" "$body" ) 2>&1 \
+      ${wt[@]+"${wt[@]}"} -n "$name" "$body" ) 2>&1 \
     | grep -E "backgrounded" | head -1 )
   echo "$out"
   # 派工當下就記下「為什麼派／預期產出什麼／接續誰」。
@@ -159,6 +162,98 @@ import relabel; relabel.label(sys.argv[1])" "$sid" >/dev/null 2>&1
   # 保證 orchestrator 有資源：把漏在 nice 0 的 bg 行程補到 nice 5。
   # runtime 本來就把多數 bg 行程起在 nice 5，這只是補漏網的。
   python3 capacity.py --protect >/dev/null 2>&1
+}
+
+# ── --wake 分岔後的改派（2026-10-13）────────────────────────────────
+# resume 分岔出的複本跑在**使用者預設權限**（state.json 的 respawnFlags 是 []、沒有 worktreePath），
+# 白名單內的指令也會卡權限提示。所以分岔時：停複本 → 在原 worktree 用 _launch 同一套旗標改派。
+# 原 worktree 以 jobs/<id>/state.json 的 worktreePath 為準：agents --json 的 cwd 是主 checkout，不是 worktree。
+
+# id8 agents_cwd -> 第 1 行 worktree（空＝取不到），其後每行一個原派發的 --add-dir
+_wake_origin() {
+python3 - "$HOME/.claude/jobs/$1/state.json" "$2" <<'ORIGIN'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except (OSError, ValueError):
+    d = {}
+marker = "/.claude/worktrees/"
+print(next((c for c in (d.get("worktreePath") or "", sys.argv[2]) if marker in c), ""))
+flags = d.get("respawnFlags") or []
+for i, x in enumerate(flags[:-1]):
+    if x == "--add-dir":
+        print(flags[i + 1])
+ORIGIN
+}
+
+# id8 -> rc 0＝respawnFlags 含 --settings <SETTINGS>。這是 runtime 記下的「重生旗標」，
+# 不是行程實際載入的設定（行程 argv 是共用的 bg-spare，看不出來），只能當間接證據。
+_wake_has_settings() {
+python3 - "$HOME/.claude/jobs/$1/state.json" "$SETTINGS" <<'HAS'
+import json, sys
+try:
+    flags = json.load(open(sys.argv[1])).get("respawnFlags") or []
+except (OSError, ValueError):
+    sys.exit(2)
+pairs = zip(flags, flags[1:])
+sys.exit(0 if ("--settings", sys.argv[2]) in pairs else 1)
+HAS
+}
+
+# 停複本並在帳上結案（比照 --close：inbox.mark_closed）。不 rm：可能與原 session 共用 worktree。
+_wake_stop_fork() {   # fork_id orig_id
+  claude stop "$1" 2>&1 | grep -v 'Permission allow rule' | head -3
+  python3 -c "import inbox,sys; inbox.mark_closed(sys.argv[1], sys.argv[2])" \
+    "$1" "--wake ${2} 分岔出的複本（預設權限），已 claude stop" \
+    || echo "⚠️ 複本 ${1} 結案登記失敗；手動：dispatch.sh --close ${1} 'wake 分岔複本'" >&2
+}
+
+# orig_id orig_name msg_file prompt_out -> stdout：新 worker 的 INTENT_JSON（沿用原 intent 的 expect／require）
+_wake_takeover_prompt() {
+python3 - "$1" "$2" "$3" "$4" <<'TAKEOVER'
+import json, sys
+import inbox
+orig, name, msg, out = sys.argv[1:5]
+base = inbox.intents().get(orig[:8]) or {}
+intent = {**base, "name": f"接手 {orig}：{name}", "why": f"--wake {orig} 分岔，改派帶 settings 的新 worker",
+          "after": [orig[:8]], "expect": base.get("expect") or [], "require": base.get("require") or []}
+lines = [f"接手 {orig}：{name}。先讀 worktree 根目錄的 REPORT-*.md／CLAIMS.jsonl 與 git log 了解進度。", "",
+         open(msg).read()]
+if intent["expect"] or intent["require"]:
+    lines += ["", "## 收工前，`CLAIMS.jsonl` 必須包含以下項目（沿用原派工）", ""]
+    lines += [f"- 一條 `{k}` 述詞" for k in intent["require"]]
+    lines += [f"- 一條 `file_exists` 指向 `{e}`（原派工宣告的預期產物）" for e in intent["expect"]]
+with open(out, "w") as handle:
+    handle.write("\n".join(lines) + "\n")
+print(json.dumps(intent, ensure_ascii=False))
+TAKEOVER
+}
+
+# orig_id orig_name agents_cwd msg_file fork_id -> exit code（0＝已改派）
+_wake_relaunch() {
+  local orig="$1" oname="$2" acwd="$3" msg="$4" fork="$5" wt d c tmp out new dirs=()
+  [ -n "$fork" ] && _wake_stop_fork "$fork" "$orig"
+  { read -r wt; while IFS= read -r d; do
+      [ -n "$d" ] || continue
+      if c="$(_canon_dir "$d")"; then dirs+=("$c"); else echo "   （略過原 --add-dir：${d}）" >&2; fi
+    done; } < <(_wake_origin "${orig:0:8}" "$acwd")
+  if [ -z "$wt" ] || [ ! -d "$wt" ]; then
+    echo "⚠️ 不改派：取不到 ${orig} 的原 worktree（state.json 無 worktreePath、cwd=${acwd} 也不在 .claude/worktrees/ 下，或目錄已不存在）。" >&2
+    echo "   原 session 沒收到訊息、狀態未變更。請人工決定：重派一般 worker，或 claude attach ${orig}。" >&2
+    return 4
+  fi
+  _require_verify_hook || { echo "worker-settings.json 缺 Stop hook，拒絕改派。" >&2; return 2; }
+  tmp=$(mktemp /tmp/dispatch-wake.XXXXXX) || { echo "mktemp 失敗，拒絕改派。" >&2; return 1; }
+  INTENT_JSON=$(_wake_takeover_prompt "$orig" "$oname" "$msg" "$tmp") || { rm -f "$tmp"; echo "改派 prompt 組裝失敗。" >&2; return 1; }
+  export INTENT_JSON
+  out=$(LAUNCH_CWD="$wt" _launch "$(basename "$wt")-takeover" "接手 ${orig}：${oname}" "$tmp" ${dirs[@]+"${dirs[@]}"})
+  rm -f "$tmp"
+  new=$(printf '%s\n' "$out" | perl -pe 's/\e\[[0-9;]*m//g' | sed -n 's/.*backgrounded · \([0-9a-f]\{8\}\).*/\1/p' | head -1)
+  [ -n "$new" ] || { echo "❌ 改派失敗：沒拿到新 session id。原 ${orig} 狀態未變更。輸出：${out:-（空）}" >&2; return 5; }
+  python3 -c "import inbox,sys; inbox.mark_closed(sys.argv[1], sys.argv[2])" "$orig" "--wake 分岔，改派 ${new}（帶 settings）接手" \
+    || echo "⚠️ 原 session 結案登記失敗；手動：dispatch.sh --close ${orig} '改派 ${new}'" >&2
+  echo "🔁 已停複本 ${fork:-（無）}，改派新 worker ${new}（帶 settings：--settings ${SETTINGS}、acceptEdits、cwd=${wt}${dirs[*]:+、--add-dir ${dirs[*]}}）"
+  echo "   原 ${orig} 已標記結案（--reopen ${orig} 可取消）。回覆看：claude logs ${new}"
 }
 
 case "${1:-}" in
@@ -231,6 +326,9 @@ sys.exit(0 if sys.argv[1][:8] in inbox._live_session_ids() else 1)" "$_id" 2>/de
   # 同一個 id 會登記回 agent view、顯示 working→done，脈絡完整（丟棄用 session 實測）。
   # ⚠️ 前提是先 stop：done 的 session 行程其實還掛著，直接 `--bg --resume` 會分岔出
   #   **新 id 的複本**（CLI 印 "started a copy as <id>"）。下面對這個情況硬性檢查。
+  #   2026-10-13 起分岔時不再只報錯：複本跑在預設權限、cwd 是主 checkout，白名單指令一直卡提示。
+  #   改為 claude stop 複本 → 在原 worktree 用 _launch 同一套旗標（--settings、acceptEdits、原 --add-dir）
+  #   改派接手的新 worker，原 session 與複本都比照 --close 記結案。取不到原 worktree 就不改派、rc=4。
   # ⚠️ 不再等回覆：指令立刻返回，回覆在 transcript／`claude logs <id>`。
   #
   # ⚠️ 兩個成本，都是實的：
@@ -278,20 +376,44 @@ for x in json.load(sys.stdin):
     # ⚠️ resume 不可加任何旗標（--settings、--permission-mode…）：加了 CLI 會開複本而不是接回原 session。
     # bg session 會沿用自己的 saved options（含派發時的 settings 與 --remote-control）。
     # 2026-10-01 加了 --settings／--permission-mode 後連續 3 次分岔，已撤回（memory dispatch-workers-remote-control）。
-    _out=$(env -C "$_cwd" claude --bg --resume "$_uuid" "$(cat "$_msg")" < /dev/null 2>&1 \
+    # resume 在原 worktree 裡跑（2026-10-13）：agents 的 cwd 是主 checkout，在那裡 resume 出來的複本
+    # cwd 也是主 checkout。worktree session 的 transcript 本來就存在 worktree 對應的 projects 目錄
+    # （-Users-…-<repo>--claude-worktrees-<名>，實查 8a50c3e0／6105cadb／47514cef），
+    # 從 worktree resume 是原生查找路徑。取不到 worktreePath 就退回原本的 agents cwd 並警告。
+    _rcwd=$(_wake_origin "${_id:0:8}" "$_cwd" | head -1)
+    if [ -z "$_rcwd" ] || [ ! -d "$_rcwd" ]; then
+      echo "⚠️ 取不到 ${_id} 的 worktreePath，resume 退回 agents 的 cwd（${_cwd}）；接回後 cwd 可能是主 checkout。" >&2
+      _rcwd="$_cwd"
+    fi
+    _out=$(env -C "$_rcwd" claude --bg --resume "$_uuid" "$(cat "$_msg")" < /dev/null 2>&1 \
       | grep -v 'Permission allow rule')
     # id 夾在 ANSI 色碼裡（backgrounded · ESC[36m64dfe5b1ESC[39m）；BSD sed 不認 \x1b，用 perl 剝。
     _got=$(printf '%s\n' "$_out" | perl -pe 's/\e\[[0-9;]*m//g' \
       | sed -n 's/.*backgrounded · \([0-9a-f]\{8\}\).*/\1/p' | head -1)
     if printf '%s' "$_out" | grep -q 'started a copy' || [ "${_got}" != "${_id:0:8}" ]; then
+      # 複本 id：優先 backgrounded 那行；沒有就從 "started a copy as <id>" 撈。
+      [ -n "$_got" ] || _got=$(printf '%s\n' "$_out" | perl -pe 's/\e\[[0-9;]*m//g' \
+        | sed -n 's/.*started a copy as \([0-9a-f]\{8\}\).*/\1/p' | head -1)
       echo "❌ 沒有接回原 session：CLI 開了複本（${_got:-未知}），原本的 ${_id} 沒有收到訊息。" >&2
       printf '%s\n' "$_out" | head -3 >&2
-      # 不建議 rm：複本與原 session 可能共用 worktree，rm 會連 worktree 一起刪。
-      echo "   複本會照訊息自己跑一輪；要擋就 claude stop ${_got:-<id>}（不要 rm，可能共用 worktree）。" >&2
-      exit 3
+      if [ -z "$_got" ]; then
+        # 連複本 id 都拿不到：不知道有沒有東西在跑，不改派（避免同一 worktree 兩支並行）。
+        echo "   取不到複本 id，不改派。先 claude agents --all 找出複本、claude stop 它（不要 rm），再決定是否重派。" >&2
+        exit 3
+      fi
+      _wake_relaunch "$_id" "$(echo "$_info" | cut -d' ' -f4- | sed 's/^[0-9a-f]\{8\} · //')" "$_cwd" "$_msg" "$_got"
+      exit $?
     fi
     # 變數一律 ${...}：bash 會把緊接的全形字元（「（」「　」）吃進變數名 → unbound variable。
-    echo "✅ 已接回 ${_id}（同一個 id，claude agents 與面板會顯示 working）"
+    echo "✅ 接回原 session ${_id}（同一個 id，claude agents 與面板會顯示 working）"
+    # 有沒有載入 worker-settings：agents --json 沒有這個欄位、行程 argv 是共用的 bg-spare，
+    # 唯一讀得到的是 state.json 的 respawnFlags（runtime 記的重生旗標）——間接證據，不是實際載入的設定。
+    if _wake_has_settings "${_id:0:8}"; then
+      echo "   settings：respawnFlags 含 --settings worker-settings.json（間接證據，無法直接驗證行程實際載入）"
+    else
+      echo "⚠️ settings：respawnFlags 沒有 --settings（或讀不到）——這支可能跑在預設權限，白名單指令會卡提示。" >&2
+      echo "   若真的卡住：claude stop ${_id} 後用一般派發在原 worktree 重派。" >&2
+    fi
     echo "   回覆看：claude logs ${_id}　／　活體：~/orchestrator/watch-session.sh ${_id}"
     exit 0 ;;
   --watch)

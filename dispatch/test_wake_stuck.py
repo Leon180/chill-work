@@ -18,7 +18,7 @@ import sys
 import tempfile
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.environ.get("SKILL_HERE", os.path.dirname(os.path.abspath(__file__)))
 SID = "ab12cd34"
 UUID = "ab12cd34-0000-4000-8000-000000000001"
 ORCH = "8e45a158"
@@ -32,7 +32,15 @@ printf '%s\n' "$*" >> "$FIX/claude.log"
 case "$1" in
   agents) cat "$FIX/agents.json" ;;
   stop)   echo "stopped $2" ;;
-  --bg)   printf 'backgrounded · \033[36m%s\033[39m\n' "$(cat "$FIX/resume_id")" ;;
+  --bg)
+    if [ "$2" = "--resume" ]; then
+      printf '%s\n' "$PWD" >> "$FIX/resume_cwd"
+      [ -f "$FIX/fork_line" ] && cat "$FIX/fork_line"
+      [ -f "$FIX/resume_id" ] && printf 'backgrounded · \033[36m%s\033[39m\n' "$(cat "$FIX/resume_id")"
+    else
+      printf '%s\n' "$PWD" >> "$FIX/launch_cwd"
+      printf 'backgrounded · \033[36m%s\033[39m\n' "$(cat "$FIX/new_id")"
+    fi ;;
 esac
 """
 
@@ -52,7 +60,8 @@ SETTINGS = {"permissions": {"defaultMode": "acceptEdits", "deny": [
     "Bash(rm:*)", "Bash(curl:*)", "Bash(git push:*)",
     "Write(/Users/me/.claude/settings.json)",
     "Write(/Users/me/.claude/hooks/**)",
-    "Write(/Users/me/.claude/skills/**)"]}}
+    "Write(/Users/me/.claude/skills/**)"]},
+    "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 auto_verify.py hook"}]}]}}
 
 
 def _write(path, text, mode=None):
@@ -88,6 +97,7 @@ class World:
         for name, text in sources.items():
             _write(os.path.join(skill, name), text, 0o755)
         _write(os.path.join(skill, "config.py"), CONFIG_PY)
+        _write(os.path.join(skill, "worker-contract.md"), "契約（測試用）\n")
         _write(os.path.join(skill, "worker-settings.json"), json.dumps(SETTINGS))
         _write(os.path.join(self.bin, "claude"), CLAUDE_STUB, 0o755)
         _write(os.path.join(self.bin, "ps"), PS_STUB, 0o755)
@@ -399,6 +409,129 @@ def _(w):
         assert flag not in line, f"resume 帶了 {flag}：{line!r}"
 
 
+FORK = "f0f0f0f0"
+NEW = "beefcafe"
+
+
+def _fork_world(w, worktree=True, fork_id=FORK, flags=("--add-dir", "/tmp")):
+    w.session(SID, UUID, "stopped", idle_s=5)
+    _write(os.path.join(w.fix, "new_id"), NEW)
+    if fork_id:
+        _write(os.path.join(w.fix, "resume_id"), fork_id)
+    else:
+        os.remove(os.path.join(w.fix, "resume_id"))
+        _write(os.path.join(w.fix, "fork_line"), "something went wrong\n")
+    wt = os.path.join(w.home, "repo", ".claude", "worktrees", "deptdup")
+    os.makedirs(wt)
+    state = os.path.join(w.home, ".claude", "jobs", SID, "state.json")
+    d = json.load(open(state))
+    d.update({"respawnFlags": ["--permission-mode", "acceptEdits", "--settings", "x", *flags, "-n", "n"]})
+    if worktree:
+        d["worktreePath"] = wt
+    _write(state, json.dumps(d))
+    _write(os.path.join(w.home, ".claude", "dispatch-intent.json"),
+           json.dumps({SID: {"slug": "deptdup", "name": "orig", "expect": ["/x/REPORT.md"], "require": ["test_passes"]}}))
+    return wt
+
+
+def _json(w, name):
+    try:
+        return json.load(open(os.path.join(w.home, ".claude", name)))
+    except (OSError, ValueError):
+        return {}
+
+
+@case("F1 分岔＋有原 worktree → stop 複本、在原 worktree 改派（帶 --settings、acceptEdits、原 --add-dir、無 -w），兩者記結案")
+def _(w):
+    wt = _fork_world(w)
+    w.run()
+    log = w.log("claude.log").splitlines()
+    assert w.rc == 0, f"rc={w.rc}\n{w.out}"
+    assert f"stop {FORK}" in log, f"應 stop 複本：{log}"
+    launch = [l for l in log if l.startswith("--bg --permission-mode")]
+    assert len(launch) == 1, f"應改派一次：{log}"
+    settings = os.path.join(w.home, ".claude", "skills", "dispatch", "worker-settings.json")
+    for need in ("--permission-mode acceptEdits", f"--settings {settings}", "--add-dir /private/tmp", "接手 " + SID):
+        assert need in launch[0], f"改派缺 {need!r}：{launch[0]!r}"
+    assert " -w " not in launch[0], f"改派不得帶 -w：{launch[0]!r}"
+    assert os.path.realpath(w.log("launch_cwd").strip()) == os.path.realpath(wt), w.log("launch_cwd")
+    body = w.log("claude.log").split("--bg --permission-mode", 1)[1]
+    assert "REPORT-*.md" in body and "醒來看一下" in body and "test_passes" in body and "契約" in body, body
+    closed = _json(w, "dispatch-closed.json")
+    assert SID in closed and FORK in closed and NEW in closed[SID]["reason"], closed
+    intent = _json(w, "dispatch-intent.json").get(NEW) or {}
+    assert intent.get("after") == [SID] and intent.get("expect") == ["/x/REPORT.md"], intent
+    assert f"已停複本 {FORK}，改派新 worker {NEW}（帶 settings" in w.out, w.out
+
+
+@case("F2 分岔＋取不到原 worktree → 停複本但不改派、rc=4、原 session 不結案")
+def _(w):
+    _fork_world(w, worktree=False)
+    w.run()
+    log = w.log("claude.log")
+    assert w.rc == 4, f"rc={w.rc}\n{w.out}"
+    assert f"stop {FORK}" in log and "--permission-mode" not in log, log
+    assert "不改派" in w.out and SID not in _json(w, "dispatch-closed.json"), w.out
+
+
+@case("F3 分岔但連複本 id 都取不到 → 不 stop、不改派、rc=3")
+def _(w):
+    _fork_world(w, fork_id="")
+    w.run()
+    log = w.log("claude.log")
+    assert w.rc == 3, f"rc={w.rc}\n{w.out}"
+    assert "--permission-mode" not in log and not w.stopped(), log
+
+
+@case("F4 接回原 id＋respawnFlags 含 --settings → 報間接證據；沒有 → 警告，兩者 rc=0")
+def _(w):
+    w.session(SID, UUID, "stopped", idle_s=5)
+    state = os.path.join(w.home, ".claude", "jobs", SID, "state.json")
+    settings = os.path.join(w.home, ".claude", "skills", "dispatch", "worker-settings.json")
+    _write(state, json.dumps({"respawnFlags": ["--settings", settings]}))
+    w.run()
+    assert w.rc == 0 and "接回原 session" in w.out and "間接證據" in w.out, w.out
+    _write(state, json.dumps({"respawnFlags": []}))
+    w.run()
+    assert w.rc == 0 and "respawnFlags 沒有 --settings" in w.out, w.out
+
+
+@case("F5 一般派發（--force）仍帶 -w <slug>、cwd=REPO（_launch 改動不得影響原路徑）")
+def _(w):
+    _write(os.path.join(w.fix, "new_id"), NEW)
+    subprocess.run(["/usr/bin/git", "init", "-q", w.cwd], check=True)
+    env = {"HOME": w.home, "FIX": w.fix, "LANG": "en_US.UTF-8",
+           "PATH": os.pathsep.join([w.bin, os.path.dirname(shutil.which("python3")), "/usr/bin", "/bin"])}
+    _assert_no_real_claude(env["PATH"], w.bin)
+    script = os.path.join(w.home, ".claude", "skills", "dispatch", "dispatch.sh")
+    run = subprocess.run([script, "myslug", "名字", w.msg, "--repo", w.cwd, "--expect", "/x", "--force"],
+                         env=env, capture_output=True, text=True, timeout=60)
+    log = w.log("claude.log")
+    assert " -w myslug -n 名字 " in log, f"一般派發應帶 -w：{log!r}\nrc={run.returncode}\n{run.stdout}{run.stderr}"
+
+
+@case("F6 resume 的 cwd＝state.json 的 worktreePath（不是 agents 的 cwd）")
+def _(w):
+    w.session(SID, UUID, "stopped", idle_s=5)
+    wt = os.path.join(w.home, "repo", ".claude", "worktrees", "deptdup")
+    os.makedirs(wt)
+    state = os.path.join(w.home, ".claude", "jobs", SID, "state.json")
+    _write(state, json.dumps({**json.load(open(state)), "worktreePath": wt}))
+    w.run()
+    assert w.rc == 0, f"rc={w.rc}\n{w.out}"
+    assert os.path.realpath(w.log("resume_cwd").strip()) == os.path.realpath(wt), w.log("resume_cwd")
+    assert "退回 agents 的 cwd" not in w.out, w.out
+
+
+@case("F7 取不到 worktreePath → resume 退回 agents cwd 並警告")
+def _(w):
+    w.session(SID, UUID, "stopped", idle_s=5)
+    w.run()
+    assert w.rc == 0, f"rc={w.rc}\n{w.out}"
+    assert os.path.realpath(w.log("resume_cwd").strip()) == os.path.realpath(w.cwd), w.log("resume_cwd")
+    assert "取不到" in w.out and "退回 agents 的 cwd" in w.out, w.out
+
+
 def run_cases(sources, only=None, quiet=False):
     failed = []
     for name, fn in CASES:
@@ -421,7 +554,8 @@ def _read(name):
         return handle.read()
 
 
-SOURCES = {"dispatch.sh": _read("dispatch.sh"), "wake_stuck.py": _read("wake_stuck.py")}
+SOURCES = {"dispatch.sh": open(os.environ.get("NEW_DISPATCH", os.path.join(HERE, "dispatch.sh"))).read(),
+           "wake_stuck.py": _read("wake_stuck.py"), "inbox.py": _read("inbox.py")}
 
 # (說明, 檔名, 原字串, 突變後, 預期會抓到它的案例)
 MUTATIONS = [
@@ -449,8 +583,14 @@ MUTATIONS = [
     ("tool_result 不銷帳", "wake_stuck.py",
      'open_calls = {k: v for k, v in open_calls.items() if k != block.get("tool_use_id")}', "pass", {"9c"}),
     ("resume 又被加回旗標", "dispatch.sh",
-     '_out=$(env -C "$_cwd" claude --bg --resume "$_uuid"',
-     '_out=$(env -C "$_cwd" claude --bg --settings "$SETTINGS" --resume "$_uuid"', {"10"}),
+     '_out=$(env -C "$_rcwd" claude --bg --resume "$_uuid"',
+     '_out=$(env -C "$_rcwd" claude --bg --settings "$SETTINGS" --resume "$_uuid"', {"10"}),
+    ("resume 回到 agents cwd（主 checkout）", "dispatch.sh",
+     '_out=$(env -C "$_rcwd" claude --bg --resume "$_uuid"', '_out=$(env -C "$_cwd" claude --bg --resume "$_uuid"', {"F6"}),
+    ("改派又帶 -w（會另開新 worktree）", "dispatch.sh",
+     'if [ -n "${LAUNCH_CWD:-}" ]; then where="$LAUNCH_CWD"; wt=(); fi', 'if [ -n "${LAUNCH_CWD:-}" ]; then where="$LAUNCH_CWD"; fi', {"F1"}),
+    ("分岔不停複本", "dispatch.sh", '[ -n "$fork" ] && _wake_stop_fork "$fork" "$orig"', ":", {"F1", "F2"}),
+    ("取不到 worktree 仍改派", "dispatch.sh", 'if [ -z "$wt" ] || [ ! -d "$wt" ]; then', "if false; then", {"F2"}),
 ]
 
 

@@ -12,7 +12,8 @@ Claude Code 本機 session 沒有內建「按需讀」。像 Go 的「用通訊�
 
 倉庫：`ORCH_MAIL_DIR`（預設 ~/.claude/orch-mail）。每封 `<id>.md`＝front-matter（每行 `key: <JSON 值>`）＋內文。
 - id＝內文 sha256 前 16 碼：同一份內容重送＝同一個 id、不重寫（冪等）。只寫一次：tmp 寫完用 link 落位，已存在就不動。
-- 指標行：`[mail <id>] <kind> from <who>: <summary> → <path>`；內文 ≤ INLINE_MAX 時改成 `… (inline) <內文>`。
+- 指標行：`[mail <id>] <kind> from <who>: <summary> → <path>`；內文本身就是一行且 ≤ INLINE_MAX 字元時改成 `… (inline) <內文>`。
+  指標**永遠是一行**。
 - 內容一律標 `trust: untrusted-model-output`；`get` 把它包在 <orch-mail …> 裡當資料回傳。
 - fail-open：壞檔在 list 略過並報到 stderr；get 壞檔回 rc 2，不丟例外。
 """
@@ -27,7 +28,9 @@ import tempfile
 
 KINDS = ("report", "decision", "fyi", "ack", "review")
 ID_RE = re.compile(r"^[0-9a-f]{16}$")
-INLINE_MAX = 2048
+# inline 只給「本來就是一行的短訊息」：指標必須是一行。2026-10-14 第一版用 2 KB 門檻，
+# 實際寄一份 2,002 bytes 的報告就整份 inline、變成多行訊息，指標倉等於沒用。
+INLINE_MAX = 280
 TLDR_MAX_LINES, TLDR_MAX_WORDS = 5, 120
 SUMMARY_MAX = 100
 DEFAULT_TTL_DAYS = 30
@@ -105,8 +108,9 @@ def parse(text):
 
 def pointer_line(meta, path, body=None):
     head = f"[mail {meta['id']}] {meta['kind']} from {meta['from']}: {meta['description']}"
-    if body is not None and len(body.encode("utf-8")) <= INLINE_MAX:
-        return f"{head} (inline) {body.strip()}"
+    text = (body or "").strip()
+    if body is not None and "\n" not in text and len(text) <= INLINE_MAX:
+        return f"{head} (inline) {text}"
     return f"{head} → {path}"
 
 

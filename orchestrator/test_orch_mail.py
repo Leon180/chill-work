@@ -61,6 +61,16 @@ class StoreTest(unittest.TestCase):
         self.assertIn("(inline) 短短一句話。", om.pointer_line(meta, path, "短短一句話。"))
         self.assertIn("→", om.pointer_line(meta, path, None))
 
+    def test_pointer_is_always_one_line(self):
+        """2026-10-14 實際踩到：2,002 bytes 的多行報告被整份 inline。"""
+        two_kb = "# 報告\n\n## TL;DR\n" + "- 一行說明。\n" * 110
+        self.assertLess(len(two_kb.encode("utf-8")), 2048)
+        meta, path, _ = self.put(body=two_kb)
+        line = om.pointer_line(meta, path, two_kb)
+        self.assertNotIn("\n", line)
+        self.assertIn(f"→ {path}", line)
+        self.assertIn("→", om.pointer_line(meta, path, "x" * (om.INLINE_MAX + 1)))
+
     def test_get_tldr_section_lines(self):
         meta, _, _ = self.put()
         section = om.select(REPORT, section="細節")

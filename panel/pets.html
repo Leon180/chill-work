@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chill Pets</title>
+<!-- 桌面寵物（PROPOSAL-desktop-pets-v2）：給 macOS 殼的透明覆蓋視窗載入；在一般瀏覽器開也看得到（方便測）。
+     背景必須透明：殼的 WKWebView 不畫底色，這頁的空白處就是桌面。 -->
+<style>
+  :root{--danger:#d93a3a;--warn:#e08a1e;--warn-soft:#f3d27a;--line:#c9c9c9;--ink:#222;--tag-bg:rgba(255,255,255,.92)}
+  @media (prefers-color-scheme: dark){:root{--ink:#eee;--tag-bg:rgba(30,30,30,.9);--line:#666}}
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:12px -apple-system,system-ui,sans-serif}
+  #pets{position:fixed;inset:0}
+  .pet{position:absolute;width:84px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+  .pet-art{width:72px;height:72px;margin:0 auto;border-radius:50%;box-shadow:0 0 0 3px var(--ring);background:rgba(255,255,255,.6)}
+  .pet-art svg{width:100%;height:100%}
+  .pet-tag{margin-top:4px;padding:1px 6px;border-radius:8px;background:var(--tag-bg);color:var(--ink);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:11px}
+  .pet.dragging{cursor:grabbing;opacity:.85}
+  .pet.bob .pet-art{animation:pet-bob 2.4s ease-in-out infinite}
+  .pet.sweat .pet-art{animation:pet-shake 1.2s ease-in-out infinite}
+  .pet.alarm .pet-art{animation:pet-pulse .9s ease-in-out infinite}
+  @keyframes pet-bob{50%{transform:translateY(-4px)}}
+  @keyframes pet-shake{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+  @keyframes pet-pulse{50%{box-shadow:0 0 0 7px var(--ring)}}
+  @media (prefers-reduced-motion: reduce){.pet .pet-art{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="pets" aria-label="未結案的寵物"></div>
+<script src="/js/escape.js"></script>
+<script src="/js/actions.js"></script>
+<script src="/js/actors-vector.js"></script>
+<script src="/js/appearance.js"></script>
+<!-- 不加內嵌 script：CSP 之後要拿掉 script-src 'unsafe-inline'（panel.py 的 _csp），所以由 data-autostart 啟動 -->
+<script src="/js/pets.js" data-autostart="1"></script>
+</body>
+</html>

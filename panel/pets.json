@@ -1,0 +1,33 @@
+{
+  "_comment": "桌面寵物的狀態對應（PROPOSAL-desktop-pets-v2 §4：對應寫成資料，不寫死在 JS 或 Swift）。macOS 殼、之後的 Windows／手機殼都讀這一份。Leon 2026-10-14 確認：只顯示卡在 Leon 或紅燈的；點擊開面板定位。",
+  "version": 1,
+  "show": {
+    "owners": ["you"],
+    "severities": ["red"],
+    "max": 12
+  },
+  "actor": "soft-cat",
+  "actionByOwner": {
+    "you": "asking",
+    "ci": "blocked",
+    "worker": "working",
+    "external": "sleeping"
+  },
+  "actionByKind": {
+    "decision": "asking",
+    "deploy": "blocked"
+  },
+  "ringBySeverity": {
+    "red": "danger",
+    "orange": "warn",
+    "yellow": "warn-soft",
+    "none": "line"
+  },
+  "motionByStall": [
+    {"under_s": 600, "motion": "bob"},
+    {"under_s": 3600, "motion": "sweat"},
+    {"under_s": null, "motion": "alarm"}
+  ],
+  "pollMs": 10000,
+  "longPressMs": 400
+}

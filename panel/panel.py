@@ -1278,6 +1278,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, json.dumps(payload, ensure_ascii=False))
         elif self.path.startswith("/api/world"):
             self._send(200, json.dumps(world_catalog(), ensure_ascii=False))
+        elif self.path in PETS_FILES:
+            # 桌面寵物頁與對應表：精確比對（不吃 query），內容是 repo 裡的靜態檔。
+            name, ctype = PETS_FILES[self.path]
+            self._send_file(os.path.join(HERE, name), ctype)
         elif self.path.split("?", 1)[0] in DEV_PAGES:
             # 開發用的對照頁。**加進來是因為匯入功能製造了一個盲點**：
             # dev-preview.html 原本硬寫 ./worlds/... 的路徑，看不到 /imported/ 的東西，
@@ -1577,6 +1581,12 @@ DEV_PAGES = {
     "/dev-actors.html": "dev-actors.html",
 }
 
+# 桌面寵物（PROPOSAL-desktop-pets-v2）：給 macOS 殼的透明頁＋它的對應表。唯讀、不帶 token、不吃 query。
+PETS_FILES = {
+    "/pets.html": ("pets.html", "text/html; charset=utf-8"),
+    "/pets.json": ("pets.json", "application/json; charset=utf-8"),
+}
+
 JS_FILES = {
     "/js/escape.js": "escape.js",        # HTML 跳脫的唯一一份實作，其餘各檔都從這裡拿
     "/js/confirm.js": "confirm.js",      # 頁內確認框，取代 confirm()（Tauri 的 WKWebView 沒實作）
@@ -1601,6 +1611,7 @@ JS_FILES = {
     "/js/change-flow.js": "change-flow.js",   # 變更流向（以 PR 為主體的漏網清單；只讀，見 progress_flow.py）
     "/js/decisions.js": "decisions.js",       # 決策收件匣（見 panel_decisions.py、ADR-0021）
     "/js/open-items.js": "open-items.js",     # 未結案清單（A-2；GET /api/open-items，見 open_items.py）
+    "/js/pets.js": "pets.js",                 # 桌面寵物頁的邏輯（pets.html；殼見 pets/ChillPets）
 }
 
 # ── 角色／擺設／場景的素材 ───────────────────────────────

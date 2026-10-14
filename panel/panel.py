@@ -90,6 +90,7 @@ import panel_close_sweep_close  # noqa: E402  結案盤點的批次結案（只�
 import panel_term_auto   # noqa: E402  worker 分頁第一次打開就自動連線：此刻行程在跑（唯讀）
 import slack_source      # noqa: E402  Slack 唯讀（PANEL_SLACK=1 才啟用；見 PANEL-SLACK-P1.md）
 import tracking          # noqa: E402  任務自動追蹤（預設關；見 TRACKING.md）
+import tracking_bus      # noqa: E402  追蹤事件 → 事件匯流（orchestrator/event_bus.py）＋「等你回」投影
 import progress          # noqa: E402  任務進度（跟著追蹤的開關；見 TRACKING.md「任務進度」）
 import term              # noqa: E402  嵌入式終端（另一個 port／origin，見 TERMINAL.md）
 
@@ -867,7 +868,9 @@ def open_items_view():
         decisions = []
     ids = [c.get("id", "") for c in snap.get("cats") or []] + \
           [h.get("id", "") for h in (snap.get("groups") or {}).get("hidden") or []]
-    return open_items.build(time.time(), snap, decisions, progress.snapshot(), _verify_results(ids))
+    replies, rerr = tracking_bus.replies_view()                 # 別人留言、你還沒回（事件匯流投影）
+    view = open_items.build(time.time(), snap, decisions, progress.snapshot(), _verify_results(ids), replies=replies)
+    return {**view, **({"replies_error": rerr} if rerr else {})}
 
 
 def state():
@@ -985,6 +988,14 @@ _DECISION_POST_RE = re.compile(r"^/api/decisions/([0-9a-f]{12})/(answer|withdraw
 _MAIL_GET_RE = re.compile(r"^/api/mail/[0-9a-f]{16}$")
 _MAIL_POST_RE = re.compile(r"^/api/mail/[0-9a-f]{16}/review$")
 _MAIL_STATE_RE = re.compile(r"^/api/mail/[0-9a-f]{16}/state$")
+
+
+def _notify_orchestrator_line(text):
+    """事件匯流 → 現任 orchestrator 的一行指標（tracking_bus.notify_round 用）。回 (ok, 訊息)。"""
+    cur, why = _current_orchestrator()
+    if not cur:
+        return False, why
+    return _deliver(cur, text, "event")
 
 
 def _current_orchestrator():
@@ -1459,6 +1470,11 @@ class Handler(BaseHTTPRequestHandler):
             # 只寫倉庫與 inbox、不開行程（同 /api/tell 的等級）。超限一律拒絕，不截斷 Leon 寫的字。
             code, payload = panel_mail.review(self.path.split("/")[3], body, deliver=_deliver)
             self._send(code, json.dumps(payload, ensure_ascii=False, default=str))
+            return
+        if self.path == "/api/open-items/ack":
+            # 「別人留言、你還沒回」那一列的「已處理」：只寫事件匯流的一則 panel ack，不碰 ClickUp。
+            ok, msg = tracking_bus.ack(body.get("entity"), body.get("seq"))
+            self._send(200 if ok else 400, json.dumps({"ok": ok, "message": msg}, ensure_ascii=False))
             return
         if _MAIL_STATE_RE.match(self.path):
             # 報告生命週期：Leon 在面板上把報告標成 待看／已轉述／已結束（attached 只由決策引用產生）。只寫倉庫的狀態檔。
@@ -1937,7 +1953,9 @@ def main():
     # 給截圖驗證用——那條路本來就自己開瀏覽器，而 board.build() 會逐 worktree 打 gh
     # 打四分鐘（見 _board_worker 上方註解），驗個外觀不需要付那個代價。
     # 任務自動追蹤：執行緒一定起，但**預設關**——關閉時只睡覺，零對外呼叫
-    tracking.start(cats=lambda: state()["cats"], board=board_snapshot, agents=inbox._agents_all)
+    tracking.start(cats=lambda: state()["cats"], board=board_snapshot, agents=inbox._agents_all,
+                   decisions=lambda: panel_decisions.listing(),   # 未回覆決策的 ClickUp 單也追（tracking_bus）
+                   notify=_notify_orchestrator_line)              # 只在 config notify_orchestrator 打開時用（預設關）
     # Slack 唯讀：**`PANEL_SLACK=1` 才起執行緒**（預設關，跟 tracking 的「執行緒一定起、
     # 但預設關」刻意不同）。沒開的時候這支面板連 slack 的排程都不存在，
     # 所以「關閉時零對外連線」是結構保證，不是靠一個 if 擋在呼叫前面。

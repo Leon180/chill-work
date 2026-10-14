@@ -14,13 +14,14 @@
 其餘標「排隊中」下一輪再抓——排隊不是錯誤，不上紅字。優先序：session ＞ pinned ＞ notification，
 同級裡最久沒抓成功的先。
 """
+import tracking_bus as tbus
 import tracking_notify as notify
 import tracking_pins as pins_mod
 import tracking_sources as src
 
 GH_ROUND_TARGET_CAP = 60
 GH_NEW_PER_ROUND = 10
-ORIGIN_RANK = {"session": 0, "pinned": 1, "notification": 2}
+ORIGIN_RANK = {"session": 0, "pinned": 1, "decision": 1, "assigned": 1, "notification": 2}
 STOPPED_FORGET_S = 30 * 86400      # 停追超過 30 天的通知串從狀態裡丟掉（快照另由 14 天規則清）
 
 
@@ -99,6 +100,16 @@ class WatchMixin:
             if th.get("status") in ("active", "closing"):
                 add(tid, pins_mod.target_spec(th["repo"], th["kind"], th["number"]), "notification",
                     {"notif_reason": th.get("reason"), "notif_status": th.get("status")})
+        # 追蹤集補洞（2026-10-14 86eyuzf78：綁定的 session 結案後，單還在進行、PM 還在留言，面板就不抓了）
+        for ticket in sorted((self.assigned.get("tickets") or {})):
+            add(f"cu:{ticket}", tbus.cu_spec(ticket), "assigned", {})
+        decisions = self.p.get("decisions")
+        try:
+            open_refs = tbus.decision_tickets(decisions() if callable(decisions) else [])
+        except Exception as exc:  # noqa: BLE001 — 決策檔讀不到不擋追蹤
+            open_refs, err = {}, (err or f"決策收件匣讀不到：{exc}")
+        for ticket, did in sorted(open_refs.items()):
+            add(f"cu:{ticket}", tbus.cu_spec(ticket), "decision", {"decision": did})
         notes = list(b.get("notes") or []) + ([f"釘選清單讀不到，這一輪沒有追釘選的目標：{err}"] if err else [])
         return {**b, "targets": targets, "notes": notes}
 
@@ -131,6 +142,37 @@ class WatchMixin:
         if th.get("backfill_since"):
             return th["backfill_since"]
         return self._session_start(b, t) if warm else None
+
+    def _assigned_round(self, cu):
+        """指派清單 30 分鐘抓一次；抓不到保留上一份（fail-open），錯誤記在 sources["assigned"]。"""
+        now = self.now()
+        if cu is None or now - float(self.assigned.get("at") or 0) < tbus.ASSIGNED_REFRESH_S:
+            return
+        tickets, err = tbus.fetch_assigned(cu)
+        self.assigned = {**self.assigned, "at": now, "error": err,
+                         **({"tickets": tickets} if tickets is not None else {})}
+
+    def _publish_bus(self):
+        """這一輪的新事件寫進匯流（fail-open：錯誤記在 sources["bus"]，下一輪不重送——dedup 保證重送也無害，
+        但 seen 已經記下，這裡寫不進去的那幾則會缺；缺口靠 tracking 的快照補查，見設計文件〈reconcile〉）。"""
+        batch, self._bus_batch = self._bus_batch, []
+        if not self.bus_path or not batch:
+            return
+        written, err = tbus.publish(batch, self.now(), path=self.bus_path)
+        old = self.sources.get("bus") or {}
+        self.sources["bus"] = {"path": self.bus_path, "at": self.now(), "written": int(old.get("written") or 0) + written,
+                               "error": err, **({"error_at": self.now()} if err else {})}
+
+    def _notify_orchestrator(self):
+        """config notify_orchestrator（預設關）：事件匯流的新留言 → 現任 orchestrator 一行指標。
+        預設關是因為 tracking 的硬規則 ②「完全不碰 Claude」是 Leon 定的；打開要他同意。"""
+        deliver = self.p.get("notify")
+        if not self.config.get("notify_orchestrator") or not self.bus_path or not callable(deliver):
+            return
+        sent, err = tbus.notify_round(deliver, path=self.bus_path)
+        old = self.sources.get("bus") or {}
+        self.sources["bus"] = {**old, "notified": int(old.get("notified") or 0) + sent,
+                               **({"notify_error": err, "notify_error_at": self.now()} if err else {"notify_error": ""})}
 
     def _apply_lifecycle(self, targets, polled):
         """只由通知帶進來的目標：關閉後收尾一輪再停追（tracking_notify.lifecycle）。"""

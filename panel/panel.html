@@ -1526,6 +1526,7 @@ PanelRestore.init({token: TOKEN, onDone: () => tick()});  // 全部復原：js/r
 PanelCloseSweep.init({token: TOKEN, onDone: () => tick()});  // 結案盤點：js/close-sweep.js
 // 未結案清單（A-2）：每列的動作都接到面板既有的動作，不新增寫入。
 PanelOpenItems.init({
+  token: TOKEN,
   openCat: k => openDetail(k),
   openDecision: id => { setView('decisions'); PanelDecisions.select(id); },
   openCloseSweep: () => PanelCloseSweep.open(),

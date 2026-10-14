@@ -458,13 +458,16 @@ class ClickUpTest(unittest.TestCase):
         self.assertTrue(self.h.tracker.events[0]["read"])
 
     def test_shallow_call_count(self):
+        # 第一輪先抓指派清單（tracking_bus「追蹤集補洞」：/user＋/team，假 ClickUp 沒有 /team → fail-open，不再往下），
+        # 之後 30 分鐘內不重抓；其餘是原本的深抓：/user（認自己）＋ task ＋ comment ＋ 1 個串。
         self.h.round()
-        n0 = len(FakeClickUp.instances[-1].meter)
+        first = [m["path"] for m in FakeClickUp.instances[-1].meter]
+        self.assertEqual(first[:2], ["/user", "/team"], "指派清單在最前面、抓不到就停")
+        self.assertEqual(len(first[2:]), 4, "第一輪（深抓）：/user + task + comment + 1 個串")
         self.h.round()
         paths = [m["path"] for m in FakeClickUp.instances[-1].meter]
         self.assertEqual(paths, [f"/task/{T}?include_subtasks=true", f"/task/{T}/comment"],
-                         "淺抓每張單 2 次呼叫")
-        self.assertEqual(n0, 4, "第一輪（深抓）：/user + task + comment + 1 個串")
+                         "淺抓每張單 2 次呼叫（指派清單 30 分鐘內不重抓）")
 
     def test_missing_token_is_loud(self):
         h = Harness(self, token="")

@@ -176,8 +176,9 @@ class Tracker(Actions, WatchMixin):
 
     _urgent = staticmethod(urgent)
 
-    def __init__(self, store_dir, providers, clients=None, sleeper=None, token_dir=None, clock=None):
+    def __init__(self, store_dir, providers, clients=None, sleeper=None, token_dir=None, clock=None, bus_path=None):
         self.dir = store_dir
+        self.bus_path = bus_path              # 事件匯流（tracking_bus.py）；None＝不寫（單元測試直接建 Tracker 時）
         self.token_dir = token_dir or user_dir()
         self.p = providers
         self.c = clients or {"clickup": src.ClickUpREST, "github": src.GitHubGh}
@@ -197,6 +198,8 @@ class Tracker(Actions, WatchMixin):
         self.last_round, self.selfids, self.selfcheck = pick("last_round"), pick("self"), pick("selfcheck")
         self.selfcheck.pop("running", None)          # 重啟前沒跑完的自檢不會再回來
         self.notif = pick("notifications")            # GitHub 通知來源的狀態（見 tracking_notify.py）
+        self.assigned = pick("assigned")              # 指派給 Leon 的 ClickUp 單（見 tracking_bus.py「追蹤集補洞」）
+        self._bus_batch = []
         self._polled_ok = []
         ev = _read_json(self._path("events.json"), {})
         self.events = [e for e in ev.get("events", []) if isinstance(e, dict)]
@@ -214,7 +217,7 @@ class Tracker(Actions, WatchMixin):
     def _save_state(self):
         _write_json(self._path("state.json"), {
             "targets": self.targets, "sources": self.sources, "last_round": self.last_round,
-            "self": self.selfids, "selfcheck": self.selfcheck, "notifications": self.notif})
+            "self": self.selfids, "selfcheck": self.selfcheck, "notifications": self.notif, "assigned": self.assigned})
 
     def _save_events(self):
         _write_json(self._path("events.json"), {"events": self.events, "seen": self.seen})
@@ -260,13 +263,17 @@ class Tracker(Actions, WatchMixin):
                 self._finish_round(started, 0, f"綁定來源讀取失敗：{type(exc).__name__}: {exc}")
                 return 0
             clients = self._clients()
+            self._bus_batch = []
             fresh = self._notify_round()              # 先找出通知帶進來的新目標，再跟綁定、釘選合併
+            self._assigned_round(clients[0])          # 指派給你的 ClickUp 單（30 分鐘更新一次清單）
             b = self._merge_watch(b)
             with self._lock:
                 self.bindings = b
             fresh += self._poll_targets(b, clients)
             self._apply_lifecycle(b["targets"], set(self._polled_ok))
             self._link_tasks()                        # 動態 ↔ 任務：新舊事件都補掛（只改關聯欄位）
+            self._publish_bus()
+            self._notify_orchestrator()
             self._finish_round(started, fresh, "")
             return fresh
         finally:
@@ -432,6 +439,7 @@ class Tracker(Actions, WatchMixin):
                 continue
             self._seen_set.add(key)
             self.seen.append(key)
+            self._bus_batch.append(e)                 # 自己的也送：投影要知道「你回過了」
             is_self = bool(e.get("self"))
             self.events.insert(0, {**e, "cats": list(cats), "at": self.now(), "read": is_self,
                                    **({"via": list(via)} if via else {}),
@@ -568,7 +576,7 @@ class Tracker(Actions, WatchMixin):
 _tracker = None
 
 
-def start(cats, board, agents, repo_root=""):
+def start(cats, board, agents, repo_root="", decisions=None, notify=None):
     """panel.py 啟動時呼叫一次。回 Tracker（也存在模組層給 snapshot／handle_post 用）。"""
     global _tracker
     if not repo_root:
@@ -585,8 +593,10 @@ def start(cats, board, agents, repo_root=""):
         return slug["v"]
 
     providers = {"cats": cats, "board": board, "agents": agents,
-                 "intents": tracking_bind.read_intents, "repo": repo}
-    _tracker = Tracker(default_dir(), providers)
+                 "intents": tracking_bind.read_intents, "repo": repo, "decisions": decisions, "notify": notify}
+    import tracking_bus                        # 事件匯流（第一期：ClickUp／GitHub 事件寫進 ~/.claude/event-bus.sqlite3）
+    bus_path = tracking_bus.bus.db_path() if tracking_bus.bus else None
+    _tracker = Tracker(default_dir(), providers, bus_path=bus_path)
     threading.Thread(target=_tracker.loop, daemon=True, name="tracking").start()
     import progress                            # 任務進度：同一個開關與單一寫者鎖（見 progress.py）
     progress.start(_tracker, repo_root)

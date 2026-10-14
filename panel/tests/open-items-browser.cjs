@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const {spawn} = require('node:child_process');
+const {spawn, execFileSync} = require('node:child_process');
 const {chromium} = require(process.env.PANEL_PLAYWRIGHT || require('node:path').join(require('node:os').homedir(), '.cache', 'cat-cafe-panel', 'node', 'node_modules', 'playwright'));
 
 const ROOT = path.dirname(__dirname);
@@ -59,7 +59,8 @@ function startServer(){
     PANEL_NOTES_PATH: notesPath, PANEL_DECISIONS_PATH: path.join(tmp, 'd.json'), PANEL_TRACKING_DIR: path.join(tmp, 'tracking'),
     PANEL_ORCH_REGISTRY: path.join(tmp, 'reg'), PANEL_JOBS_DIR: path.join(tmp, 'jobs'), PANEL_VERIFY_DIR: path.join(tmp, 'verify'),
     PANEL_PROJECTS_DIR: path.join(tmp, 'projects'), PANEL_CLOSED_PATH: path.join(tmp, 'closed.json'),
-    PANEL_ORCH_SH: path.join(tmp, 'no-orch.sh')});
+    PANEL_ORCH_SH: path.join(tmp, 'no-orch.sh'),
+    ORCH_MAIL_DIR: path.join(tmp, 'orch-mail'), EVENT_BUS_DB: path.join(tmp, 'event-bus.sqlite3')});   // 寫入都在暫存
   const child = spawn('python3', [path.join(ROOT, 'panel.py')], {env, stdio: ['ignore', 'pipe', 'pipe']});
   let log = '';
   child.stdout.on('data', d => { log += d; });
@@ -145,8 +146,41 @@ async function run(browser){
     await p.close();
   }
 
+  await replyRow(browser, errors);
   check('沒有 JS 例外', errors.length === 0, errors);
   await page.close();
+}
+
+/* 「別人留言等你回」（事件匯流投影）：列出、開原單、按「已處理」→ 真的後端在暫存匯流寫一則 panel ack */
+async function replyRow(browser, errors){
+  const ENT = 'clickup:task/86eyuzf78';
+  const reply = {at: 1, counts: {you: 1, ci: 0, worker: 0, external: 0, reports_pending: 0}, gaps: [], items: [
+    {kind: 'reply', ref: 'CU-86eyuzf78', title: '新留言（Linus Yu）：第 4 點要確認' + XSS, owner: 'you', next: '回覆 Linus Yu（共 2 則）',
+     since: 1, age_s: 3600, severity: 'orange', url: 'https://app.clickup.com/t/86eyuzf78',
+     action: {kind: 'reply', url: 'https://app.clickup.com/t/86eyuzf78', entity: ENT, seq: 7}},
+    {kind: 'reply', ref: 'CU-bad', title: '壞的 entity', owner: 'you', next: 'x', since: 1, age_s: 1, severity: 'none', url: '',
+     action: {kind: 'reply', url: 'javascript:alert(1)', entity: '../etc', seq: 1}}]};
+  const p = await browser.newPage({viewport: {width: 1440, height: 1000}});
+  p.on('pageerror', e => errors.push(e.message));
+  await p.route('**/api/state', r => r.fulfill({json: {at: 'x', capacity: {}, groups: {counts: {}, hidden: [], missing: []}, liveness_error: '', cats: []}}));
+  let served = 0;
+  await p.route('**/api/open-items', r => { served++; return r.fulfill({json: reply}); });
+  await p.goto(origin + '/?view=open');
+  await p.waitForSelector('[data-oi-ack]', {timeout: 9000}).catch(() => null);
+  check('等你回：列出「回覆 Linus Yu」、開原單是外部連結', (await p.textContent('#oi-view')).includes('回覆 Linus Yu')
+    && await p.$('a[data-external][href="https://app.clickup.com/t/86eyuzf78"]') !== null);
+  check('負對照：entity／url 不合格的那列沒有按鈕、沒有 javascript: 連結',
+    await p.$$eval('[data-oi-ack]', b => b.length) === 1 && await p.$('a[href^="javascript"]') === null);
+  const before = served;
+  await p.click('[data-oi-ack="' + ENT + '"]');
+  await p.waitForTimeout(400);
+  const tail = execFileSync('python3', [path.join(ROOT, '..', 'orchestrator', 'event_bus.py'), 'tail'],
+    {env: Object.assign({}, process.env, {EVENT_BUS_DB: path.join(tmp, 'event-bus.sqlite3')}), encoding: 'utf8'});
+  const acks = tail.trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
+  check('已處理 → 暫存匯流多一則 panel ack（entity、dedup 帶 seq）', acks.length === 1 && acks[0].kind === 'ack'
+    && acks[0].entity === ENT && acks[0].dedup_key === 'panel:ack:' + ENT + ':7', acks);
+  check('按完重新讀清單', served > before);
+  await p.close();
 }
 
 (async () => {

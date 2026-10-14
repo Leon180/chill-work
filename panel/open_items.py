@@ -185,10 +185,24 @@ def sort_items(items):
                                         i["since"] if i["since"] is not None else float("inf")))
 
 
-def build(now, state=None, decisions=None, progress=None, verify=None, thresholds=None):
+def from_replies(replies, now, thresholds=None):
+    """別人在追蹤中的 ClickUp 單上留言、你還沒回（tracking_bus.pending_replies）→ 卡在你。"""
+    out = []
+    for r in replies or []:
+        ticket = r["entity"].split("/", 1)[-1]
+        more = f"（共 {r['count']} 則）" if r.get("count", 1) > 1 else ""
+        out.append(_item("reply", f"CU-{ticket}", r.get("summary") or "新留言", "you",
+                         f"回覆 {r.get('actor') or '對方'}{more}", r.get("ts"), now, url=r.get("url", ""),
+                         action={"kind": "reply", "url": r.get("url", ""), "entity": r["entity"], "seq": r["seq"]},
+                         thresholds=thresholds))
+    return out
+
+
+def build(now, state=None, decisions=None, progress=None, verify=None, thresholds=None, replies=None):
     """/api/open-items 的本體。回 {at, counts{owner: n}, items[...]}。"""
     state = state or {}
     items = (from_decisions(decisions, now, thresholds)
+             + from_replies(replies, now, thresholds)
              + from_cats(state.get("cats"), (state.get("groups") or {}).get("hidden"), verify, now, thresholds)
              + from_progress(progress, now, thresholds))
     items = sort_items(items)

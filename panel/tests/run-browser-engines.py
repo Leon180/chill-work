@@ -225,6 +225,7 @@ def main():
                     # 2026-10-14：面板讀決策時會把 .md 連結放進指標倉、標報告狀態（寫入）。共用的這份面板
                     # 沒隔離時，真的寫進了 ~/.claude/orch-mail。指標倉與決策檔一律放暫存。
                     ORCH_MAIL_DIR=os.path.join(tmp, "orch-mail"),
+                    EVENT_BUS_DB=os.path.join(tmp, "event-bus.sqlite3"),
                     PANEL_DECISIONS_PATH=os.path.join(tmp, "decisions.json"))
     srv_env = dict(env_base, PANEL_PORT=str(port), PANEL_HEADLESS="1",
                    PANEL_ORCH_SH=os.path.join(tmp, "no-orch.sh"))

@@ -21,11 +21,13 @@
   var SESSION_RE = /^[0-9a-f]{8}$/;
   var DECISION_RE = /^[0-9a-f]{12}$/;
   var URL_RE = /^https?:\/\//;
+  var ENTITY_RE = /^clickup:task\/[0-9a-z]{6,20}$/;
   var OWNER = {you: '卡在你', ci: 'CI／部署', worker: 'worker', external: '外部'};
   var OWNER_ORDER = ['you', 'ci', 'worker', 'external'];
 
   var DATA = {items: [], counts: {}, gaps: []};
   var LOAD_ERR = '';
+  var ACK_ERR = '';           // 「已處理」失敗：下一次 load 顯示一次
   var ONLY_YOU = false;
   var ONLY_REPORT = false;    // 只看有報告的未回覆決策（決策＋報告一起看，Leon 2026-10-14）
   var CATS = {};              // session id(8) → /api/state 的那一列（panel.html 每次重畫時餵進來）
@@ -76,6 +78,11 @@
     var a = item.action || {};
     if (a.kind === 'session' && SESSION_RE.test(String(a.id || '').slice(0, 8))) {
       return '<button type="button" data-oi-session="' + esc(String(a.id).slice(0, 8)) + '">開啟</button>';
+    }
+    if (a.kind === 'reply' && ENTITY_RE.test(String(a.entity || '')) && Number.isInteger(a.seq) && a.seq > 0) {
+      // 別人在 ClickUp 留言、你還沒回：開原單；「已處理」＝不用回（寫一則面板 ack，不碰 ClickUp）
+      return (URL_RE.test(String(a.url || '')) ? '<a href="' + esc(a.url) + '" target="_blank" rel="noopener noreferrer" data-external>開啟</a> ' : '')
+        + '<button type="button" data-oi-ack="' + esc(a.entity) + '" data-oi-seq="' + a.seq + '">已處理</button>';
     }
     if (a.kind === 'decision' && DECISION_RE.test(String(a.id || ''))) {
       return '<button type="button" data-oi-decision="' + esc(a.id) + '">回覆</button>';
@@ -137,7 +144,8 @@
         LOAD_ERR = '讀不到未結案清單：HTTP ' + r.status + (r.status === 404 ? '（面板後端可能還沒重啟到新版）' : '');
       } else {
         DATA = {items: Array.isArray(j.items) ? j.items : [], counts: j.counts || {}, gaps: Array.isArray(j.gaps) ? j.gaps : []};
-        LOAD_ERR = '';
+        LOAD_ERR = (ACK_ERR ? ACK_ERR + '；' : '') + (j.replies_error ? '「別人留言等你回」讀不到：' + j.replies_error : '');
+        ACK_ERR = '';
       }
     } catch (e) {
       LOAD_ERR = '讀不到未結案清單：' + e.message;
@@ -156,6 +164,22 @@
     var d = t.closest('[data-oi-decision]');
     if (d && typeof OPTS.openDecision === 'function') { OPTS.openDecision(d.dataset.oiDecision); return; }
     if (t.closest('[data-oi-sweep]') && typeof OPTS.openCloseSweep === 'function') OPTS.openCloseSweep();
+    var ack = t.closest('[data-oi-ack]');
+    if (ack) acknowledge(ack.dataset.oiAck, Number(ack.dataset.oiSeq));
+  }
+
+  async function acknowledge(entity, seq) {
+    if (!ENTITY_RE.test(entity) || !(seq > 0)) return;
+    try {
+      var r = await fetch('/api/open-items/ack', {method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-Panel-Token': OPTS.token || ''},
+        body: JSON.stringify({entity: entity, seq: seq})});
+      var j = await r.json().catch(function () { return {}; });
+      ACK_ERR = r.ok ? '' : '標不了已處理：' + (j.message || j.error || 'HTTP ' + r.status);
+    } catch (e) {
+      ACK_ERR = '標不了已處理：' + e.message;
+    }
+    load();
   }
 
   function onChange(e) {

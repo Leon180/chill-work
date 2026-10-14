@@ -1,19 +1,39 @@
 #!/bin/bash
-# deliver-inbox.sh 的正反案例。用假的 session id 與暫時的 jobs 目錄，不碰真的 job。
-H="$HOME/.claude/hooks/deliver-inbox.sh"
+# deliver-inbox.sh 的正反案例。
+# 隔離：測的是**本 repo 這份**（不是 ~/.claude/hooks 的 live 那份），HOME 與指標倉都指到暫存目錄。
+# （2026-10-14 以前這支測的是 $HOME/.claude/hooks/deliver-inbox.sh、寫進真的 ~/.claude/jobs——測到的是 live，不是 repo。）
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+H="$HERE/deliver-inbox.sh"
+MAIL_PY="$HERE/../orchestrator/orch_mail.py"
+TMPHOME="$(mktemp -d)"
+ERR="$TMPHOME/err.txt"
 SID="deadbeef-0000-0000-0000-000000000000"
-BOX="$HOME/.claude/jobs/${SID:0:8}/inbox"
+BOX="$TMPHOME/.claude/jobs/${SID:0:8}/inbox"
+STORE="$TMPHOME/.claude/orch-mail"
 pass=0; fail=0
 
-check() {  # check <期望exit> <說明>
+run_hook() {  # [ORCH_MAIL_PY 值]
+  printf '{"session_id":"%s","hook_event_name":"Stop"}' "$SID" \
+    | HOME="$TMPHOME" ORCH_MAIL_DIR="$STORE" ORCH_MAIL_PY="${1-$MAIL_PY}" bash "$H" >/dev/null 2>"$ERR"
+}
+
+check() {  # check <期望exit> <說明> [ORCH_MAIL_PY 值]
   local want="$1" desc="$2" got
-  printf '{"session_id":"%s","hook_event_name":"Stop"}' "$SID" | bash "$H" >/dev/null 2>/tmp/inbox-err.txt
+  run_hook "${3-$MAIL_PY}"
   got=$?
   if [ "$got" = "$want" ]; then echo "  OK   exit=$got  $desc"; pass=$((pass+1))
   else echo "  BAD  exit=$got 期望 $want  $desc"; fail=$((fail+1)); fi
 }
 
-rm -rf "$HOME/.claude/jobs/${SID:0:8}"
+ok() {  # ok <條件指令…> -- <說明>
+  local desc="${*: -1}"; set -- "${@:1:$#-2}"
+  if "$@"; then echo "  OK   $desc"; pass=$((pass+1)); else echo "  BAD  $desc"; fail=$((fail+1)); fi
+}
+
+LONG_BODY() {
+  printf '# 給 worker 的長指示\n\n## TL;DR\n- 先做 b 再做 c\n\n## 細節\n'
+  for i in $(seq 1 60); do printf '第 %s 行說明，內容很長很長。\n' "$i"; done
+}
 
 echo "=== 反路：沒有 inbox 目錄 → 必須放行（exit 0）==="
 check 0 "沒有 inbox 目錄時不可以擋住 session 結束"
@@ -22,33 +42,62 @@ echo "=== 反路：inbox 存在但空的 → 必須放行 ==="
 mkdir -p "$BOX"
 check 0 "空 inbox 不可以擋"
 
-echo "=== 正路：有一則訊息 → 必須擋（exit 2）並把內容送到 stderr ==="
+echo "=== 正路：一行短訊息 → 擋（exit 2）並原樣投遞 ==="
 printf 'D1 = 150，照這個做。\n' > "$BOX/decision.md"
 check 2 "有訊息時要擋住並遞送"
-if grep -q 'D1 = 150' /tmp/inbox-err.txt; then
-  echo "  OK   訊息內容有出現在 stderr"; pass=$((pass+1))
-else
-  echo "  BAD  stderr 沒有訊息內容"; fail=$((fail+1)); fi
+ok grep -q 'D1 = 150' "$ERR" -- "短訊息原文出現在 stderr"
+ok test ! -d "$STORE" -- "短訊息不進指標倉"
 
 echo "=== 迴圈保護：同一則不可以送第二次 ==="
 check 0 "投遞過的訊息必須已搬進 .done，第二次要放行"
-n=$(ls "$BOX/.done" 2>/dev/null | wc -l | tr -d ' ')
-if [ "$n" = "1" ]; then echo "  OK   .done 有 1 則存證"; pass=$((pass+1))
-else echo "  BAD  .done 有 $n 則"; fail=$((fail+1)); fi
+ok test "$(ls "$BOX/.done" | wc -l | tr -d ' ')" = 1 -- ".done 有 1 則存證"
+
+echo "=== 長訊息 → 存進指標倉，只投遞一行指標 ==="
+LONG_BODY > "$BOX/20261014T031247Z-orchestrator.md"
+check 2 "長訊息要擋住並遞送"
+ok grep -q '^\[mail [0-9a-f]\{16\}\] fyi from orchestrator: 給 worker 的長指示 → ' "$ERR" -- "stderr 有指標行（kind／from／summary 正確）"
+ok bash -c "! grep -q '第 30 行說明' '$ERR'" -- "長內文沒有被投遞進 context"
+ok test "$(ls "$STORE"/*.md 2>/dev/null | wc -l | tr -d ' ')" = 1 -- "指標倉裡有 1 封"
+MID=$(grep -o '\[mail [0-9a-f]\{16\}\]' "$ERR" | head -1 | cut -c7-22)
+ok bash -c "ORCH_MAIL_DIR='$STORE' python3 '$MAIL_PY' get '$MID' --tldr | grep -q '先做 b 再做 c'" -- "get --tldr 取得回原文摘要"
+ok grep -q 'get <id> --tldr' "$ERR" -- "有一行讀法提示"
+
+echo "=== 決策檔（dec-*）→ kind=decision ==="
+LONG_BODY | sed 's/長指示/決策回覆/' > "$BOX/20261014T055012Z-dec-c5fadcab0582-panel.md"
+check 2 "決策要擋住並遞送"
+ok grep -q '^\[mail [0-9a-f]\{16\}\] decision from panel: ' "$ERR" -- "決策指標 kind=decision、from=panel"
+
+echo "=== 已經是指標行 → 原樣投遞，不再存一次 ==="
+printf '[mail 0123456789abcdef] report from c6332309: 已有指標 → /x/0123456789abcdef.md\n' > "$BOX/ptr.md"
+before=$(ls "$STORE"/*.md | wc -l | tr -d ' ')
+check 2 "指標行要擋住並遞送"
+ok grep -q '^\[mail 0123456789abcdef\] report from c6332309' "$ERR" -- "指標行原樣出現"
+ok test "$(ls "$STORE"/*.md | wc -l | tr -d ' ')" = "$before" -- "沒有多存一封"
+
+echo "=== fail-open：找不到 orch_mail.py → 退回整份投遞 ==="
+LONG_BODY > "$BOX/nomail.md"
+check 2 "仍要擋住並遞送" "/nonexistent/orch_mail.py"
+ok grep -q '第 30 行說明' "$ERR" -- "長內文整份投遞（沒有遺失）"
+ok bash -c "! grep -q 'get <id> --tldr' '$ERR'" -- "沒有指標倉時不印讀法提示"
+
+echo "=== fail-open：指標倉寫不進去 → 退回整份投遞 ==="
+LONG_BODY | sed 's/長指示/寫不進去/' > "$BOX/ro.md"
+chmod 500 "$STORE"
+check 2 "仍要擋住並遞送"
+chmod 700 "$STORE"
+ok grep -q '寫不進去' "$ERR" -- "內文整份投遞（沒有遺失）"
 
 echo "=== 多則訊息一次遞送 ==="
 printf 'A\n' > "$BOX/a.md"; printf 'B\n' > "$BOX/b.txt"
 check 2 "兩則一起擋"
-if grep -q 'a.md' /tmp/inbox-err.txt && grep -q 'b.txt' /tmp/inbox-err.txt; then
-  echo "  OK   兩則都出現在 stderr"; pass=$((pass+1))
-else echo "  BAD  有訊息漏送"; fail=$((fail+1)); fi
+ok bash -c "grep -q 'a.md' '$ERR' && grep -q 'b.txt' '$ERR'" -- "兩則都出現在 stderr"
 check 0 "兩則送完之後 inbox 空了，要放行"
 
 echo "=== 邊界：沒有 session_id → 放行，不可以炸 ==="
-if printf '{}' | bash "$H" >/dev/null 2>&1; then echo "  OK   exit=0"; pass=$((pass+1))
-else echo "  BAD  沒有 session_id 時不應該擋"; fail=$((fail+1)); fi
+ok bash -c "printf '{}' | HOME='$TMPHOME' bash '$H' >/dev/null 2>&1" -- "exit=0"
 
-rm -rf "$HOME/.claude/jobs/${SID:0:8}" /tmp/inbox-err.txt
+chmod -R u+w "$TMPHOME" 2>/dev/null
+rm -rf "$TMPHOME"
 echo
 echo "通過 $pass / 失敗 $fail"
 [ "$fail" = 0 ]

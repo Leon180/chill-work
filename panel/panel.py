@@ -1963,6 +1963,11 @@ def _bind_mail_store():
     except Exception as exc:  # noqa: BLE001 — 設定壞了不擋開機，但要說
         return None, f"讀不到實例 {current} 的 mail_dir（{type(exc).__name__}: {exc}），用舊的單一倉"
     os.environ["ORCH_MAIL_DIR"] = path
+    if not os.environ.get("EVENT_BUS_DB"):                 # 事件匯流同理（tracking 的「回覆 X」、task 事件）
+        try:
+            os.environ["EVENT_BUS_DB"] = panel_instance._module().get(current)["bus_path"]
+        except Exception:  # noqa: BLE001
+            pass
     return path, f"實例 {current}"
 
 

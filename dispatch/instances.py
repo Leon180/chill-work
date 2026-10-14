@@ -39,6 +39,8 @@ WORK_DEFAULTS = {
     # 指標倉（orch-mail）一個實例一個目錄（2026-10-14：共用一個倉時 personal 的報告跑進 work 的收件匣）。
     # work 沿用原路徑，舊的讀者不必改；其他實例加上名字，與 decisions_path 同一個形狀。
     "mail_dir": "~/.claude/orch-mail",
+    # 事件匯流（第 0／1a 期）同理：一個實例一個 DB，追蹤到的 ClickUp 留言、task 事件不跨實例。
+    "bus_path": "~/.claude/event-bus.sqlite3",
     "panel_port": 8787,
     "term_port": 8788,
     "user_dir": "~/.cat-cafe-panel",
@@ -50,7 +52,7 @@ WORK_DEFAULTS = {
     "panel_label": "com.leon.cat-panel.work",
 }
 _REQUIRED = ("name", "registry", "decisions_path", "panel_port", "term_port", "user_dir", "root_cwd")
-_PATH_KEYS = ("registry", "decisions_path", "mail_dir", "user_dir", "worlds_dir", "root_cwd")
+_PATH_KEYS = ("registry", "decisions_path", "mail_dir", "bus_path", "user_dir", "worlds_dir", "root_cwd")
 # 歸不到任何實例的信（寄件者不是 session、session 沒標記也不在任何登記檔）放這裡，等 Leon 看——**不猜**。
 UNASSIGNED_MAIL_DIR = "~/.claude/orch-mail-unassigned"
 
@@ -80,6 +82,7 @@ def defaults_for(name):
         "registry": f"~/.claude/dispatch-orchestrators-{name}",
         "decisions_path": f"~/.claude/panel-decisions-{name}.json",
         "mail_dir": f"~/.claude/orch-mail-{name}",
+        "bus_path": f"~/.claude/event-bus-{name}.sqlite3",
         "user_dir": f"~/.cat-cafe-panel-{name}",
         "worlds_dir": WORK_DEFAULTS["worlds_dir"],
         "max_workers": None,
@@ -113,7 +116,7 @@ def _validate_one(raw):
 
 
 def _check_unique(specs):
-    for key in ("name", "registry", "decisions_path", "mail_dir", "user_dir"):
+    for key in ("name", "registry", "decisions_path", "mail_dir", "bus_path", "user_dir"):
         seen = [s[key] for s in specs]
         dup = {v for v in seen if seen.count(v) > 1}
         if dup:

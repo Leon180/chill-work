@@ -30,9 +30,11 @@ def _config(t):
     dirs = {"work": os.path.join(t, "mail-work"), "personal": os.path.join(t, "mail-personal")}
     cfg = {"instances": [
         {"name": "work", "registry": os.path.join(t, "reg-work"), "decisions_path": os.path.join(t, "d-work.json"),
-         "mail_dir": dirs["work"], "user_dir": os.path.join(t, "u-work"), "root_cwd": t, "panel_port": 18787, "term_port": 18788},
+         "mail_dir": dirs["work"], "bus_path": os.path.join(t, "bus-work.sqlite3"),
+         "user_dir": os.path.join(t, "u-work"), "root_cwd": t, "panel_port": 18787, "term_port": 18788},
         {"name": "personal", "registry": os.path.join(t, "reg-personal"), "decisions_path": os.path.join(t, "d-p.json"),
-         "mail_dir": dirs["personal"], "user_dir": os.path.join(t, "u-p"), "root_cwd": t, "panel_port": 18790,
+         "mail_dir": dirs["personal"], "bus_path": os.path.join(t, "bus-personal.sqlite3"),
+         "user_dir": os.path.join(t, "u-p"), "root_cwd": t, "panel_port": 18790,
          "term_port": 18791}]}
     with open(os.path.join(t, "instances.json"), "w") as handle:
         json.dump(cfg, handle)
@@ -84,6 +86,14 @@ class InstanceIsolationTest(unittest.TestCase):
         self.assertEqual(panel.panel_mail.link_for(d), (None, ""))
         d_work = {**d, "session": WORK_W}
         self.assertEqual(panel.panel_mail.link_for(d_work)[0], self.work["id"])    # 對照：自己實例的照常連上
+
+    def test_event_bus_bound_per_instance(self):
+        """事件匯流同理：personal 面板的「回覆 X」／task 事件不寫進 work 的 DB。"""
+        for name in ("work", "personal"):
+            os.environ.pop("EVENT_BUS_DB", None)
+            self.as_panel(name)
+            self.assertEqual(os.environ["EVENT_BUS_DB"], os.path.join(self.t, f"bus-{name}.sqlite3"))
+            self.assertEqual(panel.tracking_bus.bus.db_path(), os.environ["EVENT_BUS_DB"])
 
     def test_explicit_env_wins(self):
         os.environ["ORCH_MAIL_DIR"] = os.path.join(self.t, "explicit")

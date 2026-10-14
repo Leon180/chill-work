@@ -85,7 +85,21 @@ class Conflict(BusError):
 
 
 def db_path():
-    return os.path.expanduser(os.environ.get("EVENT_BUS_DB") or "~/.claude/event-bus.sqlite3")
+    """EVENT_BUS_DB → 呼叫者的實例（instances.py 的 bus_path；2026-10-14 實例隔離）→ 舊的單一 DB。"""
+    if os.environ.get("EVENT_BUS_DB"):
+        return os.path.expanduser(os.environ["EVENT_BUS_DB"])
+    here = os.path.dirname(os.path.abspath(__file__))
+    for cand in (os.environ.get("ORCH_INSTANCES_LIB"), os.path.join(here, os.pardir, "dispatch"),
+                 os.path.expanduser("~/.claude/skills/dispatch")):
+        if cand and os.path.exists(os.path.join(cand, "instances.py")):
+            if cand not in sys.path:
+                sys.path.insert(0, cand)
+            try:
+                import instances
+                return instances.get(instances.current())["bus_path"]
+            except Exception:  # noqa: BLE001 — 設定壞了：退回單一 DB，不擋寫入
+                break
+    return os.path.expanduser("~/.claude/event-bus.sqlite3")
 
 
 def connect(path=None):

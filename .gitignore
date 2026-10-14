@@ -43,6 +43,9 @@ orchestrator/graft/
 dispatch/fixtures/board-*.json
 **/com.leon.*.plist
 panel/*.out
+# Swift 建置產物（pets/ChillPets）
+pets/ChillPets/.build/
+pets/ChillPets/.swiftpm/
 # install.sh 渲染的 askguard hook 片段（含本機絕對路徑）
 orchestrator/*.hook.json
 

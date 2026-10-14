@@ -13,7 +13,11 @@ python3 radar.py --llm anthropic               # 正式（每週排程）
 python3 test_radar.py                          # 全用 fixtures/，不連網
 ```
 
-- 金鑰：`ANTHROPIC_API_KEY`，排程時由 `RADAR_ENV_FILE`（預設 `~/.config/tech-radar/env`）提供，不進 repo。
+- 模型：排程預設 `--llm claude-cli`（`claude -p` headless，沿用 Claude Code 登入，**不需要金鑰**）。
+  找 claude：`RADAR_CLAUDE_BIN` → PATH → `~/.local/bin/claude`。子行程會拿掉 `ANTHROPIC_API_KEY`（-p 模式有 key 會優先走 API 計費）。
+  隔離：`--tools ""`、`--disallowedTools mcp__*`、`--strict-mcp-config`、`--setting-sources project,local`、`--max-turns 1`、
+  `--no-session-persistence`，在空暫存目錄跑。不用 `--bare`（它不讀 OAuth 登入）。
+- 切回 API：`RADAR_LLM=anthropic`，金鑰由 `RADAR_ENV_FILE`（預設 `~/.config/tech-radar/env`，600）提供，不進 repo。
 - 排程：`install-radar.sh` 依 `com.leon.tech-radar.plist.template` 產 launchd plist（只寫檔，載入由人做）。
 - 候選提案輸出到 `RADAR_PROPOSALS_DIR`（預設沿用安裝位置 `~/lab/orch-tools/…/proposals`）。
 - 試跑產物（`trial/`、`out/`）屬執行紀錄，不進 repo。

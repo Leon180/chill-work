@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """技術雷達一輪：抓 → diff → 痛點 → 粗篩 → 初篩 → 深入 → 候選＋週報。
 
-  python3 radar.py --llm anthropic                       # 正式（每週排程用）
+  python3 radar.py --llm claude-cli                      # 正式（每週排程用；claude -p headless）
+  python3 radar.py --llm anthropic                       # Messages API（需 ANTHROPIC_API_KEY）
   python3 radar.py --llm none --dry-run                  # 只抓與比對，不呼叫模型、不寫狀態
   python3 radar.py --llm file --judgments j.json         # 用預先寫好的判讀（測試、試跑）
   python3 radar.py --llm anthropic --emit-proposals ~/lab/orch-tools/eval/proposals
@@ -151,7 +152,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--config", default=str(HERE / "sources.json"))
     parser.add_argument("--state-dir", default=str(HERE / "state"))
     parser.add_argument("--out-dir", default=str(HERE / "out"))
-    parser.add_argument("--llm", choices=["anthropic", "file", "none"], default="none")
+    parser.add_argument("--llm", choices=["claude-cli", "anthropic", "file", "none"], default="none")
     parser.add_argument("--judgments", default="")
     parser.add_argument("--dry-run", action="store_true", help="不寫狀態、不 emit；報告照寫")
     parser.add_argument("--emit-proposals", default="", help="把候選寫進這個 proposals 目錄（source: radar）")

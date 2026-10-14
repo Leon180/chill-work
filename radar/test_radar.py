@@ -239,6 +239,57 @@ class ScreenTests(unittest.TestCase):
                 llm.make_backend("anthropic")
 
 
+class FakeProc:
+    def __init__(self, stdout="", returncode=0, stderr=""):
+        self.stdout, self.returncode, self.stderr = stdout, returncode, stderr
+
+
+class ClaudeCLIBackendTests(unittest.TestCase):
+    """claude -p 後端：用假的 runner，不真的呼叫 CLI。"""
+
+    def backend(self, proc):
+        self.calls = []
+
+        def runner(argv, **kwargs):
+            self.calls.append((argv, kwargs))
+            return proc
+        return llm.ClaudeCLIBackend(runner=runner, binary="/fake/claude")
+
+    def ok(self, result='{"keep": true}'):
+        return FakeProc(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": result,
+                                    "usage": {"input_tokens": 5, "output_tokens": 3}, "total_cost_usd": 0.001}))
+
+    def test_argv_isolated_and_prompt_on_stdin(self):
+        backend = self.backend(self.ok())
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-should-not-leak"}):
+            self.assertEqual(backend.ask("screen", "claude-haiku-4-5", "SYS", "USER", 400, "k1"), {"keep": True})
+        argv, kwargs = self.calls[0]
+        self.assertEqual(argv[:8], ["/fake/claude", "-p", "--output-format", "json", "--model", "claude-haiku-4-5",
+                                    "--system-prompt", "SYS"])
+        for flag in ("--tools", "--disallowedTools", "--strict-mcp-config", "--setting-sources",
+                     "--max-turns", "--no-session-persistence"):
+            self.assertIn(flag, argv)
+        self.assertEqual(argv[argv.index("--tools") + 1], "")
+        self.assertNotIn("user", argv[argv.index("--setting-sources") + 1])
+        self.assertNotIn("--bare", argv)
+        self.assertEqual(kwargs["input"], "USER")
+        self.assertNotIn("ANTHROPIC_API_KEY", kwargs["env"])
+        self.assertFalse(os.path.exists(kwargs["cwd"]), "暫存 cwd 應已清掉")
+        self.assertEqual(backend.usage[0]["total_cost_usd"], 0.001)
+
+    def test_errors_raise_llm_error(self):
+        for proc in (FakeProc("", 1, "auth failed"), FakeProc("not json"),
+                     FakeProc(json.dumps({"is_error": True, "subtype": "error_max_turns"})),
+                     self.ok("no json in result")):
+            with self.subTest(stdout=proc.stdout[:40]), self.assertRaises(llm.LLMError):
+                self.backend(proc).ask("deep", "m", "s", "u", 10, "k")
+
+    def test_missing_binary_is_not_configured(self):
+        with mock.patch.dict(os.environ, {"RADAR_CLAUDE_BIN": "/nonexistent/claude"}):
+            with self.assertRaises(llm.LLMNotConfigured):
+                llm.make_backend("claude-cli")
+
+
 class EndToEndTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

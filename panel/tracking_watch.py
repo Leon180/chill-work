@@ -14,6 +14,8 @@
 其餘標「排隊中」下一輪再抓——排隊不是錯誤，不上紅字。優先序：session ＞ pinned ＞ notification，
 同級裡最久沒抓成功的先。
 """
+import os
+
 import tracking_bus as tbus
 import tracking_notify as notify
 import tracking_pins as pins_mod
@@ -163,11 +165,16 @@ class WatchMixin:
         self.sources["bus"] = {"path": self.bus_path, "at": self.now(), "written": int(old.get("written") or 0) + written,
                                "error": err, **({"error_at": self.now()} if err else {})}
 
+    def notify_enabled(self):
+        """config 的 notify_orchestrator，或行程環境變數 PANEL_TRACKING_NOTIFY=1（只對這一個面板行程生效，
+        不寫共用的 config.json——預覽面板 8799 試用時不影響 live 8787；Leon 決策 1b27a910f1c3）。"""
+        return bool(self.config.get("notify_orchestrator")) or os.environ.get("PANEL_TRACKING_NOTIFY") == "1"
+
     def _notify_orchestrator(self):
         """config notify_orchestrator（預設關）：事件匯流的新留言 → 現任 orchestrator 一行指標。
         預設關是因為 tracking 的硬規則 ②「完全不碰 Claude」是 Leon 定的；打開要他同意。"""
         deliver = self.p.get("notify")
-        if not self.config.get("notify_orchestrator") or not self.bus_path or not callable(deliver):
+        if not self.notify_enabled() or not self.bus_path or not callable(deliver):
             return
         sent, err = tbus.notify_round(deliver, path=self.bus_path)
         old = self.sources.get("bus") or {}

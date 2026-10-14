@@ -174,6 +174,15 @@ class TrackerRoundTest(unittest.TestCase):
         self.h.round()
         self.assertNotIn("bus", self.h.tracker.sources)
 
+    def test_notify_env_override_only_this_process(self):
+        from unittest import mock
+        self.assertFalse(self.h.tracker.notify_enabled())
+        with mock.patch.dict(os.environ, {"PANEL_TRACKING_NOTIFY": "1"}):
+            self.assertTrue(self.h.tracker.notify_enabled())
+            self.assertNotIn("notify_orchestrator", self.h.tracker.config)     # 共用 config 沒被改
+        with mock.patch.dict(os.environ, {"PANEL_TRACKING_NOTIFY": "0"}):
+            self.assertFalse(self.h.tracker.notify_enabled())
+
     def test_notify_off_by_default(self):
         sent = []
         self.h.tracker.p["notify"] = lambda text: (sent.append(text) or (True, "ok"))

@@ -115,3 +115,15 @@ v2 只 fork 它真的要改的東西（`config` / `projects` / `branch_rules` / 
 - 測試：`python3 -m unittest discover -s orchestrator -p test_askguard.py`（全離線）。
 - 安裝（**principal-only**）：`./install.sh` 渲染 `orchestrator/askguard.hook.json`（指令＝本機 realpath，gitignore），
   把它當成一個元素加進 `~/.claude/settings.json` 的 `hooks.Stop` 陣列。移除＝刪掉那一段。
+
+## ctxguard：orchestrator context 水位（Stop hook）
+
+取代 chill-guards mod 的 watermark（mod 只對熱載入它的 session 生效）。對**每個實例**（`orch-instances.json`，
+讀不到就只看 work）登記檔最後一支 orchestrator 生效：
+
+- 水位＝transcript 最後一則 assistant usage（input＋cache）÷ window（`CTXGUARD_WINDOW`；opus-5／fable-5 預設 1M）。
+- 50／60%：`systemMessage` 提醒各一次。≥70%：每 5 點一段，每段 `decision: block` 一次，要求寫交接文件
+  （work：`~/orchestrator-HANDOVER-YYYY-MM-DD.md`；其他實例：`~/orchestrator-HANDOVER-<實例>-YYYY-MM-DD.md`）。
+  交接文件 2 小時內更新過 → 只提醒。掉回 50% 以下記號歸零；`stop_hook_active` 放行；讀取失敗 fail-open。
+- 記號：`~/.claude/logs/ctxguard-state.json`；log：`~/.claude/logs/ctxguard.log`。
+- 測試：`python3 -m unittest discover -s orchestrator -p test_ctxguard.py`。安裝同 askguard（`ctxguard.hook.json`）。

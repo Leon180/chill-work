@@ -27,11 +27,12 @@ done
 # 3) 可執行權限
 chmod +x "$HERE/demo.sh" 2>/dev/null || true
 
-# 4) 渲染 askguard 的 Stop hook 片段（本機產物，gitignore；指令是 askguard.py 的 realpath）。
+# 4) 渲染 orchestrator Stop hook 片段（本機產物，gitignore；指令是各檔的 realpath）。
 #    只寫在 repo 裡，不動 ~/.claude/settings.json——要不要接由你決定。
-HOOK_OUT="$HERE/orchestrator/askguard.hook.json"
-python3 "$HERE/orchestrator/askguard.py" --print-hook > "$HOOK_OUT"
-echo "✓ 渲染 orchestrator/askguard.hook.json"
+for guard in askguard ctxguard; do
+  python3 "$HERE/orchestrator/$guard.py" --print-hook > "$HERE/orchestrator/$guard.hook.json"
+  echo "✓ 渲染 orchestrator/$guard.hook.json"
+done
 
 echo ""
 echo "完成。接下來："
@@ -43,4 +44,5 @@ echo "  · 把 skills/ 的 skill 接進 Claude Code：ln -s \$PWD/skills/<name> 
 echo "  · 把 hooks/ 的守門 hook 接進 Claude Code settings 的 hooks 區（見 hooks/ 內各檔）"
 echo "  · askguard（orchestrator 提問沒附決策 id 就擋）：把 orchestrator/askguard.hook.json 的內容"
 echo "    加進 ~/.claude/settings.json 的 hooks.Stop 陣列（見 orchestrator/README.md「askguard」）"
+echo "  · ctxguard（orchestrator context 50/60% 提醒、≥70% 擋下要求交接）：同上，用 orchestrator/ctxguard.hook.json"
 echo "  · 看真實艦隊：demo.sh 前先 export PANEL_SESSIONS_DIR=~/.claude/sessions 等"

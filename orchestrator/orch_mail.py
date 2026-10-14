@@ -17,6 +17,11 @@ Claude Code 本機 session 沒有內建「按需讀」。像 Go 的「用通訊�
   指標**永遠是一行**。
 - 內容一律標 `trust: untrusted-model-output`；`get` 把它包在 <orch-mail …> 裡當資料回傳。
 - fail-open：壞檔在 list 略過並報到 stderr；get 壞檔回 rc 2，不丟例外。
+- **一個實例一個倉**（2026-10-14：共用一個倉時 personal 的報告跑進 work 的收件匣）。目錄由 dispatch 的
+  instances.py 決定（work＝~/.claude/orch-mail，其他＝~/.claude/orch-mail-<名>，歸不到的＝~/.claude/orch-mail-unassigned）。
+  put 的去處：`ORCH_MAIL_DIR`（明示）→ `--instance` → 收件 session（`--recipient`）的實例 → 寄件 session 的實例 →
+  `ORCH_INSTANCE` → **待歸屬**（不猜）。list／ack／state 照呼叫者自己的實例；get <id> 會找遍各實例（拿到指標的人要讀得到）。
+  讀不到 instances.py 時退回單一倉（舊行為）並在 stderr 說明。
 - 生命週期（Leon 2026-10-14 核准；報告＝交付物與證據，不是回覆請求——要 Leon 回覆的一律是決策）：
   delivered（放進倉、指標已投遞，orchestrator 還沒處理；沒有狀態檔時的預設）→ relayed（已向 Leon 摘要、不需決策）
   ／attached（有決策引用；實際狀態跟著決策：open＝等 Leon 決定，answered／withdrawn＝結束）→ closed（處理完或過時）。
@@ -43,15 +48,105 @@ TRUST = "untrusted-model-output"
 STATES = ("delivered", "relayed", "attached", "closed")
 DECISION_RE = re.compile(r"^[0-9a-f]{12}$")
 FIELDS = ("id", "kind", "from", "to", "created_at", "expires_at", "description", "ref", "tldr",
-          "sha256", "bytes", "mimeType", "uri", "trust")
+          "sha256", "bytes", "mimeType", "uri", "trust", "instance")
+LEGACY_DIR = "~/.claude/orch-mail"
 
 
 class MailError(Exception):
     pass
 
 
+def _instances():
+    """dispatch 的 instances.py（實例定義的唯一來源）。找不到回 None——呼叫端退回單一倉。"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for cand in (os.environ.get("ORCH_INSTANCES_LIB"), os.path.join(here, os.pardir, "dispatch"),
+                 os.path.expanduser("~/.claude/skills/dispatch")):
+        if cand and os.path.exists(os.path.join(cand, "instances.py")):
+            if cand not in sys.path:
+                sys.path.insert(0, cand)
+            try:
+                import instances
+                return instances
+            except ImportError:
+                return None
+    return None
+
+
 def store_dir():
-    return os.path.expanduser(os.environ.get("ORCH_MAIL_DIR") or "~/.claude/orch-mail")
+    """呼叫者自己的倉：ORCH_MAIL_DIR → 呼叫者的實例（ORCH_INSTANCE／自己是哪個實例的 orchestrator）→ 舊的單一倉。"""
+    if os.environ.get("ORCH_MAIL_DIR"):
+        return os.path.expanduser(os.environ["ORCH_MAIL_DIR"])
+    inst = _instances()
+    if inst is not None:
+        try:
+            return inst.mail_dir(inst.current())
+        except Exception:  # noqa: BLE001 — 設定壞了：不擋讀寫，退回舊倉
+            pass
+    return os.path.expanduser(LEGACY_DIR)
+
+
+def resolve_instance(sender="", instance="", recipient=""):
+    """put 要放哪個實例。回 (實例名或 None, 依據)。None＝歸不到（放待歸屬）；"legacy"＝讀不到 instances.py。"""
+    inst = _instances()
+    if inst is None:
+        return "legacy", "讀不到 instances.py，退回單一倉"
+    specs = inst.load()
+    if instance:
+        inst.get(instance, specs)                       # 名字寫錯就失敗，不默默放錯
+        return instance, "明示 --instance"
+    for who, label in ((recipient, "收件 session"), (sender, "寄件 session")):
+        found = inst.instance_of_strict(who, specs) if who else None
+        if found:
+            return found, f"{label} {str(who)[:8]}"
+    explicit = (os.environ.get("ORCH_INSTANCE") or "").strip()
+    if explicit:
+        inst.get(explicit, specs)
+        return explicit, "ORCH_INSTANCE"
+    return None, "寄件者／收件者都歸不到實例"
+
+
+def put_root(sender="", instance="", recipient=""):
+    """回 (目錄, 實例名或 "")。"""
+    if os.environ.get("ORCH_MAIL_DIR"):
+        return os.path.expanduser(os.environ["ORCH_MAIL_DIR"]), (instance or "")
+    name, _why = resolve_instance(sender, instance, recipient)
+    if name == "legacy":
+        print("⚠️ orch-mail：讀不到 instances.py，放進舊的單一倉", file=sys.stderr)
+        return os.path.expanduser(LEGACY_DIR), ""
+    inst = _instances()
+    return inst.mail_dir(name), (name or "")
+
+
+def all_dirs():
+    """所有實例的倉＋待歸屬＋舊倉（去重、只列存在的）。get <id> 用。"""
+    dirs = [store_dir()]
+    if os.environ.get("ORCH_MAIL_DIR"):
+        return dirs
+    inst = _instances()
+    if inst is not None:
+        try:
+            dirs += [s["mail_dir"] for s in inst.load()] + [inst.mail_dir(None)]
+        except Exception:  # noqa: BLE001
+            dirs.append(os.path.expanduser(LEGACY_DIR))
+    else:
+        dirs.append(os.path.expanduser(LEGACY_DIR))        # work 的 mail_dir 就是舊倉；只有讀不到 instances.py 時才另外加
+    out = []
+    for d in dirs:
+        if d not in out and os.path.isdir(d):
+            out.append(d)
+    return out
+
+
+def locate(mid):
+    """這封信在哪個倉；找不到回 None。"""
+    for d in all_dirs():
+        if os.path.exists(mail_path(mid, d)):
+            return d
+    return None
+
+
+def _root_for(mid, root):
+    return root or locate(mid) or store_dir()
 
 
 def mail_path(mid, root=None):
@@ -153,13 +248,16 @@ def wrap(meta, text):
 
 
 # ── I/O ─────────────────────────────────────────────────────
-def put(body, kind, sender, to, summary, ref="", tldr=None, root=None, now=None, ttl_days=DEFAULT_TTL_DAYS):
-    """回 (meta, path, created)。同內容已存在 → created=False，原檔不動。"""
+def put(body, kind, sender, to, summary, ref="", tldr=None, root=None, now=None, ttl_days=DEFAULT_TTL_DAYS,
+        instance="", recipient=""):
+    """回 (meta, path, created)。同內容已存在 → created=False，原檔不動。root 沒給 → 依實例決定（put_root）。"""
     if kind not in KINDS:
         raise MailError(f"kind 要是 {KINDS} 之一：{kind!r}")
     if not body.strip():
         raise MailError("內文是空的")
-    root = root or store_dir()
+    inst_name = instance or ""
+    if not root:
+        root, inst_name = put_root(sender, instance, recipient)
     os.makedirs(root, exist_ok=True)
     mid = content_id(body)
     path = mail_path(mid, root)
@@ -172,7 +270,7 @@ def put(body, kind, sender, to, summary, ref="", tldr=None, root=None, now=None,
             "description": " ".join(summary.split())[:SUMMARY_MAX], "ref": ref,
             "tldr": [t[:300] for t in (tldr or extract_tldr(body))][:TLDR_MAX_LINES],
             "sha256": hashlib.sha256(body.encode("utf-8")).hexdigest(), "bytes": len(body.encode("utf-8")),
-            "mimeType": "text/markdown", "uri": f"file://{path}", "trust": TRUST}
+            "mimeType": "text/markdown", "uri": f"file://{path}", "trust": TRUST, "instance": inst_name}
     fd, tmp = tempfile.mkstemp(dir=root, prefix=".put-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -187,7 +285,7 @@ def put(body, kind, sender, to, summary, ref="", tldr=None, root=None, now=None,
 
 
 def read(mid, root=None):
-    path = mail_path(mid, root)
+    path = mail_path(mid, _root_for(mid, root))
     try:
         with open(path, encoding="utf-8") as handle:
             meta, body = parse(handle.read())
@@ -200,7 +298,7 @@ def read(mid, root=None):
 
 def ack_path(mid, who, root=None):
     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", who)[:64] or "anon"
-    return os.path.join(root or store_dir(), "acks", f"{mid}.{safe}")
+    return os.path.join(_root_for(mid, root), "acks", f"{mid}.{safe}")
 
 
 def ack(mid, who, root=None):
@@ -213,7 +311,7 @@ def ack(mid, who, root=None):
 
 
 def acked(mid, root=None):
-    adir = os.path.join(root or store_dir(), "acks")
+    adir = os.path.join(_root_for(mid, root), "acks")
     try:
         return any(name.startswith(f"{mid}.") for name in os.listdir(adir))
     except OSError:
@@ -222,7 +320,7 @@ def acked(mid, root=None):
 
 def state_path(mid, root=None):
     mail_path(mid, root)                                   # 驗 id
-    return os.path.join(root or store_dir(), "states", f"{mid}.jsonl")
+    return os.path.join(_root_for(mid, root), "states", f"{mid}.jsonl")
 
 
 def get_state(mid, root=None):
@@ -306,7 +404,8 @@ def gc(days, root=None, now=None):
 def _cmd_put(args):
     body = open(args.file, encoding="utf-8").read() if args.file else sys.stdin.read()
     tldr = [t for t in args.tldr.split("\n") if t.strip()] if args.tldr else None
-    meta, path, created = put(body, args.kind, args.sender, args.to, args.summary, args.ref, tldr)
+    meta, path, created = put(body, args.kind, args.sender, args.to, args.summary, args.ref, tldr,
+                              instance=args.instance or "", recipient=args.recipient or "")
     if args.json:
         print(json.dumps({**meta, "path": path, "created": created, "pointer": pointer_line(meta, path)}, ensure_ascii=False))
     else:
@@ -360,6 +459,8 @@ def _parser():
     p.add_argument("--tldr", help="多行用換行分隔；不給就從內文 TL;DR 段落或開頭抽")
     p.add_argument("--file")
     p.add_argument("--no-inline", action="store_true", help="小內容也只給指標")
+    p.add_argument("--instance", help="明示放進哪個實例的倉（名字寫錯就失敗）")
+    p.add_argument("--recipient", help="收件 session id：依收件者的實例決定放哪（deliver-inbox 用）")
     p.add_argument("--json", action="store_true")
     g = sub.add_parser("get")
     g.add_argument("id")

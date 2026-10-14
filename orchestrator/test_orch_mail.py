@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import orch_mail as om
 
@@ -217,6 +218,93 @@ class StateTest(unittest.TestCase):
         self.assertEqual(bad.returncode, 2)
         self.assertIn("--decision", bad.stderr)
         self.assertEqual(run("state", "ffffffffffffffff").returncode, 2)
+
+
+
+class InstanceTest(unittest.TestCase):
+    """一個實例一個倉（2026-10-14：personal 的報告出現在 work 的收件匣）。全部在暫存目錄：
+    實例設定、jobs 標記、登記檔、各實例的倉、待歸屬倉。"""
+
+    WORK, PERSONAL, ORCH_P, STRAY = "aaaa1111", "bbbb2222", "cccc3333", "dddd4444"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = os.path.realpath(self.tmp.name)                 # mail_path 回 realpath（/var → /private/var）
+        self.dirs = {"work": os.path.join(t, "mail-work"), "personal": os.path.join(t, "mail-personal"),
+                     None: os.path.join(t, "mail-unassigned")}
+        cfg = {"instances": [
+            {"name": "work", "registry": os.path.join(t, "reg-work"), "decisions_path": os.path.join(t, "d-work.json"),
+             "mail_dir": self.dirs["work"], "user_dir": os.path.join(t, "u-work"), "root_cwd": t,
+             "panel_port": 18787, "term_port": 18788},
+            {"name": "personal", "registry": os.path.join(t, "reg-personal"),
+             "decisions_path": os.path.join(t, "d-personal.json"), "mail_dir": self.dirs["personal"],
+             "user_dir": os.path.join(t, "u-personal"), "root_cwd": t, "panel_port": 18790, "term_port": 18791}]}
+        with open(os.path.join(t, "instances.json"), "w") as handle:
+            json.dump(cfg, handle)
+        with open(os.path.join(t, "reg-personal"), "w") as handle:
+            handle.write(self.ORCH_P + "\n")
+        for jid, name in ((self.WORK, "work"), (self.PERSONAL, "personal")):
+            os.makedirs(os.path.join(t, "jobs", jid))
+            with open(os.path.join(t, "jobs", jid, "orch-instance"), "w") as handle:
+                handle.write(name + "\n")
+        env = {"ORCH_INSTANCES_FILE": os.path.join(t, "instances.json"), "ORCH_JOBS_DIR": os.path.join(t, "jobs"),
+               "ORCH_MAIL_UNASSIGNED_DIR": self.dirs[None], "ORCH_INSTANCES_LIB": os.path.join(HERE, os.pardir, "dispatch")}
+        self.env = mock.patch.dict(os.environ, env)
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        for key in ("ORCH_MAIL_DIR", "ORCH_INSTANCE", "CLAUDE_JOB_DIR"):
+            os.environ.pop(key, None)
+
+    def put(self, body, sender, **kw):
+        return om.put(body, "report", sender, "orch", "s", **kw)
+
+    def test_sender_session_decides_store(self):
+        meta, path, _ = self.put("work 的報告\n", self.WORK)
+        self.assertEqual((os.path.dirname(path), meta["instance"]), (self.dirs["work"], "work"))
+        meta, path, _ = self.put("personal 的報告\n", self.PERSONAL)
+        self.assertEqual((os.path.dirname(path), meta["instance"]), (self.dirs["personal"], "personal"))
+        meta, path, _ = self.put("personal 的 orchestrator 寫的\n", self.ORCH_P)          # 登記檔
+        self.assertEqual(os.path.dirname(path), self.dirs["personal"])
+
+    def test_unknown_goes_to_holding_never_guessed(self):
+        for sender in ("hwmon", "panel", self.STRAY):                                     # 非 session／沒標記的 session
+            meta, path, _ = self.put(f"{sender} 寫的\n", sender)
+            self.assertEqual((os.path.dirname(path), meta["instance"]), (self.dirs[None], ""), sender)
+
+    def test_explicit_and_recipient(self):
+        _, path, _ = self.put("明示\n", "hwmon", instance="personal")
+        self.assertEqual(os.path.dirname(path), self.dirs["personal"])
+        _, path, _ = self.put("投給 personal 的 worker\n", "orchestrator", recipient=self.PERSONAL)
+        self.assertEqual(os.path.dirname(path), self.dirs["personal"])
+        with self.assertRaises(Exception):
+            self.put("名字寫錯\n", "x", instance="nope")
+
+    def test_listing_is_per_instance_get_finds_across(self):
+        mw, _, _ = self.put("給 work\n", self.WORK)
+        mp, _, _ = self.put("給 personal\n", self.PERSONAL)
+        os.environ["ORCH_INSTANCE"] = "work"                                              # 讀者＝work
+        ids = [m["id"] for m, _ in om.listing()]
+        self.assertIn(mw["id"], ids)
+        self.assertNotIn(mp["id"], ids)                                                    # 隔離
+        self.assertEqual(om.read(mp["id"])[0]["id"], mp["id"])                            # 拿到指標仍讀得到
+        om.set_state(mp["id"], "relayed", "x")
+        self.assertTrue(os.path.exists(os.path.join(self.dirs["personal"], "states", f"{mp['id']}.jsonl")))
+        os.environ["ORCH_INSTANCE"] = "personal"
+        self.assertEqual([m["id"] for m, _ in om.listing()], [mp["id"]])
+
+    def test_orch_mail_dir_still_wins(self):
+        os.environ["ORCH_MAIL_DIR"] = os.path.join(os.path.realpath(self.tmp.name), "explicit")
+        _, path, _ = self.put("明示倉\n", self.PERSONAL)
+        self.assertEqual(os.path.dirname(path), os.environ["ORCH_MAIL_DIR"])
+
+    def test_cli_recipient_flag(self):
+        env = dict(os.environ)
+        got = subprocess.run([sys.executable, os.path.join(HERE, "orch_mail.py"), "put", "--kind", "fyi", "--from", "panel",
+                              "--to", "x", "--summary", "s", "--recipient", self.PERSONAL, "--json"],
+                             input="長訊息\n第二行\n", capture_output=True, text=True, env=env, timeout=30)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertTrue(json.loads(got.stdout)["path"].startswith(self.dirs["personal"]))
 
 
 if __name__ == "__main__":

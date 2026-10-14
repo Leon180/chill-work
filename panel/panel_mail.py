@@ -334,14 +334,19 @@ def listing():
     _require()
     errors = []
     rows = []
+    hardware = 0
     for meta, _path in om.listing(errors=errors):
         if meta.get("kind") == "review":
+            continue
+        if meta.get("from") == "hwmon":                 # 硬體警示不是報告：不進報告清單，只計數（Leon 2026-10-14）
+            hardware += 1
             continue
         state = om.get_state(meta["id"])
         rows.append({k: meta.get(k) for k in ("id", "kind", "from", "to", "created_at", "description", "ref", "tldr", "bytes")}
                     | {"acked": om.acked(meta["id"]), "reviews": len(reviews_for(meta["id"])),
                        "state": state["state"], "state_decision": state["decision"]})
-    return {"mails": rows, "errors": errors[:20], "store": om.store_dir().replace(os.path.expanduser("~"), "~", 1)}
+    return {"mails": rows, "errors": errors[:20], "hardware": hardware,
+            "store": om.store_dir().replace(os.path.expanduser("~"), "~", 1)}
 
 
 def read(mid):

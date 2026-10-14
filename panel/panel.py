@@ -1950,8 +1950,25 @@ def _term_process_live(sid):
     return verdict is True
 
 
+def _bind_mail_store():
+    """這個面板讀寫的指標倉＝本實例的倉（2026-10-14：共用一個倉時 personal 的報告出現在 work 的收件匣）。
+    ORCH_MAIL_DIR 明示了就照用；沒有實例設定（name() 回 None）就維持舊的單一倉。回 (目錄, 說明)。"""
+    if os.environ.get("ORCH_MAIL_DIR"):
+        return os.environ["ORCH_MAIL_DIR"], "ORCH_MAIL_DIR"
+    current = panel_instance.name()
+    if current is None:
+        return None, "沒有實例設定，用舊的單一倉"
+    try:
+        path = panel_instance._module().mail_dir(current)
+    except Exception as exc:  # noqa: BLE001 — 設定壞了不擋開機，但要說
+        return None, f"讀不到實例 {current} 的 mail_dir（{type(exc).__name__}: {exc}），用舊的單一倉"
+    os.environ["ORCH_MAIL_DIR"] = path
+    return path, f"實例 {current}"
+
+
 def main():
     port = PORT
+    mail_store, why = _bind_mail_store()
     # 只綁 127.0.0.1。綁 0.0.0.0 等於把同網段的人都放進來。
     # 但**只綁 127.0.0.1 擋不住 DNS rebinding**——那要靠 Handler._local_ok() 驗 Host。
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
@@ -1965,6 +1982,7 @@ def main():
     print(f"面板：{url}")
     print(f"  封閉動作集合 + 自訂匯入（寫進 {panel_import.USER_DIR}，不碰 repo 的 worlds/）。")
     print(f"  token 已嵌在頁面裡，別把網址貼給別人。")
+    print(f"  指標倉：{mail_store or '（舊的單一倉）'}（{why}）")
     print(f"  Ctrl-C 結束。")
     # PANEL_HEADLESS=1：不開瀏覽器、也不預算任務圖。
     # 給截圖驗證用——那條路本來就自己開瀏覽器，而 board.build() 會逐 worktree 打 gh

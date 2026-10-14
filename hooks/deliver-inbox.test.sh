@@ -76,6 +76,14 @@ check 2 "指標行要擋住並遞送"
 ok grep -q '^\[mail 0123456789abcdef\] report from c6332309' "$ERR" -- "指標行原樣出現"
 ok test "$(ls "$STORE"/*.md | wc -l | tr -d ' ')" = "$before" -- "沒有多存一封"
 
+echo "=== 依收件 session 的實例存放（--recipient；2026-10-14 實例隔離）==="
+STUB="$TMPHOME/stub_mail.py"
+printf '%s\n' 'import sys' "open('$TMPHOME/argv.txt','w').write(' '.join(sys.argv[1:]))" \
+  'sys.stdin.read(); print("[mail 1111111111111111] fyi from x: s -> /p")' > "$STUB"
+LONG_BODY | sed 's/長指示/收件者實例/' > "$BOX/recip.md"
+check 2 "長訊息照常擋住並遞送" "$STUB"
+ok grep -q -- "--recipient ${SID:0:8}" "$TMPHOME/argv.txt" -- "put 帶上 --recipient <收件 session>（決定放哪個實例的倉）"
+
 echo "=== fail-open：找不到 orch_mail.py → 退回整份投遞 ==="
 LONG_BODY > "$BOX/nomail.md"
 check 2 "仍要擋住並遞送" "/nonexistent/orch_mail.py"

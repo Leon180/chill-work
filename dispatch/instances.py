@@ -36,6 +36,9 @@ WORK_DEFAULTS = {
     "name": DEFAULT_NAME,
     "registry": "~/.claude/dispatch-orchestrators",
     "decisions_path": "~/.claude/panel-decisions.json",
+    # 指標倉（orch-mail）一個實例一個目錄（2026-10-14：共用一個倉時 personal 的報告跑進 work 的收件匣）。
+    # work 沿用原路徑，舊的讀者不必改；其他實例加上名字，與 decisions_path 同一個形狀。
+    "mail_dir": "~/.claude/orch-mail",
     "panel_port": 8787,
     "term_port": 8788,
     "user_dir": "~/.cat-cafe-panel",
@@ -47,7 +50,9 @@ WORK_DEFAULTS = {
     "panel_label": "com.leon.cat-panel.work",
 }
 _REQUIRED = ("name", "registry", "decisions_path", "panel_port", "term_port", "user_dir", "root_cwd")
-_PATH_KEYS = ("registry", "decisions_path", "user_dir", "worlds_dir", "root_cwd")
+_PATH_KEYS = ("registry", "decisions_path", "mail_dir", "user_dir", "worlds_dir", "root_cwd")
+# 歸不到任何實例的信（寄件者不是 session、session 沒標記也不在任何登記檔）放這裡，等 Leon 看——**不猜**。
+UNASSIGNED_MAIL_DIR = "~/.claude/orch-mail-unassigned"
 
 
 class InstanceConfigError(ValueError):
@@ -74,6 +79,7 @@ def defaults_for(name):
         "name": name,
         "registry": f"~/.claude/dispatch-orchestrators-{name}",
         "decisions_path": f"~/.claude/panel-decisions-{name}.json",
+        "mail_dir": f"~/.claude/orch-mail-{name}",
         "user_dir": f"~/.cat-cafe-panel-{name}",
         "worlds_dir": WORK_DEFAULTS["worlds_dir"],
         "max_workers": None,
@@ -107,7 +113,7 @@ def _validate_one(raw):
 
 
 def _check_unique(specs):
-    for key in ("name", "registry", "decisions_path", "user_dir"):
+    for key in ("name", "registry", "decisions_path", "mail_dir", "user_dir"):
         seen = [s[key] for s in specs]
         dup = {v for v in seen if seen.count(v) > 1}
         if dup:
@@ -225,6 +231,27 @@ def instance_of(jid, specs=None):
         return tagged
     specs = specs if specs is not None else load()
     return _orchestrator_instance(jid, specs) or DEFAULT_NAME
+
+
+def instance_of_strict(jid, specs=None):
+    """標記（且是存在的實例）→ orchestrator 登記 → None。**不退回 work**——給要「不知道就說不知道」的地方用
+    （orch-mail 的歸屬：猜錯會把一個實例的報告送進另一個實例的收件匣）。"""
+    jid = _ANSI.sub("", str(jid or "")).strip()[:8]
+    if not _JID.match(jid):
+        return None
+    specs = specs if specs is not None else load()
+    names = {s["name"] for s in specs}
+    tagged = read_tag(jid)
+    if tagged:
+        return tagged if tagged in names else None
+    return _orchestrator_instance(jid, specs)
+
+
+def mail_dir(name, specs=None):
+    """實例的指標倉目錄；name=None → 待歸屬目錄。"""
+    if name is None:
+        return os.path.expanduser(os.environ.get("ORCH_MAIL_UNASSIGNED_DIR") or UNASSIGNED_MAIL_DIR)
+    return get(name, specs)["mail_dir"]
 
 
 def filter_rows(rows, name, key="id", specs=None):

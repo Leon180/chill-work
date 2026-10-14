@@ -37,7 +37,7 @@ import sys
 import verify_rules
 
 JOBS = os.path.expanduser("~/.claude/jobs")
-# claim 沒帶 _cwd 時的預設 repo。2026-10-14：打包時被寫死成不存在的 /Users/me/…，那些 claim 會一律「驗不動」；
+# claim 沒帶 _cwd 時的預設 repo。2026-10-14：打包時被寫死成一個不存在的家目錄路徑，那些 claim 會一律「驗不動」；
 # 改讀 dispatch 的 config（repo.root），讀不到才退回目前目錄。
 try:
     import config as _config

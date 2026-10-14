@@ -12,3 +12,5 @@ panel/tests/test_panel_slack.py	^192\.168\.1\.9$
 panel/tests/test_tracking.py	^10\.0\.0\.2$
 # 路徑遮蔽測試的假家目錄
 panel/tests/test_panel_resources.py	^/Users/someone$
+# mod 測試以 mock.env 給的假 HOME
+mods/chill-guards/tests/*.test.ts	^/home/test$

@@ -83,6 +83,7 @@ jobs:
           set -euo pipefail
           (cd radar && python3 test_radar.py)
           python3 skills/test_skills.py
+          python3 mods/test_settings_hooks.py
           python3 tools/test_scrub_scan.py
           # 只跑內建規則（私有規則檔不在 CI 上）：守住路徑／email／內網 IP／工單號
           python3 tools/scrub_scan.py

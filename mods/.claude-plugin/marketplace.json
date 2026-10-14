@@ -1,0 +1,11 @@
+{
+  "name": "chill-work",
+  "owner": { "name": "Leon Li" },
+  "plugins": [
+    {
+      "name": "chill-guards",
+      "source": "./chill-guards",
+      "description": "askguard + context watermark (Stop, fail-open), /token-audit, hwmon pending digest on the status line"
+    }
+  ]
+}

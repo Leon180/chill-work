@@ -1,0 +1,6 @@
+{
+  "name": "chill-guards",
+  "version": "0.2.0",
+  "description": "chill-work orchestrator guards: askguard + context watermark (Stop, fail-open), /token-audit, hwmon pending digest on the status line",
+  "types": "./types/index.d.ts"
+}

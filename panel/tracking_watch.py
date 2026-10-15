@@ -102,7 +102,7 @@ class WatchMixin:
             if th.get("status") in ("active", "closing"):
                 add(tid, pins_mod.target_spec(th["repo"], th["kind"], th["number"]), "notification",
                     {"notif_reason": th.get("reason"), "notif_status": th.get("status")})
-        # 追蹤集補洞（2026-10-14 86eyuzf78：綁定的 session 結案後，單還在進行、PM 還在留言，面板就不抓了）
+        # 追蹤集補洞（2026-10-14 的實例：綁定的 session 結案後，單還在進行、PM 還在留言，面板就不抓了）
         for ticket in sorted((self.assigned.get("tickets") or {})):
             add(f"cu:{ticket}", tbus.cu_spec(ticket), "assigned", {})
         decisions = self.p.get("decisions")

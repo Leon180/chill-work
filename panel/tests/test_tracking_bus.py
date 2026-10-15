@@ -1,7 +1,7 @@
 """追蹤 → 事件匯流（tracking_bus.py）：轉接、追蹤集補洞（指派給你／未回覆決策）、「別人留言等你回」投影、orchestrator 通知。
 
 **不打任何網路**：ClickUp 用 tests/test_tracking.py 的 FakeClickUp；匯流在暫存 SQLite。
-重現 2026-10-14 的 86eyuzf78：綁定的 session 結案後，單還在進行、PM 又留言，面板沒抓到。
+重現 2026-10-14 的 86zzdemo1：綁定的 session 結案後，單還在進行、PM 又留言，面板沒抓到。
 
     python3 -m unittest tests/test_tracking_bus.py -v
 """
@@ -47,9 +47,9 @@ class AdapterTest(unittest.TestCase):
 
 class OriginsTest(unittest.TestCase):
     def test_decision_tickets_open_and_clickup_only(self):
-        ds = [{"id": "a" * 12, "status": "open", "ref": "CU-86eyuzf78"}, {"id": "b" * 12, "status": "open", "ref": "#8152"},
-              {"id": "c" * 12, "status": "answered", "ref": "86zz00016"}, {"id": "d" * 12, "status": "open", "ref": "86eyy8hkn"}]
-        self.assertEqual(tb.decision_tickets(ds), {"86eyuzf78": "a" * 12, "86eyy8hkn": "d" * 12})
+        ds = [{"id": "a" * 12, "status": "open", "ref": "CU-86zzdemo1"}, {"id": "b" * 12, "status": "open", "ref": "#8152"},
+              {"id": "c" * 12, "status": "answered", "ref": "86zz00016"}, {"id": "d" * 12, "status": "open", "ref": "86zzdemo2"}]
+        self.assertEqual(tb.decision_tickets(ds), {"86zzdemo1": "a" * 12, "86zzdemo2": "d" * 12})
 
     def test_fetch_assigned(self):
         class Cu:
@@ -139,7 +139,7 @@ class NotifyTest(unittest.TestCase):
 
 
 class TrackerRoundTest(unittest.TestCase):
-    """端到端（假 ClickUp）：重現 86eyuzf78——沒有任何 session 綁定，但單指派給你 → 照樣追、新留言進匯流、出現在「等你回」。"""
+    """端到端（假 ClickUp）：重現 86zzdemo1——沒有任何 session 綁定，但單指派給你 → 照樣追、新留言進匯流、出現在「等你回」。"""
 
     def setUp(self):
         FakeClickUp.pages = {

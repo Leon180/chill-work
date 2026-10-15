@@ -37,7 +37,7 @@ DECISIONS = [
 ]
 PROGRESS = {
     "tickets": [
-        {"id": "86eyuzf78", "prs": [
+        {"id": "86zzdemo1", "prs": [
             {"number": 8162, "title": "freshness", "state": "open", "merged": False, "draft": True,
              "updated_at": "2026-10-14T03:13:54Z", "url": "https://github.com/o/r/pull/8162",
              "ci": {"verdict": "failure", "failed": ["Branch freshness check"]}},

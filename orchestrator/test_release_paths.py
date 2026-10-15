@@ -49,6 +49,7 @@ class StablePathTest(_Base):
 class PlistPathTest(_Base):
     """R7：從 release 產生的 plist 指 current／current-<實例> 連結，切換版本不用重產。checkout 產生的照舊。"""
     SPEC = {"name": "personal", "registry": "/r", "decisions_path": "/d", "user_dir": "/u", "worlds_dir": "/w",
+            "mail_dir": "/m", "bus_path": "/b",
             "panel_port": 18790, "term_port": 18791, "panel_label": "com.x.panel", "watchdog_label": "com.x.wd"}
 
     def test_release_plists_use_links(self):

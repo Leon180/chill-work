@@ -249,7 +249,10 @@ class InstanceTest(unittest.TestCase):
             with open(os.path.join(t, "jobs", jid, "orch-instance"), "w") as handle:
                 handle.write(name + "\n")
         env = {"ORCH_INSTANCES_FILE": os.path.join(t, "instances.json"), "ORCH_JOBS_DIR": os.path.join(t, "jobs"),
-               "ORCH_MAIL_UNASSIGNED_DIR": self.dirs[None], "ORCH_INSTANCES_LIB": os.path.join(HERE, os.pardir, "dispatch")}
+               "ORCH_MAIL_UNASSIGNED_DIR": self.dirs[None], "ORCH_INSTANCES_LIB": os.path.join(HERE, os.pardir, "dispatch"),
+               # 名字解析（派工 slug／session 名稱）也只看暫存檔，不讀 live 的意向書與 session 登記
+               "ORCH_INTENT_FILE": os.path.join(t, "intent.json"), "ORCH_SESSIONS_DIR": os.path.join(t, "sessions"),
+               "ORCH_QUEUE_DIR": os.path.join(t, "queue")}
         self.env = mock.patch.dict(os.environ, env)
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -271,6 +274,13 @@ class InstanceTest(unittest.TestCase):
         for sender in ("hwmon", "panel", self.STRAY):                                     # 非 session／沒標記的 session
             meta, path, _ = self.put(f"{sender} 寫的\n", sender)
             self.assertEqual((os.path.dirname(path), meta["instance"]), (self.dirs[None], ""), sender)
+
+    def test_slug_sender_resolves(self):
+        """寄件者是派工 slug（例 rv8046）→ 意向書找到 session → 它的實例（不是待歸屬）。"""
+        with open(os.environ["ORCH_INTENT_FILE"], "w") as handle:
+            json.dump({self.PERSONAL: {"slug": "rv-p"}}, handle)
+        meta, path, _ = self.put("slug 寄的\n", "rv-p")
+        self.assertEqual((os.path.dirname(path), meta["instance"]), (self.dirs["personal"], "personal"))
 
     def test_explicit_and_recipient(self):
         _, path, _ = self.put("明示\n", "hwmon", instance="personal")

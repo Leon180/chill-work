@@ -111,5 +111,51 @@ class Ownership(Base):
         self.assertIsNone(instances.quota("work"))
 
 
+
+class StrictNames(Base):
+    """instance_of_strict 吃派工 slug／session 名稱（2026-10-15：rv8046 被放進待歸屬）。"""
+
+    def setUp(self):
+        super().setUp()
+        self.reg = self.personal()
+        with open(self.reg, "w") as handle:
+            handle.write("cccc3333\n")
+        self.intent = os.path.join(self.tmp, "intent.json")
+        self.sessions = os.path.join(self.tmp, "sessions")
+        self.queue = os.path.join(self.tmp, "queue")
+        os.makedirs(self.sessions)
+        os.makedirs(self.queue)
+        os.environ.update({"ORCH_INTENT_FILE": self.intent, "ORCH_SESSIONS_DIR": self.sessions,
+                           "ORCH_QUEUE_DIR": self.queue})
+        instances.tag("aaaa1111", "work")
+        instances.tag("bbbb2222", "personal")
+        with open(self.intent, "w") as handle:
+            json.dump({"aaaa1111-0000-4000-8000-000000000000": {"slug": "rv8046"},
+                       "bbbb2222": {"slug": "shared"}, "aaaa1111x": {"slug": "bad-key"},
+                       "dddd4444": {"slug": "shared"}}, handle)
+        instances.tag("dddd4444", "work")
+        with open(os.path.join(self.sessions, "123.json"), "w") as handle:
+            json.dump({"sessionId": "cccc3333-0000-4000-8000-000000000000", "name": "orch-personal"}, handle)
+
+    def test_slug_resolves_through_intent(self):
+        self.assertEqual(instances.instance_of_strict("rv8046"), "work")
+
+    def test_session_name_resolves_through_sessions_registry(self):
+        self.assertEqual(instances.instance_of_strict("orch-personal"), "personal")        # 登記檔裡的 orchestrator
+
+    def test_ambiguous_slug_is_unknown(self):
+        self.assertIsNone(instances.instance_of_strict("shared"))                         # 兩支分屬 work／personal
+
+    def test_queued_slug(self):
+        with open(os.path.join(self.queue, "later.json"), "w") as handle:
+            json.dump({"slug": "later", "instance": "personal"}, handle)
+        self.assertEqual(instances.instance_of_strict("later"), "personal")
+
+    def test_unknown_names_and_full_uuid(self):
+        for name in ("hwmon", "panel", "main", "../etc", ""):
+            self.assertIsNone(instances.instance_of_strict(name), name)
+        self.assertEqual(instances.instance_of_strict("bbbb2222-0000-4000-8000-000000000000"), "personal")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

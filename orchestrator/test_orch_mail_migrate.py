@@ -37,10 +37,14 @@ class MigrateTest(unittest.TestCase):
                 handle.write(name + "\n")
         patcher = mock.patch.dict(os.environ, {
             "ORCH_INSTANCES_FILE": os.path.join(t, "inst.json"), "ORCH_JOBS_DIR": os.path.join(t, "jobs"),
-            "ORCH_MAIL_UNASSIGNED_DIR": self.hold, "ORCH_INSTANCES_LIB": os.path.join(HERE, os.pardir, "dispatch")})
+            "ORCH_MAIL_UNASSIGNED_DIR": self.hold, "ORCH_INSTANCES_LIB": os.path.join(HERE, os.pardir, "dispatch"),
+            "ORCH_INTENT_FILE": os.path.join(t, "intent.json"), "ORCH_SESSIONS_DIR": os.path.join(t, "sessions"),
+            "ORCH_QUEUE_DIR": os.path.join(t, "queue")})
         patcher.start()
         self.addCleanup(patcher.stop)
         os.environ.pop("ORCH_MAIL_DIR", None)
+        with open(os.path.join(t, "intent.json"), "w") as handle:      # rv8046＝work worker 的派工 slug（2026-10-15 實例）
+            json.dump({WORK_W: {"slug": "rv8046"}}, handle)
         # 舊的共用倉＝work 的倉：全部用 root 放進去（模擬實例隔離之前）
         put = lambda body, kind, frm, to, ref="": om.put(body, kind, frm, to, "s", ref=ref, root=self.work)[0]["id"]  # noqa: E731
         self.m_work = put("work 報告\n", "report", WORK_W, "main")
@@ -51,6 +55,7 @@ class MigrateTest(unittest.TestCase):
         self.m_hw = put("硬體\n第二行\n", "fyi", "hwmon", "x")
         self.m_lost = put("誰寫的\n", "report", "someone", "someone-else")
         self.m_rev = put("評論\n", "review", "leon", PERS_W, ref=self.m_pers)
+        self.m_slug = put("rv8046 的 review\n", "review", "rv8046", "main", ref="ffffffffffffffff")
         om.set_state(self.m_pers, "relayed", "x", root=self.work)
         om.ack(self.m_pers, "orch", root=self.work)
 
@@ -68,6 +73,7 @@ class MigrateTest(unittest.TestCase):
         self.assertEqual(got[self.m_hw], "（原地）")                   # 硬體：原地
         self.assertIsNone(got[self.m_lost])                           # 歸不到 → 待歸屬
         self.assertEqual(got[self.m_rev], "personal")                 # review 跟著報告
+        self.assertEqual(got[self.m_slug], "（原地）")                 # 寄件者是派工 slug → 意向書 → work
 
     def test_dry_run_moves_nothing(self):
         before = sorted(os.listdir(self.work))
@@ -90,6 +96,28 @@ class MigrateTest(unittest.TestCase):
         self.assertEqual(mig.rollback(log), len(done))
         self.assertTrue(os.path.exists(os.path.join(self.work, f"{self.m_pers}.md")))
         self.assertFalse(os.path.exists(os.path.join(self.pers, f"{self.m_pers}.md")))
+
+    def test_assign_from_holding(self):
+        _src, moves = mig.plan(self.work)
+        mig.apply(moves, os.path.join(self.tmp.name, "log.json"))
+        self.assertEqual([m["id"] for m, _ in mig.holding()], [self.m_lost])
+        log = os.path.join(self.tmp.name, "assign.json")
+        done, err = mig.assign(self.m_lost, "personal", log)
+        self.assertEqual(err, "")
+        self.assertTrue(os.path.exists(os.path.join(self.pers, f"{self.m_lost}.md")))
+        self.assertEqual(mig.holding(), [])
+        self.assertEqual(mig.assign(self.m_lost, "personal", log)[1].endswith("已經在 personal 的倉"), True)
+        self.assertIn("沒有這個實例", mig.assign(self.m_work, "nope", log)[1])
+        self.assertIn("找不到信", mig.assign("ffffffffffffffff", "work", log)[1])
+        self.assertEqual(mig.rollback(log), len(done))                                     # 指定也能回退
+        self.assertTrue(os.path.exists(os.path.join(self.hold, f"{self.m_lost}.md")))
+
+    def test_assign_cli(self):
+        _src, moves = mig.plan(self.work)
+        mig.apply(moves, os.path.join(self.tmp.name, "log.json"))
+        self.assertEqual(mig.main(["--assign", self.m_lost, "--to", "work"]), 0)
+        self.assertTrue(os.path.exists(os.path.join(self.work, f"{self.m_lost}.md")))
+        self.assertEqual(mig.main(["--assign", self.m_lost]), 2)                             # 沒 --to
 
     def test_clash_is_skipped_not_overwritten(self):
         os.makedirs(self.pers)

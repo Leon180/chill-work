@@ -236,13 +236,66 @@ def instance_of(jid, specs=None):
     return _orchestrator_instance(jid, specs) or DEFAULT_NAME
 
 
+_SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+
+
+def _read_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, ValueError):
+        return default
+
+
+def sessions_of_name(name):
+    """非 session id 的寄件者／收件者名字 → 可能的 session id（前 8 碼）集合。
+
+    2026-10-15：rv8046 是 worker 的派工 slug（session c2a9c7f6），不是 session id，搬信時被放進待歸屬。
+    依序收：dispatch 意向書的 slug、session 登記（~/.claude/sessions/*.json）裡**完全相同**的 name（例 orch-work）。"""
+    name = str(name or "").strip()
+    if not _SLUG.match(name):
+        return set()
+    intents = _read_json(os.path.expanduser(os.environ.get("ORCH_INTENT_FILE") or "~/.claude/dispatch-intent.json"), {})
+    out = {str(k)[:8] for k, v in (intents.items() if isinstance(intents, dict) else [])
+           if isinstance(v, dict) and v.get("slug") == name and _JID.match(str(k)[:8])}
+    sdir = os.path.expanduser(os.environ.get("ORCH_SESSIONS_DIR") or "~/.claude/sessions")
+    try:
+        files = [f for f in os.listdir(sdir) if f.endswith(".json")]
+    except OSError:
+        files = []
+    for f in files:
+        rec = _read_json(os.path.join(sdir, f), {})
+        sid = str(rec.get("sessionId") or "")[:8] if isinstance(rec, dict) else ""
+        if isinstance(rec, dict) and rec.get("name") == name and _JID.match(sid):
+            out.add(sid)
+    return out
+
+
+def _queued_instance(name):
+    """還在佇列裡的 slug（還沒有 session）：佇列項記著它屬於哪個實例。"""
+    qdir = os.path.expanduser(os.environ.get("ORCH_QUEUE_DIR") or "~/.claude/dispatch-queue")
+    item = _read_json(os.path.join(qdir, f"{name}.json"), {}) if _SLUG.match(str(name or "")) else {}
+    value = item.get("instance") if isinstance(item, dict) else None
+    return value if isinstance(value, str) and _NAME.match(value) else None
+
+
 def instance_of_strict(jid, specs=None):
     """標記（且是存在的實例）→ orchestrator 登記 → None。**不退回 work**——給要「不知道就說不知道」的地方用
-    （orch-mail 的歸屬：猜錯會把一個實例的報告送進另一個實例的收件匣）。"""
-    jid = _ANSI.sub("", str(jid or "")).strip()[:8]
-    if not _JID.match(jid):
-        return None
+    （orch-mail 的歸屬：猜錯會把一個實例的報告送進另一個實例的收件匣）。
+
+    不是 session id 的名字（派工 slug、session 名稱）：經 sessions_of_name 換成 session 再判；佇列中的 slug 看佇列項；
+    **對應到的 session 分屬不同實例＝不知道**（同一個 slug 被重複用過，9／412，2026-10-15 實查）。"""
+    raw = _ANSI.sub("", str(jid or "")).strip()
     specs = specs if specs is not None else load()
+    if not _JID.match(raw[:8]) or (len(raw) > 8 and raw[8] not in "-"):
+        names = {s["name"] for s in specs}
+        found = {instance_of_strict(sid, specs) for sid in sessions_of_name(raw)}
+        queued = _queued_instance(raw)
+        if queued in names:
+            found.add(queued)
+        found.discard(None)
+        return found.pop() if len(found) == 1 else None
+    jid = raw[:8]
     names = {s["name"] for s in specs}
     tagged = read_tag(jid)
     if tagged:

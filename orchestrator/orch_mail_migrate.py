@@ -4,10 +4,14 @@
   orch_mail_migrate.py                    # 列出每封要去哪（不動任何檔）
   orch_mail_migrate.py --apply            # 照做；每一步記進 migrate-log（可回退）
   orch_mail_migrate.py --rollback LOG     # 依 log 反向搬回
+  orch_mail_migrate.py --holding          # 列出待歸屬倉裡的信
+  orch_mail_migrate.py --assign ID --to INSTANCE   # 把一封信（通常在待歸屬倉）指定給某個實例（連附屬檔，可回退）
 
 歸屬順序（不猜；歸不到就進待歸屬倉等 Leon 看）：
   1. 收件者（meta.to）是 session → 它的實例
   2. 寄件者（meta.from）是 session → 它的實例（jobs 標記 → orchestrator 登記檔）
+     收件者／寄件者是**派工 slug 或 session 名稱**（例 from=rv8046）→ 經 dispatch 意向書／佇列／session 登記換成 session
+     再判（instances.instance_of_strict；對到的 session 分屬不同實例＝歸不到）
   2b. 都不是 session 時，寫的是 orchestrator 名字 `orch-<實例>`（例 to=orch-work）→ 那個實例
   3. review 信 → 跟著它評的那份報告（meta.ref＝報告 id）
   4. meta.ref 是決策 id（12 碼）→ 哪個實例的決策檔有它
@@ -54,7 +58,7 @@ def classify(rows, inst, specs):
             continue
         found = None
         for who, label in ((to, "收件 session"), (sender, "寄件 session")):
-            name = inst.instance_of_strict(who, specs) if SID.match(who[:8] or "-") else None
+            name = inst.instance_of_strict(who, specs) if who else None    # session id、派工 slug、session 名稱都行
             if name:
                 found = (name, f"{label} {who[:8]}")
                 break
@@ -144,13 +148,59 @@ def rollback(log_path):
     return back
 
 
+def assign(mid, instance, log_path, inst=None):
+    """把一封信指定給某個實例：從它現在所在的倉（通常是待歸屬倉）連附屬檔搬過去。回 (搬了的 [[src, dst]], 錯誤或 "")。"""
+    inst = inst or om._instances()
+    if inst is None:
+        return [], "讀不到 instances.py"
+    specs = inst.load()
+    try:
+        dest = inst.mail_dir(instance, specs)
+    except Exception as exc:  # noqa: BLE001 — 名字寫錯
+        return [], f"沒有這個實例：{instance}（{exc}）"
+    src = om.locate(mid)
+    if src is None:
+        return [], f"找不到信 {mid}"
+    if os.path.realpath(src) == os.path.realpath(dest):
+        return [], f"{mid} 已經在 {instance} 的倉"
+    move = {"id": mid, "files": [[f, os.path.join(dest, os.path.relpath(f, src))] for f in _sidecars(src, mid)]}
+    done, skipped = apply([move], log_path)
+    return done, (skipped[0][1] if skipped else "")
+
+
+def holding(inst=None):
+    inst = inst or om._instances()
+    return om.listing(inst.mail_dir(None)) if inst is not None else []
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--rollback")
     ap.add_argument("--src", help="來源倉（預設 work 的倉＝舊的共用倉）")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--holding", action="store_true", help="列出待歸屬倉")
+    ap.add_argument("--assign", metavar="MAIL_ID", help="把這封信指定給 --to 的實例")
+    ap.add_argument("--to", metavar="INSTANCE")
     args = ap.parse_args(argv)
+    if args.holding:
+        rows = holding()
+        for meta, _p in rows:
+            print(f"{meta['id']} {meta.get('kind'):<8} from={meta.get('from')} to={meta.get('to')} ref={meta.get('ref')}  {meta.get('description', '')[:60]}")
+        print(f"待歸屬 {len(rows)} 封")
+        return 0
+    if args.assign:
+        if not args.to:
+            print("--assign 要搭配 --to <實例>", file=sys.stderr)
+            return 2
+        src = om.locate(args.assign) or om.store_dir()
+        log = os.path.join(src, f"assign-log-{time.strftime('%Y%m%dT%H%M%S')}.json")
+        done, err = assign(args.assign, args.to, log)
+        if err:
+            print(f"❌ {err}", file=sys.stderr)
+            return 2
+        print(f"{args.assign} → {args.to}：搬了 {len(done)} 個檔；log：{log}（回退：--rollback {log}）")
+        return 0
     if args.rollback:
         print(f"搬回 {rollback(args.rollback)} 個檔")
         return 0

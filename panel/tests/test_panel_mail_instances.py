@@ -50,7 +50,9 @@ class InstanceIsolationTest(unittest.TestCase):
         self.t = tempfile.mkdtemp(prefix="case-", dir=_TMP)
         self.dirs = _config(self.t)
         env = {"ORCH_INSTANCES_FILE": os.path.join(self.t, "instances.json"), "ORCH_JOBS_DIR": os.path.join(self.t, "jobs"),
-               "ORCH_MAIL_UNASSIGNED_DIR": os.path.join(self.t, "mail-unassigned")}
+               "ORCH_MAIL_UNASSIGNED_DIR": os.path.join(self.t, "mail-unassigned"),
+               "ORCH_INTENT_FILE": os.path.join(self.t, "intent.json"), "ORCH_SESSIONS_DIR": os.path.join(self.t, "sessions"),
+               "ORCH_QUEUE_DIR": os.path.join(self.t, "queue")}
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)

@@ -15,6 +15,7 @@ launcher 怎麼知道自己屬於哪個實例：`ORCH_INSTANCE` 環境變數 →
 
 用法（給 shell 用）：
   instances.py current                 印出呼叫者所屬實例
+  instances.py own <id>                派工後：寫 orch-owner.json＋標記（歸屬＝派它的 session 的實例；子 session 繼承）
   instances.py tag <id> [<instance>]   寫標記（預設 current）
   instances.py of <id>                 印出某 job 的實例
   instances.py list                    JSON 列出全部實例（已展開預設值）
@@ -165,6 +166,16 @@ def registry_ids(path):
     return {s.split("#", 1)[0].strip()[:8] for s in lines if s.split("#", 1)[0].strip()}
 
 
+def registry_order(path):
+    """登記檔的 id，照檔案順序（最後一支＝現任）。"""
+    try:
+        with open(os.path.expanduser(path), encoding="utf-8") as handle:
+            ids = [s.split("#", 1)[0].strip()[:8] for s in handle.read().splitlines() if s.split("#", 1)[0].strip()]
+    except OSError:
+        return []
+    return [i for i in ids if _JID.match(i)]
+
+
 def orchestrator_ids(specs=None):
     """所有實例的 orchestrator。容量計算要全部排除，不只自己那支。"""
     out = set()
@@ -214,7 +225,73 @@ def tag(jid, name, specs=None):
     with open(tmp, "w", encoding="utf-8") as handle:
         handle.write(name + "\n")
     os.replace(tmp, path)
+    owner = read_owner(jid)
+    if owner and owner["instance"] != name:        # 明示改派（Leon 手動 tag）：歸屬檔跟著改，否則它會蓋過標記
+        write_owner(jid, {**owner, "instance": name}, specs)
     return path
+
+
+OWNER_FILE = "orch-owner.json"
+
+
+def current_orchestrator(name, specs=None):
+    """實例的現任 orchestrator＝登記檔最後一個有效行（watchdog／面板同一個定義）。沒有回 ""。"""
+    ids = registry_order(get(name, specs)["registry"])
+    return ids[-1] if ids else ""
+
+
+def read_owner(jid):
+    """jobs/<id>/orch-owner.json → {instance, orchestrator, parent}；沒有或壞掉回 None。"""
+    data = _read_json(os.path.join(jobs_dir(), str(jid)[:8], OWNER_FILE), None)
+    if not isinstance(data, dict) or not _NAME.match(str(data.get("instance") or "")):
+        return None
+    return {"instance": data["instance"], "orchestrator": str(data.get("orchestrator") or "")[:8],
+            "parent": str(data.get("parent") or "")[:8]}
+
+
+def owner_for_caller(env=None, specs=None):
+    """派工當下的歸屬（Leon 2026-10-15：「屬於 work 的 orchestrator assign 出去的 worker 應該只出現在那個對應的 panel」）。
+    parent＝呼叫者自己的 session（$CLAUDE_JOB_DIR）。順序：
+      parent 有 owner → 繼承它的 instance／orchestrator（manager／worker 再派出去的子 session 跟著父親）；
+      parent 是某實例登記的 orchestrator → 那個實例、orchestrator＝parent；
+      其他 → current()（ORCH_INSTANCE 或 work）與該實例現任 orchestrator。"""
+    env = os.environ if env is None else env
+    specs = specs if specs is not None else load()
+    parent = os.path.basename((env.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
+    parent = parent if _JID.match(parent) else ""
+    if parent:
+        inherited = read_owner(parent)
+        if inherited and inherited["instance"] in {s["name"] for s in specs}:
+            return {**inherited, "parent": parent}
+        inst = _orchestrator_instance(parent, specs)
+        if inst:
+            return {"instance": inst, "orchestrator": parent, "parent": parent}
+    inst = current(env, specs)
+    return {"instance": inst, "orchestrator": current_orchestrator(inst, specs), "parent": parent}
+
+
+def write_owner(jid, owner, specs=None):
+    jid = _ANSI.sub("", str(jid or "")).strip()[:8]
+    if not _JID.match(jid):
+        raise ValueError(f"不是 8 碼 job id：{jid!r}")
+    get(owner["instance"], specs)
+    path = os.path.join(jobs_dir(), jid, OWNER_FILE)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.tmp{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump({"instance": owner["instance"], "orchestrator": owner.get("orchestrator", ""),
+                   "parent": owner.get("parent", "")}, handle, ensure_ascii=False)
+    os.replace(tmp, path)
+    return path
+
+
+def own(jid, specs=None, env=None):
+    """派工後（拿到 id）：寫 orch-owner.json 與 orch-instance 標記。回 owner。"""
+    specs = specs if specs is not None else load()
+    owner = owner_for_caller(env, specs)
+    write_owner(jid, owner, specs)
+    tag(jid, owner["instance"], specs)
+    return owner
 
 
 def read_tag(jid):
@@ -279,9 +356,78 @@ def _queued_instance(name):
     return value if isinstance(value, str) and _NAME.match(value) else None
 
 
+_cache = {}
+
+
+def _cached_json(path, default):
+    """依 mtime 快取（面板每輪對幾百支 session 判歸屬，意向書 ~100 KB 不能每支讀一次）。"""
+    try:
+        mtime = os.stat(path).st_mtime
+    except OSError:
+        return default
+    hit = _cache.get(path)
+    if hit and hit[0] == mtime:
+        return hit[1]
+    value = _read_json(path, default)
+    _cache[path] = (mtime, value)
+    return value
+
+
+def _intents():
+    book = _cached_json(os.path.expanduser(os.environ.get("ORCH_INTENT_FILE") or "~/.claude/dispatch-intent.json"), {})
+    return {str(k)[:8]: v for k, v in book.items() if isinstance(v, dict)} if isinstance(book, dict) else {}
+
+
+def attribute(jid, specs=None, _depth=0):
+    """session（8 碼）→ (實例或 None, 依據)。照順序、每一步都是資料、**不猜**（2026-10-15 orch-work 規格）：
+      0 owner          jobs/<id>/orch-owner.json（2026-10-15 起派工時寫：instance／orchestrator／parent）
+      1 tag            jobs/<id>/orch-instance（且是存在的實例）
+      2 intent         派工意向書的 instance 欄（2026-10-15 起 record_intent 寫入）；或佇列項的 instance
+      3 registry       出現在某個實例的 orchestrator 登記檔
+      4 dispatched_by  意向書的 dispatched_by_session（派它的 orchestrator）→ 那支的實例（1–3）
+        launched_by    某實例登記的 orchestrator 的 transcript 有 `backgrounded · <id>`（lineage.py）
+      5 slug           同一個派工 slug 的其他 session 都歸同一個實例（不一致＝不知道）
+    **刻意不用「開始時間早於 personal 實例出現」推成 work**：10-05 之前有一支沒登記的 personal orchestrator
+    （週末私人專案；bb018a65、e7f2bd41 是它派的），那條規則會把它們錯歸 work——正是 Leon 回報的問題。
+    都沒有 → (None, "")＝未歸屬。"""
+    jid = str(jid or "")[:8]
+    specs = specs if specs is not None else load()
+    names = {s["name"] for s in specs}
+    owner = read_owner(jid)
+    if owner:
+        return (owner["instance"], "owner") if owner["instance"] in names else (None, "")
+    tagged = read_tag(jid)
+    if tagged:
+        return (tagged, "tag") if tagged in names else (None, "")
+    intent = _intents().get(jid) or {}
+    declared = (intent.get("owner") or {}).get("instance") if isinstance(intent.get("owner"), dict) else None
+    declared = declared or intent.get("instance") or _queued_instance(intent.get("slug", ""))
+    if declared in names:
+        return declared, "intent"
+    found = _orchestrator_instance(jid, specs)
+    if found:
+        return found, "registry"
+    parent = str(intent.get("dispatched_by_session") or "")[:8]
+    if _JID.match(parent) and parent != jid and _depth < 6:   # 子 session 繼承父親的歸屬（父親也照這套推）
+        found = attribute(parent, specs, _depth + 1)[0]
+        if found in names:
+            return found, "dispatched_by"
+    import lineage
+    launched = lineage.children({s["name"]: registry_order(s["registry"]) for s in specs}).get(jid)
+    if launched and launched[0] in names:
+        return launched[0], "launched_by"
+    slug = intent.get("slug")
+    if slug and _SLUG.match(str(slug)):
+        peers = {read_tag(s) or _orchestrator_instance(s, specs) for s in sessions_of_name(slug) if s != jid}
+        peers.discard(None)
+        if len(peers) == 1 and next(iter(peers)) in names:
+            return peers.pop(), "slug"
+    return None, ""
+
+
 def instance_of_strict(jid, specs=None):
-    """標記（且是存在的實例）→ orchestrator 登記 → None。**不退回 work**——給要「不知道就說不知道」的地方用
-    （orch-mail 的歸屬：猜錯會把一個實例的報告送進另一個實例的收件匣）。
+    """attribute() 的實例部分；**不退回 work**——給要「不知道就說不知道」的地方用
+    （orch-mail 的歸屬：猜錯會把一個實例的報告送進另一個實例的收件匣；面板的未歸屬群組）。
 
     不是 session id 的名字（派工 slug、session 名稱）：經 sessions_of_name 換成 session 再判；佇列中的 slug 看佇列項；
     **對應到的 session 分屬不同實例＝不知道**（同一個 slug 被重複用過，9／412，2026-10-15 實查）。"""
@@ -295,12 +441,7 @@ def instance_of_strict(jid, specs=None):
             found.add(queued)
         found.discard(None)
         return found.pop() if len(found) == 1 else None
-    jid = raw[:8]
-    names = {s["name"] for s in specs}
-    tagged = read_tag(jid)
-    if tagged:
-        return tagged if tagged in names else None
-    return _orchestrator_instance(jid, specs)
+    return attribute(raw[:8], specs)[0]
 
 
 def mail_dir(name, specs=None):
@@ -332,6 +473,8 @@ def _main(argv):
     cmd = argv[1] if len(argv) > 1 else "current"
     if cmd == "current":
         print(current())
+    elif cmd == "own" and len(argv) == 3:
+        print(json.dumps(own(argv[2]), ensure_ascii=False))
     elif cmd == "tag" and len(argv) >= 3:
         print(tag(argv[2], argv[3] if len(argv) > 3 else current()))
     elif cmd == "of" and len(argv) == 3:

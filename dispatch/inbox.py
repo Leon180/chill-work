@@ -543,8 +543,25 @@ def _intent_key(sid):
     return _ANSI.sub("", str(sid or "")).strip()
 
 
+def _provenance():
+    """派工當下的來源（2026-10-15）：哪個實例、哪支 session 派的。instances.attribute() 的第 2、4 步靠它，
+    不必等 orch-instance 標記。讀不到實例設定就只記派工者——不猜實例。"""
+    out = {}
+    own = os.path.basename((os.environ.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
+    if re.match(r"^[0-9a-f]{8}$", own):
+        out["dispatched_by_session"] = own
+    try:
+        import instances
+        owner = instances.owner_for_caller()
+        out.update(instance=owner["instance"], owner=owner)
+    except (ImportError, ValueError, KeyError, OSError):
+        pass
+    return out
+
+
 def record_intent(sid, obj):
     book = intents()
+    obj = {**_provenance(), **obj}                 # 呼叫端明示的值優先（例：--wake 改派沿用原 intent）
     book[_intent_key(sid)] = obj
     try:
         with open(INTENT, "w") as handle:

@@ -132,14 +132,14 @@ import sys; sys.path.insert(0,'$V2_DIR')
 import config; sys.path.insert(1, config.V1_LIB)
 import relabel; relabel.label(sys.argv[1])" "$sid" >/dev/null 2>&1
   fi
-  # 多實例：標記 worker 屬於哪個 orchestrator 實例（instances.py，在 v1 lib）。
-  # 失敗不擋（worker 已起來），但要看得見：沒標記的會被歸到 work。
+  # 歸屬（2026-10-15）：寫 jobs/<id>/orch-owner.json＋orch-instance 標記＝派它的 session 的實例（instances.own）。
+  # 失敗不擋（worker 已起來），但要看得見。
   if [ -n "$sid" ]; then
     python3 -c "
 import sys; sys.path.insert(0,'$V2_DIR')
 import config; sys.path.insert(1, config.V1_LIB)
-import instances; instances.tag(sys.argv[1], instances.current())" "$sid" >/dev/null \
-      || echo "⚠️ 實例標記失敗：${sid}（面板會把它歸到 work）" >&2
+import instances; instances.own(sys.argv[1])" "$sid" >/dev/null \
+      || echo "⚠️ 歸屬沒寫成：${sid}（面板會把它列成未歸屬）。補寫：python3 instances.py own ${sid}" >&2
   fi
   python3 -c "
 import sys; sys.path.insert(0,'$V2_DIR')

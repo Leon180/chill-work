@@ -175,12 +175,13 @@ inbox.record_intent(sys.argv[1], json.loads(sys.argv[2]))" "$sid" "$INTENT_JSON"
 import sys; sys.path.insert(0,'$SKILL_DIR')
 import relabel; relabel.label(sys.argv[1])" "$sid" >/dev/null 2>&1
   fi
-  # 多實例：標記這支 worker 屬於哪個 orchestrator 實例（jobs/<id>/orch-instance）。
-  # 實例＝ORCH_INSTANCE，否則看呼叫者自己（$CLAUDE_JOB_DIR）登記在哪個實例，都沒有就 work。
-  # 失敗不擋派發（worker 已經起來了），但要看得見：沒標記的會被歸到 work 的面板。
+  # 歸屬（2026-10-15，Leon：「屬於 work 的 orchestrator assign 出去的 worker 應該只出現在那個對應的 panel」）：
+  # 寫 jobs/<id>/orch-owner.json {instance, orchestrator, parent} 與 orch-instance 標記。
+  # 實例＝派它的 session 的實例：父 session 有歸屬就繼承；父 session 是登記的 orchestrator 就是它的實例；否則 ORCH_INSTANCE／work。
+  # 失敗不擋派發（worker 已經起來了），但要看得見：沒歸屬的會列成未歸屬。
   if [ -n "$sid" ]; then
-    python3 instances.py tag "$sid" >/dev/null \
-      || echo "⚠️ 實例標記失敗：${sid}（面板會把它歸到 work）。補標：python3 $SKILL_DIR/instances.py tag ${sid} <實例>" >&2
+    python3 instances.py own "$sid" >/dev/null \
+      || echo "⚠️ 歸屬沒寫成：${sid}（面板會把它列成未歸屬）。補寫：python3 $SKILL_DIR/instances.py own ${sid}" >&2
   fi
   # 保證 orchestrator 有資源：把漏在 nice 0 的 bg 行程補到 nice 5。
   # runtime 本來就把多數 bg 行程起在 nice 5，這只是補漏網的。

@@ -95,6 +95,51 @@ class SplitTest(Fixture):
         self.assertEqual(oi.build(1000.0, state={"cats": [], "groups": {}})["items"], [])   # 對照：沒有就不出現
 
 
+class OwnerAcceptanceTest(Fixture):
+    """驗收（Leon 2026-10-15）：「屬於 work 的 orchestrator assign 出去的 worker 應該只出現在那個對應的 panel」。
+    沒有標記、只靠證據（orchestrator transcript 的 `backgrounded · <id>`、意向書的派工者）也要歸對；
+    含等權限核可的列（權限 chip 從同一批列產生）。"""
+    W_ORCH, P_ORCH = "0a0a0a0a", "0b0b0b0b"
+    W_KID, P_KID, W_GRANDKID = "c1c1c1c1", "c2c2c2c2", "c3c3c3c3"
+
+    def setUp(self):
+        super().setUp()
+        import instances
+        import lineage
+        lineage._files.clear()
+        lineage._memo.update(key=None)
+        instances._cache.clear()
+        for reg, oid in (("reg-w", self.W_ORCH), ("reg-p", self.P_ORCH)):
+            with open(os.path.join(self.t, reg), "w") as handle:
+                handle.write(oid + "\n")
+        d = os.path.join(self.t, "projects", "-x")
+        os.makedirs(d)
+        for orch, kid in ((self.W_ORCH, self.W_KID), (self.P_ORCH, self.P_KID)):
+            with open(os.path.join(d, f"{orch}-0000.jsonl"), "w") as handle:
+                handle.write(json.dumps({"content": f"backgrounded · \u001b[36m{kid}\u001b[39m"}) + "\n")
+        with open(os.path.join(self.t, "intent.json"), "w") as handle:
+            json.dump({self.W_GRANDKID: {"slug": "g", "dispatched_by_session": self.W_KID}}, handle)
+        os.environ["ORCH_PROJECTS_DIR"] = os.path.join(self.t, "projects")
+        self.rows = [{"id": i, "group": "waiting", "pending_tool": "Bash(rm x)"} for i in
+                     (self.W_KID, self.P_KID, self.W_GRANDKID)]
+
+    def ids(self, instance):
+        os.environ["PANEL_ORCH_INSTANCE"] = instance
+        mine, unknown, err = panel_instance.split_rows(self.rows)
+        self.assertEqual(err, "")
+        return [r["id"] for r in mine], [r["id"] for r in unknown]
+
+    def test_each_worker_only_on_its_dispatchers_panel(self):
+        self.assertEqual(self.ids("work"), ([self.W_KID, self.W_GRANDKID], []))      # 孫輩繼承：派它的是 work 的 worker
+        self.assertEqual(self.ids("personal"), ([self.P_KID], []))
+        self.assertNotIn(self.W_KID, self.ids("personal")[0] + self.ids("personal")[1])   # 連未歸屬也不出現
+
+    def test_orchestrators_themselves_by_registry(self):
+        import instances
+        self.assertEqual(instances.attribute(self.W_ORCH)[0], "work")
+        self.assertEqual(instances.attribute(self.P_ORCH)[0], "personal")
+
+
 class MoveTest(Fixture):
     def setUp(self):
         super().setUp()

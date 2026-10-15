@@ -25,6 +25,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      # panel 的模組 import 時會讀 dispatch/config.json（gitignore、本機私有）；照 engine job 從範本 seed。
+      - name: Seed config from templates
+        working-directory: .
+        run: cp dispatch/config.example.json dispatch/config.json
       # Test modules bake PANEL_* paths into process-global constants at import
       # ("first importer wins"), so a single discover run cross-contaminates. Run per-file.
       - name: Run unit tests per-file

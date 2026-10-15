@@ -259,8 +259,10 @@ class HttpTest(unittest.TestCase):
         self.jobs = tempfile.mkdtemp(prefix="http-jobs-", dir=_TMP)
         self.assertNotEqual(os.path.realpath(self.jobs), os.path.realpath(_REAL_JOBS))
         mkdirs(self.jobs, SID)
-        # 登記檔用 panel_orch 實際讀的那一份（別的測試檔可能先 import 了 panel），並在收尾還原
-        self.registry = os.path.join(self.jobs, "dispatch-orchestrators")
+        # 登記檔用 panel_orch 實際讀的那一份（別的測試檔可能先 import 了 panel），並在收尾還原。
+        # 放在 jobs **外面**：primary() 刻意回登記檔路徑（"path"，~ 縮寫），放在 jobs 裡面的話
+        # 「不回 inbox 路徑」的斷言會被登記檔路徑誤觸——_TMP 不在 ~ 底下時（CI）必紅。
+        self.registry = os.path.join(tempfile.mkdtemp(prefix="http-reg-", dir=_TMP), "dispatch-orchestrators")
         with open(self.registry, "w", encoding="utf-8") as fh:
             fh.write("")
         self.reg_patch = mock.patch.object(panel_orch, "REGISTRY", self.registry)
@@ -271,6 +273,7 @@ class HttpTest(unittest.TestCase):
     def tearDown(self):
         self.reg_patch.stop()
         shutil.rmtree(self.jobs, ignore_errors=True)
+        shutil.rmtree(os.path.dirname(self.registry), ignore_errors=True)
         panel._cache.update(at=0.0, data=None)
 
     def post(self, path, body):

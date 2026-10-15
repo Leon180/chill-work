@@ -953,10 +953,13 @@ def do_tell(sid, text, tag=""):
         return False, f"查無此 job：{sid}"
     os.makedirs(box, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    _write_new(box, f"{stamp}-{tag}" if tag else stamp, text + "\n")
+    name = _write_new(box, f"{stamp}-{tag}" if tag else stamp, text + "\n")
     # 下一輪 /api/state 立刻看得到「📨 等牠讀」，不等快取過期
     panel_inbox.invalidate()
     _cache["at"] = 0
+    if tag.endswith("-int"):                   # interrupt（§5.7）：工作中下一次工具呼叫就收到；閒置的排進叫醒佇列
+        why = panel_mail.request_wake(sid, text, name, jobs_dir=panel_inbox.JOBS_DIR)
+        return True, "已投遞（打斷）。工作中的話下一次工具呼叫就會收到；閒置的由 orchestrator 叫醒。" + (f"（{why}）" if why else "")
     return True, "已投遞。它會在**結束目前這一輪**時收到（Stop hook 的觸發點）。"
 
 

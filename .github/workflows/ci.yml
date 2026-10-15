@@ -74,6 +74,7 @@ jobs:
           python3 -m unittest discover -s . -p 'test_ctxguard.py'
           python3 -m unittest discover -s . -p 'test_orch_mail.py'
           python3 -m unittest discover -s . -p 'test_delivery.py'
+          python3 -m unittest discover -s . -p 'test_wake_queue.py'
           bash test_watchdog.sh
       - name: hooks
         working-directory: hooks

@@ -433,8 +433,15 @@ def _deliver_pointer(args, meta, path):
     mode, why = dl.allowed(wanted, args.sender, args.deliver, _orch_ids(), args.critical)
     if why:
         print(f"⚠️ 降成 inbox：{why}", file=sys.stderr)
-    name = dl.write_inbox(dl.jobs_dir(), args.deliver, pointer_line(meta, path), f"mail-{args.kind}", "mail", mode)
+    pointer = pointer_line(meta, path)
+    name = dl.write_inbox(dl.jobs_dir(), args.deliver, pointer, f"mail-{args.kind}", "mail", mode)
     print(f"已投遞給 {args.deliver}（{mode}）：{name}", file=sys.stderr)
+    if mode == "interrupt":                        # 閒置的收件人要 orchestrator 叫醒（wake_queue；§5.7 第 4 點）
+        import wake_queue
+        try:
+            wake_queue.request(args.deliver, pointer, args.sender, file=name)
+        except (OSError, ValueError) as exc:       # fail-open：信已在 inbox，Stop／PostToolUse hook 照樣遞
+            print(f"⚠️ 叫醒請求沒寫進佇列：{exc}", file=sys.stderr)
 
 
 def _cmd_get(args):

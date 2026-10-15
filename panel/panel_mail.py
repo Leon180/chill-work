@@ -299,6 +299,18 @@ def check_comments(mid, comments):
     return validate_review({"comments": comments}, blocks(report))[1]
 
 
+def request_wake(sid, text, inbox_name, jobs_dir=None):
+    """面板寫了 interrupt 檔（-int）→ 叫醒佇列（orchestrator/wake_queue.py）。回 "" 或失敗原因；不擋投遞本身。"""
+    if om is None:
+        return IMPORT_ERROR
+    try:
+        import wake_queue
+        wake_queue.request(sid, text, "leon", file=inbox_name, jobs=jobs_dir)
+    except (ImportError, OSError, ValueError) as exc:
+        return f"叫醒請求沒寫進佇列：{type(exc).__name__}: {exc}"
+    return ""
+
+
 # ── I/O ─────────────────────────────────────────────────────
 def _require():
     if om is None:

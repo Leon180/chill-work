@@ -36,6 +36,9 @@ class PatchedCapacityTest(unittest.TestCase):
         for name in ("capacity", "config"):
             sys.modules.pop(name, None)
         cls.capacity = importlib.import_module("capacity")
+        # 這裡測的是硬體閘門。核心預算（budget_ok）依機器核數：GitHub macOS runner 只有 3 核，預設值會被判「設定超賣」
+        # 而在硬體閘門之前就拒派（2026-10-15 PR #3 CI 紅的原因）。預算另有自己的測試，這裡固定放行。
+        cls.capacity.budget_ok = lambda: (True, "stub：預算不在這支測試的範圍")
 
     @classmethod
     def tearDownClass(cls):

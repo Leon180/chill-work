@@ -23,7 +23,7 @@ def _module():
 
 
 def name():
-    explicit = (os.environ.get(ENV) or "").strip()
+    explicit = (os.environ.get(ENV) or os.environ.get("CHILL_INSTANCE") or "").strip()
     if explicit:
         return explicit
     try:

@@ -75,8 +75,47 @@ def jobs_dir():
     return os.path.expanduser(os.environ.get("ORCH_JOBS_DIR") or "~/.claude/jobs")
 
 
+ROOT_MARKER = "instance.json"
+
+
+def chill_home():
+    return os.path.expanduser(os.environ.get("CHILL_HOME") or "~/.chill-work")
+
+
+def instance_root(name):
+    """實例根目錄（DESIGN-instance-root §1；Leon 決策 790601746197）：~/.chill-work/instances/<name>/。"""
+    return os.path.join(chill_home(), "instances", name)
+
+
+def root_defaults(name):
+    """實例根目錄底下的標準位置。data/ 要搬、state/ 不搬、config/ 是實例設定。"""
+    root = instance_root(name)
+    return {"root": root, "root_cwd": root,
+            "registry": os.path.join(root, "data", "registry"),
+            "decisions_path": os.path.join(root, "data", "decisions.json"),
+            "mail_dir": os.path.join(root, "data", "orch-mail"),
+            "bus_path": os.path.join(root, "data", "event-bus.sqlite3"),
+            "memory_dir": os.path.join(root, "data", "memory"),
+            "state_dir": os.path.join(root, "state"),
+            "config_dir": os.path.join(root, "config")}
+
+
+def has_root(name):
+    """實例根目錄已建立（有 instance.json）＝預設路徑改用根目錄底下的；否則沿用舊的散落位置。"""
+    return os.path.exists(os.path.join(instance_root(name), ROOT_MARKER))
+
+
 def defaults_for(name):
-    """非 work 實例的預設值：全部以名字分開，與 work 不共用任何一個檔。"""
+    """預設值。實例根目錄已建立 → 用根目錄底下的標準位置；否則舊的散落位置（work 沿用 2026-10-03 以前的路徑，
+    其他實例以名字分開）。設定檔裡明示的值永遠優先。"""
+    base = _legacy_defaults(name)
+    base.update(root=None, memory_dir=None, state_dir=None, config_dir=None)
+    if has_root(name):
+        base.update(root_defaults(name))
+    return base
+
+
+def _legacy_defaults(name):
     if name == DEFAULT_NAME:
         return dict(WORK_DEFAULTS)
     return {
@@ -116,6 +155,11 @@ def _validate_one(raw):
         if not isinstance(spec[key], str):
             raise InstanceConfigError(f"實例 {name} 的 {key} 必須是字串")
         spec[key] = os.path.expanduser(spec[key])
+    for key in ("root", "memory_dir", "state_dir", "config_dir"):          # 只有實例根目錄建立後才有
+        if spec.get(key) is not None:
+            if not isinstance(spec[key], str):
+                raise InstanceConfigError(f"實例 {name} 的 {key} 必須是字串或 null")
+            spec[key] = os.path.expanduser(spec[key])
     return spec
 
 
@@ -195,13 +239,22 @@ def _orchestrator_instance(jid, specs):
 
 
 def current(env=None, specs=None):
-    """呼叫者（launcher）所屬實例。`ORCH_INSTANCE` 寫錯名字就失敗，不默默歸 work。"""
+    """呼叫者（launcher）所屬實例：CHILL_INSTANCE／ORCH_INSTANCE（寫錯名字就失敗，不默默歸 work）
+    → cwd 在某個實例根目錄底下 → 呼叫者自己的 job 在哪個實例的登記檔 → work。"""
     env = os.environ if env is None else env
     specs = specs if specs is not None else load()
-    explicit = (env.get("ORCH_INSTANCE") or "").strip()
+    explicit = (env.get("CHILL_INSTANCE") or env.get("ORCH_INSTANCE") or "").strip()
     if explicit:
         get(explicit, specs)
         return explicit
+    try:
+        cwd = os.path.realpath(os.getcwd() if env is os.environ else (env.get("PWD") or "/"))
+    except OSError:                                      # cwd 已被刪
+        cwd = "/"
+    for spec in specs:                                   # orchestrator 的 cwd＝實例根（DESIGN-instance-root §1）
+        root = spec.get("root")
+        if root and (cwd == os.path.realpath(root) or cwd.startswith(os.path.realpath(root) + os.sep)):
+            return spec["name"]
     own = os.path.basename((env.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
     if _JID.match(own):
         found = _orchestrator_instance(own, specs)

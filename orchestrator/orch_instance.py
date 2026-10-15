@@ -145,7 +145,11 @@ def panel_plist(spec, python=None):
            # 角色素材與預設組合：所有實例共用一份（開起來就是吉伊卡娃，不必各自設定）
            "PANEL_WORLDS_DIR": spec["worlds_dir"],
            "PANEL_DEFAULT_PICK_PATH": default_pick_path(),
-           "PANEL_HEADLESS": "1"}
+           "PANEL_HEADLESS": "1",
+           # 隔離稽核 #2（2026-10-15）：以前沒產生這兩個，8790 要手動補，否則 personal 的信寫進 work 的倉
+           "CHILL_INSTANCE": spec["name"],
+           "ORCH_MAIL_DIR": spec["mail_dir"],
+           "EVENT_BUS_DB": spec["bus_path"]}
     log = os.path.join(spec["user_dir"], "panel.log")
     panel_dir = panel_dir_for(spec["name"])
     return {
@@ -366,11 +370,31 @@ def render_prompt(spec, template=None):
     return text
 
 
-def _launch_orchestrator(spec, prompt):
-    """起一支 bg session 當這個實例的 orchestrator，回 8 碼 id。"""
+def orchestrator_settings(spec):
+    """實例根目錄建立後：orchestrator 的 --settings 檔（DESIGN-instance-root §3.1）。
+    autoMemoryDirectory 指到 <root>/data/memory——memory 跟著實例走，不跟 cwd 編碼的 ~/.claude/projects/… 走。
+    沒有實例根目錄（舊的散落位置）→ None，照舊不帶 --settings。回 (路徑或 None)。"""
+    if not spec.get("memory_dir") or not spec.get("config_dir"):
+        return None
+    os.makedirs(spec["config_dir"], exist_ok=True)
+    os.makedirs(spec["memory_dir"], exist_ok=True)
+    path = os.path.join(spec["config_dir"], "orchestrator-settings.json")
+    _write_if_changed(path, (json.dumps({"autoMemoryDirectory": spec["memory_dir"]}, ensure_ascii=False, indent=2)
+                             + "\n").encode())
+    return path
+
+
+def launch_argv(spec, prompt):
     label = f"orch-{spec['name']}"
-    out = subprocess.run([_claude_bin(), "--bg", "--remote-control", label, "-n", label, prompt],
-                         cwd=spec["root_cwd"], capture_output=True, text=True, timeout=120)
+    settings = orchestrator_settings(spec)
+    return [_claude_bin(), "--bg", "--remote-control", label, "-n", label,
+            *(["--settings", settings] if settings else []), prompt]
+
+
+def _launch_orchestrator(spec, prompt):
+    """起一支 bg session 當這個實例的 orchestrator，回 8 碼 id。CHILL_INSTANCE 帶進它的環境：它跑的每個工具都知道自己是誰。"""
+    out = subprocess.run(launch_argv(spec, prompt), cwd=spec["root_cwd"], capture_output=True, text=True, timeout=120,
+                         env={**os.environ, "CHILL_INSTANCE": spec["name"]})
     text = re.sub(r"\x1b\[[0-9;]*m", "", (out.stdout or "") + (out.stderr or ""))
     found = re.search(r"backgrounded\W+([0-9a-f]{8})", text)
     if not found:

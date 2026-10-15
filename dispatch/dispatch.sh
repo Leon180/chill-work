@@ -22,9 +22,11 @@ SKILL_DIR="$HOME/.claude/skills/dispatch"
 cd "$SKILL_DIR" || exit 1
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-SETTINGS="$SKILL_DIR/worker-settings.json"
 CONTRACT="$SKILL_DIR/worker-contract.md"
-python3 -c "import config; config.render_worker_settings()" 2>/dev/null
+# 渲染結果的位置由 config 決定（release 裡是 ~/.chill-work/shared/dispatch/，checkout 是程式碼旁邊；DESIGN-release-deploy R1）。
+# 渲染失敗 → 退回舊位置；那裡沒有檔（release）就會在下面的驗證被拒派——寧可不派也不要拿舊設定裸奔。
+SETTINGS="$(python3 -c "import config; print(config.render_worker_settings())" 2>/dev/null)"
+[ -n "$SETTINGS" ] && [ -f "$SETTINGS" ] || SETTINGS="$SKILL_DIR/worker-settings.json"
 
 # settings 壞掉不能派：JSON 無效時 worker 可能整份設定失效，deny 規則
 # （rm / curl / git push / 寫 ~/.claude）就不生效了。寧可不派也不要裸奔。
@@ -38,7 +40,8 @@ home = os.path.expanduser("~")
 need = {"Bash(rm:*)", "Bash(curl:*)",
         f"Write({home}/.claude/settings.json)",
         f"Write({home}/.claude/hooks/**)",
-        f"Write({home}/.claude/skills/**)"}
+        f"Write({home}/.claude/skills/**)",
+        f"Write({home}/.chill-work/**)"}        # release 與 shared 設定（DESIGN-release-deploy R5）
 missing = need - set(p.get("deny", []))
 if missing:
     print("deny 規則缺少:", ", ".join(sorted(missing)), file=sys.stderr)

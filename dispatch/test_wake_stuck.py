@@ -60,7 +60,8 @@ SETTINGS = {"permissions": {"defaultMode": "acceptEdits", "deny": [
     "Bash(rm:*)", "Bash(curl:*)", "Bash(git push:*)",
     "Write(/Users/me/.claude/settings.json)",
     "Write(/Users/me/.claude/hooks/**)",
-    "Write(/Users/me/.claude/skills/**)"]},
+    "Write(/Users/me/.claude/skills/**)",
+    "Write(/Users/me/.chill-work/**)"]},                     # R5：validator 也要求擋 release 目錄
     "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 auto_verify.py hook"}]}]}}
 
 

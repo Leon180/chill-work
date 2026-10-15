@@ -23,9 +23,10 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 # 一律絕對路徑 + `env -C` / `git -C`。
 PY() { python3 "$V2_DIR/_run.py" "$@"; }
 
-SETTINGS="$V2_DIR/worker-settings.json"
 CONTRACT="$(python3 -c "import sys;sys.path.insert(0,'$V2_DIR');import config;print(config.V1_LIB)")/worker-contract.md"
-python3 -c "import sys;sys.path.insert(0,'$V2_DIR');import config;config.render_worker_settings()" 2>/dev/null
+# 渲染位置由 config 決定（release 裡在 ~/.chill-work/shared/orchestrator/；DESIGN-release-deploy R1）。失敗退回舊位置，驗證不過就拒派。
+SETTINGS="$(python3 -c "import sys;sys.path.insert(0,'$V2_DIR');import config;print(config.render_worker_settings())" 2>/dev/null)"
+[ -n "$SETTINGS" ] && [ -f "$SETTINGS" ] || SETTINGS="$V2_DIR/worker-settings.json"
 
 # settings 壞掉不能派：JSON 無效時 worker 可能整份設定失效，deny 規則
 # （rm / curl / git push / 寫 ~/.claude）就不生效了。寧可不派也不要裸奔。
@@ -39,7 +40,8 @@ home = os.path.expanduser("~")
 need = {"Bash(rm:*)", "Bash(curl:*)",
         f"Write({home}/.claude/settings.json)",
         f"Write({home}/.claude/hooks/**)",
-        f"Write({home}/.claude/skills/**)"}
+        f"Write({home}/.claude/skills/**)",
+        f"Write({home}/.chill-work/**)"}        # release 與 shared 設定（DESIGN-release-deploy R5）
 missing = need - set(p.get("deny", []))
 if missing:
     print("deny 規則缺少:", ", ".join(sorted(missing)), file=sys.stderr)

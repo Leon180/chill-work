@@ -269,11 +269,24 @@ def run(stdin_text):
     return ""
 
 
-def hook_entry(script=SCRIPT):
-    """settings.json `hooks.Stop` 陣列裡的一個元素（指向這支檔案的 realpath）。
+def stable_path(path):
+    """寫進 settings.json 的路徑不能釘在某一版 release（DESIGN-release-deploy R2）：
+    `~/.chill-work/releases/<ver>/x` → `~/.chill-work/current/x`，切換版本後 hook 自動跟著走。其他路徑原樣。"""
+    chill = os.path.expanduser(os.environ.get("CHILL_HOME") or "~/.chill-work")
+    releases = os.path.realpath(os.path.join(chill, "releases"))
+    real = os.path.realpath(path)
+    if not real.startswith(releases + os.sep):
+        return path
+    rest = os.path.relpath(real, releases).split(os.sep, 1)
+    return os.path.join(chill, "current", rest[1]) if len(rest) == 2 else path
+
+
+def hook_entry(script=None):
+    """settings.json `hooks.Stop` 陣列裡的一個元素（指向這支檔案；在 release 裡就指 current 連結，見 stable_path）。
 
     包成「檔案不在就跳過、結束碼一律 0」：python 找不到檔是 rc=2，而 Stop hook rc=2 會擋下每一支 session
     （2026-10-14 ctxguard 的 live patch 指向不存在的路徑，實際發生過）。"""
+    script = script or stable_path(SCRIPT)
     command = f"test -f {script} && python3 {script}; exit 0"
     return {"hooks": [{"type": "command", "command": command, "timeout": HOOK_TIMEOUT_S}]}
 

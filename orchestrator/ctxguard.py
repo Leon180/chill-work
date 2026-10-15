@@ -204,13 +204,15 @@ def run(stdin_text, now=None):
         return ""
 
 
-def hook_command(script=SCRIPT):
+def hook_command(script=None):
     """Stop hook 的 rc=2 會擋下每一支 session 的結束（python 找不到檔就是 rc=2）。
-    所以指令一律包成：檔案不在就跳過，任何結束碼都改成 0。2026-10-14 實際踩過：指向不存在的路徑。"""
+    所以指令一律包成：檔案不在就跳過，任何結束碼都改成 0。2026-10-14 實際踩過：指向不存在的路徑。
+    路徑在 release 裡就改指 current 連結（askguard.stable_path；DESIGN-release-deploy R2）。"""
+    script = script or askguard.stable_path(SCRIPT)
     return f"test -f {script} && python3 {script}; exit 0"
 
 
-def hook_entry(script=SCRIPT):
+def hook_entry(script=None):
     return {"hooks": [{"type": "command", "command": hook_command(script), "timeout": 15}]}
 
 

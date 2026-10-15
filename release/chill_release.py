@@ -58,7 +58,7 @@ def cmd_diff(a):
     report = rel_normdiff.compare(tree, os.path.expanduser(a.against), a.map, a.expected)
     for line in report["unexpected"][:200]:
         print(line)
-    print(f"非預期差異 {len(report['unexpected'])} 段；預期內 {report['expected']} 段；只在 release {len(report['only_release'])} 檔；"
+    print(f"非預期差異 {len(report['unexpected_keys'])} 段；預期內 {report['expected']} 段；只在 release {len(report['only_release'])} 檔；"
           f"只在對照 {len(report['only_other'])} 檔")
     return 0 if not report["unexpected"] else 1
 

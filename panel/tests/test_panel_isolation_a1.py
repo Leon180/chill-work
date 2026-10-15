@@ -66,6 +66,19 @@ class SplitTest(Fixture):
         os.environ["PANEL_ORCH_INSTANCE"] = "personal"
         self.assertEqual([r["id"] for r in panel_instance.split_rows(rows)[0]], [PERS_W])
 
+    def test_hidden_and_missing_split_by_instance(self):
+        # orch-personal 2026-10-15：personal 面板的 hidden backlog 列出 work 的舊 session
+        hidden = [{"id": WORK_W, "stale_h": 60}, {"id": PERS_W, "stale_h": 70}, {"id": UNTAGGED, "stale_h": 80}]
+        os.environ["PANEL_ORCH_INSTANCE"] = "personal"
+        rows, hid, missing, unattributed, err = panel_instance.split_groups(
+            [{"id": WORK_W}], hidden, [WORK_W, PERS_W, UNTAGGED])
+        self.assertEqual((rows, err), ([], ""))
+        self.assertEqual([h["id"] for h in hid], [PERS_W])
+        self.assertEqual(missing, [PERS_W])
+        self.assertEqual([(u["id"], u["group"]) for u in unattributed], [(UNTAGGED, "hidden")])
+        os.environ["PANEL_ORCH_INSTANCE"] = "work"
+        self.assertEqual([h["id"] for h in panel_instance.split_groups([], hidden, [])[1]], [WORK_W])
+
     def test_decisions_other_instance_hidden_unknown_kept(self):
         rows = [{"id": "1" * 12, "session": WORK_W}, {"id": "2" * 12, "session": PERS_W},
                 {"id": "3" * 12, "session": UNTAGGED}, {"id": "4" * 12, "session": ""}]

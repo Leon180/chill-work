@@ -776,8 +776,7 @@ def _snap():
     rows = [r for r in rows if str(r["id"])[:8] not in orch_ids]
     # 多實例：只畫本實例的 worker。2026-10-15 起嚴格歸屬：歸不到實例的（沒標記、不在任何登記檔）不混進主清單，
     # 另列 groups.unattributed（personal 早期派的 worker 以前被當成 work 畫在這裡）。要在 counts 之前，數字才一致。
-    rows, unattributed, instance_error = panel_instance.split_rows(rows)
-    hidden, hidden_unknown, _ = panel_instance.split_rows(hidden or [])
+    rows, hidden, missing, unattributed, instance_error = panel_instance.split_groups(rows, hidden, missing)
     # 每隻加 inbox（訊息還在等牠讀）與 alive（看起來在工作、其實停了）。只 listdir／stat，有快取。
     rows = panel_inbox.annotate(rows)
     # 交件／等你回覆而且交了 NEXT_ACTION.json 的：附 `next_action.py check` 的判定（只標不執行；背景跑、有快取）
@@ -805,8 +804,7 @@ def _snap():
             "hidden": hidden,           # done 未結案但落在時間窗之外
             "missing": missing,         # 帳本裡已結案、但 session 已被 claude rm
             # 歸不到任何實例的 session（主清單不畫；用 dispatch 的 untagged_report.py 看建議、instances.py tag 歸屬）
-            "unattributed": [{"id": r.get("id", ""), "name": r.get("name", ""), "group": r.get("group", "")}
-                             for r in unattributed] + [{**h, "group": "hidden"} for h in hidden_unknown],
+            "unattributed": unattributed,
         },
         # ps 讀不到時，「沒有人在背景喚醒」是不知道，不是沒有。講出來。
         "liveness_error": liveness_error,

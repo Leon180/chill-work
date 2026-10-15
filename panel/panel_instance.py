@@ -84,6 +84,20 @@ def split_rows(rows, key="id"):
     return mine, unknown, ""
 
 
+def split_groups(rows, hidden, missing):
+    """/api/state 的三群一起分實例。回 (rows, hidden, missing, unattributed, 錯誤)。
+
+    2026-10-15 orch-personal：8790 的「N 支交件超過 48h 未結案」列出 work 的舊 session——hidden 與 missing
+    也要照 split_rows 分。missing 是已結案又被 `claude rm` 的 id 字串：只留本實例的（歸不到的已結案，不是待辦）。
+    unattributed 合併主清單與 hidden 裡歸不到的，A-1 只畫一列。"""
+    rows, unknown, error = split_rows(rows)
+    hidden, hidden_unknown, _ = split_rows(hidden or [])
+    kept_missing, _, _ = split_rows([{"id": m} for m in missing or []])
+    unattributed = ([{"id": r.get("id", ""), "name": r.get("name", ""), "group": r.get("group", "")} for r in unknown]
+                    + [{**h, "group": "hidden"} for h in hidden_unknown])
+    return rows, hidden, [m["id"] for m in kept_missing], unattributed, error
+
+
 def filter_decisions(rows):
     """決策檔本來就一個實例一份；有掛 session 的再確認那支屬於本實例。沒掛 session 的保留。"""
     tagged = [r for r in rows if r.get("session")]

@@ -178,7 +178,9 @@ class Progress:
             env[name] = pdeploy.env_target(self.state.get("cd_deploys"), name, tag_sha) if not cd_error or \
                 self.state.get("cd_deploys") else {"error": f"讀不到 cd.yml 部署紀錄：{cd_error}"}
         env["prod"] = self._prod(sources, fetched is not None, tag_sha)
-        env["deploy_failed"] = pdeploy.unresolved_failures(self.state.get("cd_deploys"), self.cfg["slug"])
+        dev_ok = [d.get("at", "") for d in ps.successful_deploys(self.state.get("dev_deploys") or {})]   # ci.yml（develop）的 dev 部署
+        env["deploy_failed"] = pdeploy.unresolved_failures(self.state.get("cd_deploys"), self.cfg["slug"],
+                                                           later_ok={"dev": max(dev_ok, default="")})
         return env
 
     def _prod(self, sources, git_ok, tag_sha):

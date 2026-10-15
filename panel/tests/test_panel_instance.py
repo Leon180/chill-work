@@ -72,6 +72,8 @@ def _fake_instances(config_exists=True, broken=False):
 
     mod.InstanceConfigError = InstanceConfigError
     mod.load, mod.get, mod.filter_rows = load, get, filter_rows
+    # 2026-10-15 嚴格歸屬：沒列在 OWNER 的＝歸不到（不再默默算 work）
+    mod.instance_of_strict = lambda jid, specs=None: OWNER.get(str(jid)[:8])
     mod.orchestrator_ids = lambda specs=None: {"149c7ad6", "23ba5310"}
     return mod
 
@@ -158,7 +160,7 @@ def _agent(jid):
 class SnapTest(_Base):
     def snap(self):
         panel = _panel()
-        working = [_agent("aaaaaaa1"), _agent("bbbbbbb2")]
+        working = [_agent("aaaaaaa1"), _agent("bbbbbbb2"), _agent("ddddddd4")]   # ddddddd4：沒標記
         blocked = [_agent("ccccccc3")]
         with mock.patch.object(panel.inbox, "closed", return_value={}), \
              mock.patch.object(panel.inbox, "working", return_value=working), \
@@ -184,15 +186,18 @@ class SnapTest(_Base):
         self.assertEqual(out["instance"], {"name": "personal", "filtering": True, "error": ""})
         admit.assert_called_with(instance="personal")
 
-    def test_work_board_keeps_work_and_untagged(self):
+    def test_work_board_keeps_work_untagged_goes_to_unattributed(self):
+        """2026-10-15 起：沒標記的不再畫在 work 的主清單（personal 早期的 worker 就是這樣混進來的），另列 unattributed。"""
         self.use("work")
         out, _ = self.snap()
         self.assertEqual(sorted(c["id"] for c in out["cats"]), ["bbbbbbb2", "ccccccc3"])
+        self.assertEqual([u["id"] for u in out["groups"]["unattributed"]], ["ddddddd4"])
+        self.assertEqual(sum(out["groups"]["counts"].values()), 2)                     # 數字只算主清單
 
     def test_legacy_board_unfiltered_and_admit_called_without_instance(self):
         self.use(config_exists=False)
         out, admit = self.snap()
-        self.assertEqual(len(out["cats"]), 3)
+        self.assertEqual(len(out["cats"]), 4)
         admit.assert_called_with()
         self.assertFalse(out["instance"]["filtering"])
 

@@ -133,6 +133,17 @@ def from_cats(cats, hidden, verify, now, thresholds=None):
     return out + ([backlog] if backlog else [])
 
 
+def from_unattributed(rows, now, thresholds=None):
+    """歸不到實例的 session 合成**一列**（同 hidden backlog 的做法）：不混進主清單，也不藏起來。"""
+    rows = [r for r in rows or [] if r.get("id")]
+    if not rows:
+        return []
+    names = "、".join(str(r.get("name") or r["id"])[:24] for r in rows[:3]) + ("…" if len(rows) > 3 else "")
+    return [_item("unattributed", f"unattributed×{len(rows)}", f"{len(rows)} 支 session 歸不到實例（{names}）", "you",
+                  "確認屬於哪個實例：python3 ~/.claude/skills/dispatch/untagged_report.py", None, now,
+                  action={"kind": "unattributed"}, thresholds=thresholds)]
+
+
 def _hidden_backlog(hidden, now, thresholds):
     """交件超過 48h（主畫面隱藏的）合成**一列**，不是一支一列。
 
@@ -204,7 +215,8 @@ def build(now, state=None, decisions=None, progress=None, verify=None, threshold
     items = (from_decisions(decisions, now, thresholds)
              + from_replies(replies, now, thresholds)
              + from_cats(state.get("cats"), (state.get("groups") or {}).get("hidden"), verify, now, thresholds)
-             + from_progress(progress, now, thresholds))
+             + from_progress(progress, now, thresholds)
+             + from_unattributed((state.get("groups") or {}).get("unattributed"), now, thresholds))
     items = sort_items(items)
     counts = {owner: sum(1 for i in items if i["owner"] == owner) for owner in OWNER_ORDER}
     # 報告不單獨成列：報告是交付物不是回覆請求，只有「掛在未回覆決策上」（attached＋open）才算 Leon 待辦。

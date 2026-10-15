@@ -33,6 +33,7 @@ import threading
 import time
 
 import tracking_bind
+import tracking_pace
 import tracking_poll
 import tracking_sources as src
 import tracking_tree
@@ -198,6 +199,9 @@ class Tracker(Actions, WatchMixin):
         self.last_round, self.selfids, self.selfcheck = pick("last_round"), pick("self"), pick("selfcheck")
         self.selfcheck.pop("running", None)          # 重啟前沒跑完的自檢不會再回來
         self.notif = pick("notifications")            # GitHub 通知來源的狀態（見 tracking_notify.py）
+        pace = pick("pace")                           # 適應式間隔與 429 的狀態（見 tracking_pace.py）
+        self.effective_s = pace.get("effective_s") or None
+        self.blocked_until = pace.get("blocked_until") or 0
         self.assigned = pick("assigned")              # 指派給 Leon 的 ClickUp 單（見 tracking_bus.py「追蹤集補洞」）
         self._bus_batch = []
         self._polled_ok = []
@@ -217,7 +221,8 @@ class Tracker(Actions, WatchMixin):
     def _save_state(self):
         _write_json(self._path("state.json"), {
             "targets": self.targets, "sources": self.sources, "last_round": self.last_round,
-            "self": self.selfids, "selfcheck": self.selfcheck, "notifications": self.notif, "assigned": self.assigned})
+            "self": self.selfids, "selfcheck": self.selfcheck, "notifications": self.notif, "assigned": self.assigned,
+            "pace": {"effective_s": self.effective_s, "blocked_until": self.blocked_until}})
 
     def _save_events(self):
         _write_json(self._path("events.json"), {"events": self.events, "seen": self.seen})
@@ -330,6 +335,7 @@ class Tracker(Actions, WatchMixin):
                                          "（在這個側欄的「ClickUp token」欄位貼上即可）",
                                          "kind": src.NEEDS_HUMAN, "streak": 1}]
         self._record_sources(stats, cu, gh)
+        self.blocked_until = max(getattr(cu, "blocked_until", 0) or 0, 0) if cu is not None else 0
         return self._fresh
 
     def _fail(self, s, tid, message, target_error, kind):
@@ -498,7 +504,10 @@ class Tracker(Actions, WatchMixin):
             self._seen_set = set(self.seen)
             self.last_round = {"started_at": started, "finished_at": now,
                                "duration_s": round(now - started, 1), "new_events": fresh, "error": err}
-            self.next_at = now + int(self.config.get("interval_s") or DEFAULT_INTERVAL_S)
+            base = int(self.config.get("interval_s") or DEFAULT_INTERVAL_S)
+            self.effective_s = tracking_pace.next_interval(self.effective_s, base, fresh,
+                                                           self.config.get("adaptive", True) is not False)
+            self.next_at = tracking_pace.next_at(now, self.effective_s, self.blocked_until)
             try:
                 self._save_state()
                 self._save_events()
@@ -558,6 +567,9 @@ class Tracker(Actions, WatchMixin):
             deep_s = int(self.config.get("deep_every_s") or DEEP_EVERY_S)
             return {
                 "enabled": bool(self.config.get("enabled")), "interval_s": interval,
+                "adaptive": self.config.get("adaptive", True) is not False,
+                "effective_interval_s": self.effective_s or interval,
+                "rate_limited_until": _iso(self.blocked_until) if self.blocked_until > self.now() else "",
                 "deep_every_s": deep_s, "deep_every_rounds": max(1, -(-deep_s // interval)),
                 "next_at": _iso(self.next_at) if self.config.get("enabled") else "",
                 "last_round": {**self.last_round, "started_at": _iso(self.last_round.get("started_at")),

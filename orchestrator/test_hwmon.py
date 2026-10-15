@@ -21,7 +21,9 @@ import hwmon_parse as parse     # noqa: E402
 import hwmon_rules as rules     # noqa: E402
 
 FIX = os.path.join(HERE, "fixtures", "hwmon")
-DISPATCH_DIR = os.path.expanduser("~/.claude/skills/dispatch")   # 只 import instances.py，不讀任何狀態檔
+# 只 import instances.py，不讀任何狀態檔。用 repo 裡相鄰的那份：~/.claude/skills/dispatch 是
+# 本機安裝（CI 上不存在，本機測到的是 live 不是這個分支）。
+DISPATCH_DIR = os.path.join(os.path.dirname(HERE), "dispatch")
 
 # 2026-10-05 15:03 本機實際輸出
 SWAP_REAL = "total = 12288.00M  used = 11395.94M  free = 892.06M  (encrypted)"

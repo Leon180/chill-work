@@ -15,7 +15,7 @@ DESIGN-worker-task-model.md〈事件匯流〉。
 ## 事件格式（對照 CloudEvents：id／source／type／subject／time／dataref）
   seq          單調遞增（SQLite AUTOINCREMENT：不重用、不倒退）＝訂閱者的游標
   source       clickup | github | panel | …           （CloudEvents source）
-  entity       clickup:task/86eyuzf78、github:org/repo#123   （subject：同一個實體的事件可以投影成狀態）
+  entity       clickup:task/86zzdemo1、github:org/repo#123   （subject：同一個實體的事件可以投影成狀態）
   kind         comment | reply | status | description | ci | review | notification | ack | …   （type）
   actor        誰做的（顯示名）；actor_self＝是不是 Leon 自己（含用他的帳號在跑的 worker）
   ts           來源端偵測到的時間（epoch 秒）

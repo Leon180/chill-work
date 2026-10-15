@@ -31,7 +31,7 @@ class StoreTest(unittest.TestCase):
         return om.put(body, **args)
 
     def test_put_get_roundtrip_and_pointer(self):
-        meta, path, created = self.put(ref="86eyuzf78")
+        meta, path, created = self.put(ref="86zzdemo1")
         self.assertTrue(created)
         self.assertRegex(meta["id"], r"^[0-9a-f]{16}$")
         got, body = om.read(meta["id"], self.root)

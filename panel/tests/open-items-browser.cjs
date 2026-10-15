@@ -153,11 +153,11 @@ async function run(browser){
 
 /* 「別人留言等你回」（事件匯流投影）：列出、開原單、按「已處理」→ 真的後端在暫存匯流寫一則 panel ack */
 async function replyRow(browser, errors){
-  const ENT = 'clickup:task/86eyuzf78';
+  const ENT = 'clickup:task/86zzdemo1';
   const reply = {at: 1, counts: {you: 1, ci: 0, worker: 0, external: 0, reports_pending: 0}, gaps: [], items: [
-    {kind: 'reply', ref: 'CU-86eyuzf78', title: '新留言（Linus Yu）：第 4 點要確認' + XSS, owner: 'you', next: '回覆 Linus Yu（共 2 則）',
-     since: 1, age_s: 3600, severity: 'orange', url: 'https://app.clickup.com/t/86eyuzf78',
-     action: {kind: 'reply', url: 'https://app.clickup.com/t/86eyuzf78', entity: ENT, seq: 7}},
+    {kind: 'reply', ref: 'CU-86zzdemo1', title: '新留言（Linus Yu）：第 4 點要確認' + XSS, owner: 'you', next: '回覆 Linus Yu（共 2 則）',
+     since: 1, age_s: 3600, severity: 'orange', url: 'https://app.clickup.com/t/86zzdemo1',
+     action: {kind: 'reply', url: 'https://app.clickup.com/t/86zzdemo1', entity: ENT, seq: 7}},
     {kind: 'reply', ref: 'CU-bad', title: '壞的 entity', owner: 'you', next: 'x', since: 1, age_s: 1, severity: 'none', url: '',
      action: {kind: 'reply', url: 'javascript:alert(1)', entity: '../etc', seq: 1}}]};
   const p = await browser.newPage({viewport: {width: 1440, height: 1000}});
@@ -168,7 +168,7 @@ async function replyRow(browser, errors){
   await p.goto(origin + '/?view=open');
   await p.waitForSelector('[data-oi-ack]', {timeout: 9000}).catch(() => null);
   check('等你回：列出「回覆 Linus Yu」、開原單是外部連結', (await p.textContent('#oi-view')).includes('回覆 Linus Yu')
-    && await p.$('a[data-external][href="https://app.clickup.com/t/86eyuzf78"]') !== null);
+    && await p.$('a[data-external][href="https://app.clickup.com/t/86zzdemo1"]') !== null);
   check('負對照：entity／url 不合格的那列沒有按鈕、沒有 javascript: 連結',
     await p.$$eval('[data-oi-ack]', b => b.length) === 1 && await p.$('a[href^="javascript"]') === null);
   const before = served;

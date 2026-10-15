@@ -1,7 +1,7 @@
 """追蹤引擎 → 事件匯流（orchestrator/event_bus.py）的轉接層，外加兩件第一期要的事：
 
 1. **轉接**：tracking 的事件（鍵 `cu:<id>:…`／`gh:<repo>#<n>:…`）轉成統一格式寫進日誌。不改抓取邏輯。
-2. **追蹤集補洞**（2026-10-14 86eyuzf78 實例）：追蹤目標原本只來自「活著的 session 綁定」＋GitHub 釘選／通知。
+2. **追蹤集補洞**（2026-10-14 的實例）：追蹤目標原本只來自「活著的 session 綁定」＋GitHub 釘選／通知。
    綁定的 session 一結案，單還在進行中、PM 還在留言，面板就不再抓了（那張單最後一次抓是 10:45，Linus 之後留了兩則）。
    補兩個 origin：`assigned`（ClickUp 指派給 Leon、未關閉）與 `decision`（未回覆決策的 ref 是 ClickUp 單號）。
 3. **投影**：哪幾張單「別人留了言、Leon 還沒回」→ A-1 未結案清單的「回覆 X」列（open_items.from_replies）。

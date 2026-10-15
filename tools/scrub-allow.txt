@@ -10,6 +10,8 @@ panel/tests/test_tracking_progress_engine.py	^86eyaaa\d\d$
 panel/tests/test_panel_orch.py	^(192\.168\.1\.5|10\.0\.0\.1)$
 panel/tests/test_panel_slack.py	^192\.168\.1\.9$
 panel/tests/test_tracking.py	^10\.0\.0\.2$
+# ChillPets 的 URLPolicy 只放行本機面板：非本機私有網段位址是刻意的反例
+pets/ChillPets/Tests/ChillPetsCoreTests/CoreTests.swift	^10\.0\.0\.1$
 # 路徑遮蔽測試的假家目錄
 panel/tests/test_panel_resources.py	^/Users/someone$
 # mod 測試以 mock.env 給的假 HOME

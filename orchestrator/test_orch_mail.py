@@ -275,6 +275,15 @@ class InstanceTest(unittest.TestCase):
             meta, path, _ = self.put(f"{sender} 寫的\n", sender)
             self.assertEqual((os.path.dirname(path), meta["instance"]), (self.dirs[None], ""), sender)
 
+    def test_subagent_put_follows_calling_session(self):
+        """2026-10-15：研究 subagent 用自取的 --from put，進了待歸屬。subagent 跑在父 session 的 job 裡 → 跟父親走。"""
+        os.environ["CLAUDE_JOB_DIR"] = f"/x/jobs/{self.PERSONAL}"
+        meta, path, _ = self.put("subagent 的研究\n", "research-agent")
+        self.assertEqual((os.path.dirname(path), meta["instance"]), (self.dirs["personal"], "personal"))
+        os.environ["CLAUDE_JOB_DIR"] = f"/x/jobs/{self.STRAY}"                          # 呼叫者也歸不到：仍待歸屬
+        meta, path, _ = self.put("沒有歸屬的呼叫者\n", "research-agent")
+        self.assertEqual(os.path.dirname(path), self.dirs[None])
+
     def test_slug_sender_resolves(self):
         """寄件者是派工 slug（例 rv8046）→ 意向書找到 session → 它的實例（不是待歸屬）。"""
         with open(os.environ["ORCH_INTENT_FILE"], "w") as handle:

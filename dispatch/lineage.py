@@ -4,7 +4,7 @@
 某實例登記檔裡的 orchestrator 的 transcript 出現這一行＝那支 session 是這個實例派的。
 同一支 session 出現在兩個實例的 orchestrator 底下（例如交接時互相提到）→ 不算（不知道）。
 
-transcript：~/.claude/projects/*/<orchestrator 完整 session id>.jsonl（ORCH_PROJECTS_DIR 可覆寫，測試用）。
+transcript：~/.claude/projects/*/<orchestrator 完整 session id>.jsonl（見 projects_dir）。
 快取：每個檔記 (大小, 已讀到的位置, 找到的 id)；transcript 只會往後長，新內容才讀。讀不到的檔略過，不當錯誤。
 """
 import glob
@@ -18,7 +18,13 @@ _files = {}            # path → (已讀位置, set(id))
 
 
 def projects_dir():
-    return os.path.expanduser(os.environ.get("ORCH_PROJECTS_DIR") or "~/.claude/projects")
+    """ORCH_PROJECTS_DIR，否則 jobs 目錄旁邊的 projects/（live＝~/.claude/projects）：測試把 ORCH_JOBS_DIR 指到暫存目錄時
+    自動跟著隔離，不會去讀真的 transcript。"""
+    explicit = os.environ.get("ORCH_PROJECTS_DIR")
+    if explicit:
+        return os.path.expanduser(explicit)
+    jobs = os.path.expanduser(os.environ.get("ORCH_JOBS_DIR") or "~/.claude/jobs")
+    return os.path.join(os.path.dirname(os.path.abspath(jobs)), "projects")
 
 
 def _scan(path):

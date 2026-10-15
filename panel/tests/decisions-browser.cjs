@@ -191,7 +191,7 @@ async function realBackend(browser){
     && posts[0].body.also_session === false, posts);
   const oBox = inbox(ORCH);
   check('F9 真的寫進（暫存的）orchestrator inbox，檔名帶決策 id、內容開頭是 [決策 id] 標題',
-    oBox.length === 1 && oBox[0].endsWith('-dec-' + idA + '-panel.md')
+    oBox.length === 1 && oBox[0].endsWith('-dec-' + idA + '-int-panel.md')   // 決策回覆＝interrupt（§5.7）
     && read(ORCH, oBox[0]).startsWith('[決策 ' + idA + '] 要不要同步 #7486？'), oBox);
   check('F10 預設不送來源 session', inbox(WORKER).length === 0, inbox(WORKER));
   check('F11 列表這一則移到「已結束」、徽章變 2', await eventually(page, () =>

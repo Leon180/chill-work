@@ -359,12 +359,41 @@ def read(mid):
             "blocks": len(blocks(body)), "reviews": reviews_for(mid)}
 
 
-def review(mid, body, deliver, now=None):
-    """存評論、投遞指標。回 (http 狀態碼, payload)。deliver(sid, text, tag) → (ok, 訊息)。"""
+DELIVERIES = ("inbox", "interrupt")
+DEFAULT_REVIEW_DELIVERY = "interrupt"     # Leon 決策 37d70c8b0072：留言預設打斷（面板切換鈕可改）
+
+
+def _delivery(body):
+    value = body.get("delivery", DEFAULT_REVIEW_DELIVERY) if isinstance(body, dict) else DEFAULT_REVIEW_DELIVERY
+    if value not in DELIVERIES:
+        raise MailViewError(f"delivery 要是 {DELIVERIES} 之一")
+    return value
+
+
+def _tag(base, delivery):
+    return f"{base}-int" if delivery == "interrupt" else base
+
+
+def _tell_orchestrator(author, pointer, delivery, deliver, current_orch):
+    """§5.7 第 2 點：Leon 的留言**永遠**送一行指標給該實例的 orchestrator（作者就是它的話不重送）。回 (ok, 訊息)。"""
+    if current_orch is None:
+        return False, "沒有接 orchestrator"
+    orch, why = current_orch()
+    if not orch:
+        return False, why
+    if orch == author:
+        return True, "作者就是 orchestrator"
+    return deliver(orch, f"[Leon 評論 {author or '—'} 的報告] {pointer}", _tag("mail-review", delivery))
+
+
+def review(mid, body, deliver, now=None, current_orch=None):
+    """存評論、投遞指標。回 (http 狀態碼, payload)。deliver(sid, text, tag) → (ok, 訊息)；
+    current_orch() → (orchestrator id 或 None, 理由)：同一行指標也送它（§5.7）。"""
     _require()
     try:
         meta, report = om.read(mid)
         overall, comments = validate_review(body, blocks(report))
+        delivery = _delivery(body)
     except (om.MailError, MailViewError) as exc:
         return 400, {"ok": False, "message": str(exc)}
     text = compose(meta, overall, comments)
@@ -378,14 +407,18 @@ def review(mid, body, deliver, now=None):
     with open(os.path.join(_reviews_dir(), f"{rmeta['id']}.json"), "w", encoding="utf-8") as handle:
         json.dump(side, handle, ensure_ascii=False, indent=1)
     author = str(meta.get("from") or "")
+    how = "打斷" if delivery == "interrupt" else "收件匣"
     if SESSION_RE.match(author):
-        ok, msg = deliver(author, pointer, "mail-review")
+        ok, msg = deliver(author, pointer, _tag("mail-review", delivery))
         delivered = bool(ok)
-        message = "已存，並把指標投遞給 " + author if ok else f"已存；投遞給 {author} 失敗：{msg}"
+        message = f"已存，並把指標投遞給 {author}（{how}）" if ok else f"已存；投遞給 {author} 失敗：{msg}"
     else:
         delivered = False
         message = f"已存；寫報告的「{author}」不是 session id，沒有可以投遞的 inbox"
-    return 200, {"ok": True, "review": side, "pointer": pointer, "delivered": delivered, "message": message}
+    o_ok, o_msg = _tell_orchestrator(author, pointer, delivery, deliver, current_orch)
+    message += "；orchestrator：" + ("已通知" if o_ok else f"沒通知到（{o_msg}）")
+    return 200, {"ok": True, "review": side, "pointer": pointer, "delivered": delivered, "delivery": delivery,
+                 "orchestrator_notified": bool(o_ok), "message": message}
 
 if __name__ == "__main__":
     sys.exit(_main())

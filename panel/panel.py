@@ -1056,7 +1056,9 @@ def _answer_with_review(did, body, review):
     if code != 200 or not comments:
         return code, payload
     overall = str(body.get("text") or "") + (f"（選擇：{body.get('choice')}）" if body.get("choice") else "")
-    rcode, rpay = panel_mail.review(review["mail"], {"overall": overall, "comments": comments}, deliver=_deliver)
+    # 決策回覆已經（以 interrupt）送到 orchestrator，評論信不再另外通知它
+    rcode, rpay = panel_mail.review(review["mail"], {"overall": overall, "comments": comments,
+                                                     "delivery": review.get("delivery", "interrupt")}, deliver=_deliver)
     payload = {**payload, "review": rpay.get("review"), "review_pointer": rpay.get("pointer"),
                "message": (payload.get("message") or "") + "；評論：" + (rpay.get("message") or "")}
     return code, payload
@@ -1488,7 +1490,8 @@ class Handler(BaseHTTPRequestHandler):
         if _MAIL_POST_RE.match(self.path):
             # 報告評論：寫一封新的 review 信進指標倉，再把**一行指標**投遞給寫報告的 session。
             # 只寫倉庫與 inbox、不開行程（同 /api/tell 的等級）。超限一律拒絕，不截斷 Leon 寫的字。
-            code, payload = panel_mail.review(self.path.split("/")[3], body, deliver=_deliver)
+            code, payload = panel_mail.review(self.path.split("/")[3], body, deliver=_deliver,
+                                              current_orch=_current_orchestrator)
             self._send(code, json.dumps(payload, ensure_ascii=False, default=str))
             return
         if self.path == "/api/open-items/ack":

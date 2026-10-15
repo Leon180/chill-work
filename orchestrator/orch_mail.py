@@ -406,11 +406,35 @@ def _cmd_put(args):
     tldr = [t for t in args.tldr.split("\n") if t.strip()] if args.tldr else None
     meta, path, created = put(body, args.kind, args.sender, args.to, args.summary, args.ref, tldr,
                               instance=args.instance or "", recipient=args.recipient or "")
+    if args.deliver:
+        _deliver_pointer(args, meta, path)
     if args.json:
         print(json.dumps({**meta, "path": path, "created": created, "pointer": pointer_line(meta, path)}, ensure_ascii=False))
     else:
         print(pointer_line(meta, path, None if args.no_inline else body))
     return 0
+
+
+def _orch_ids():
+    mod = _instances()
+    if mod is None:
+        return set()
+    try:
+        return set(mod.orchestrator_ids())
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"⚠️ 讀不到 orchestrator 登記（{exc}）：interrupt 權限照 worker 算", file=sys.stderr)
+        return set()
+
+
+def _deliver_pointer(args, meta, path):
+    """put --deliver <session>：把一行指標寫進收件 session 的 inbox（§5.7）。不准打斷的降成 inbox 並說理由。"""
+    import delivery as dl
+    wanted = args.delivery or dl.default_for(args.kind, args.sender, args.critical)
+    mode, why = dl.allowed(wanted, args.sender, args.deliver, _orch_ids(), args.critical)
+    if why:
+        print(f"⚠️ 降成 inbox：{why}", file=sys.stderr)
+    name = dl.write_inbox(dl.jobs_dir(), args.deliver, pointer_line(meta, path), f"mail-{args.kind}", "mail", mode)
+    print(f"已投遞給 {args.deliver}（{mode}）：{name}", file=sys.stderr)
 
 
 def _cmd_get(args):
@@ -462,6 +486,10 @@ def _parser():
     p.add_argument("--instance", help="明示放進哪個實例的倉（名字寫錯就失敗）")
     p.add_argument("--recipient", help="收件 session id：依收件者的實例決定放哪（deliver-inbox 用）")
     p.add_argument("--json", action="store_true")
+    p.add_argument("--deliver", metavar="SESSION", help="把指標投遞進這支 session（8 碼）的 inbox")
+    p.add_argument("--delivery", choices=("inbox", "interrupt"), help="不給＝依 kind 的預設（delivery.default_for）")
+    p.add_argument("--interrupt", dest="delivery", action="store_const", const="interrupt", help="＝--delivery interrupt")
+    p.add_argument("--critical", action="store_true", help="hwmon 機器危急（只有這種 hwmon 能打斷）")
     g = sub.add_parser("get")
     g.add_argument("id")
     mode = g.add_mutually_exclusive_group()

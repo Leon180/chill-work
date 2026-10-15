@@ -23,6 +23,16 @@
   var OVERALL = '';
   var MSG = {text: '', bad: false};
   var LOADING = '';
+  // 投遞模式（§5.7，Leon 決策 37d70c8b0072）：預設 interrupt＝對方下一次工具呼叫就收到；記住上次的選擇。
+  var DELIVERY_KEY = 'panel.mail.delivery';
+  var DELIVERY = (function () {
+    try { return global.localStorage.getItem(DELIVERY_KEY) === 'inbox' ? 'inbox' : 'interrupt'; }
+    catch (e) { return 'interrupt'; }
+  })();
+  function setDelivery(v) {
+    DELIVERY = v === 'inbox' ? 'inbox' : 'interrupt';
+    try { global.localStorage.setItem(DELIVERY_KEY, DELIVERY); } catch (e) { /* 私密視窗：只在這一頁有效 */ }
+  }
 
   var CSS = [
     '.mail-r{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;position:relative}',
@@ -43,6 +53,7 @@
     '.mail-actions{display:flex;gap:8px;align-items:center;margin-top:8px}',
     '.mail-msg{font-size:12px;color:var(--muted)}',
     '.mail-msg.bad{color:var(--danger)}',
+    '.mail-toggle{font-size:12px;color:var(--muted)}',
     '.mail-old{border:1px solid var(--line-soft);border-radius:6px;padding:8px;margin:0 0 8px;font-size:12.5px}',
     '.mail-old p{white-space:pre-wrap;margin:2px 0}'
   ].join('\n');
@@ -151,6 +162,7 @@
       overall.value = OVERALL;
       box.appendChild(overall);
       var row = el('div', 'mail-actions');
+      row.appendChild(renderDeliveryToggle());
       row.appendChild(btn('送出評論', {mailSend: '1'}));
       row.appendChild(el('span', 'mail-msg' + (MSG.bad ? ' bad' : ''), MSG.text));
       box.appendChild(row);
@@ -158,6 +170,17 @@
       box.appendChild(el('p', 'mail-msg' + (MSG.bad ? ' bad' : ''), MSG.text));
     }
     return box;
+  }
+
+  function renderDeliveryToggle() {
+    var label = el('label', 'mail-toggle');
+    var box = el('input');
+    box.type = 'checkbox';
+    box.id = 'mail-interrupt';
+    box.checked = DELIVERY === 'interrupt';
+    label.appendChild(box);
+    label.appendChild(document.createTextNode(' 打斷對方（下一次工具呼叫就送到；不勾＝等它回合結束）'));
+    return label;
   }
 
   /* ── 選取 → 錨點 ─────────────────────────────────────────── */
@@ -229,7 +252,7 @@
     try {
       var r = await fetch('/api/mail/' + CUR.meta.id + '/review', {method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-Panel-Token': TOKEN},
-        body: JSON.stringify({overall: OVERALL, comments: DRAFTS})});
+        body: JSON.stringify({overall: OVERALL, comments: DRAFTS, delivery: DELIVERY})});
       var j = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(j.message || j.error || 'HTTP ' + r.status);
       var id = CUR.meta.id;
@@ -255,6 +278,9 @@
       host.addEventListener('click', onClick);
       host.addEventListener('mouseup', function () { setTimeout(onSelection, 0); });
       host.addEventListener('input', function (e) { if (e.target.id === 'mail-overall') OVERALL = e.target.value; });
+      host.addEventListener('change', function (e) {
+        if (e.target.id === 'mail-interrupt') setDelivery(e.target.checked ? 'interrupt' : 'inbox');
+      });
     }
     if (same) { render(); return; }
     DRAFTS = []; PENDING = null; OVERALL = ''; MSG = {text: '', bad: false};
@@ -262,7 +288,7 @@
   }
 
   /** 決策要一起送的評論（沒有掛報告就回 null）。 */
-  function review() { return CUR ? {mail: CUR.meta.id, comments: DRAFTS.slice()} : null; }
+  function review() { return CUR ? {mail: CUR.meta.id, comments: DRAFTS.slice(), delivery: DELIVERY} : null; }
 
   /** 決策送出成功後：清掉草稿、重讀（讓剛存的評論出現在「先前的評論」）。 */
   function sent(message) {
@@ -286,5 +312,6 @@
   }
 
   global.PanelMail = {init: init, mount: mount, review: review, sent: sent, list: list,
-                      draftCount: function () { return DRAFTS.length; }, _blocks: blocks, _anchorFor: anchorFor};
+                      draftCount: function () { return DRAFTS.length; }, delivery: function () { return DELIVERY; },
+                      _blocks: blocks, _anchorFor: anchorFor};
 })(window);

@@ -392,12 +392,13 @@ def answer(did, body, deliver, current_orch, orch_ids, path=None):
         if not orch:
             return None, (409, {"ok": False, "message": f"找不到現任 orchestrator，回覆沒有送出、維持未回覆：{why}"})
         msg = compose_answer(entry, choice, text, bool(session))
-        ok, m = deliver(orch, msg, f"dec-{did}")
+        tag = f"dec-{did}-int"           # Leon 回答決策＝interrupt（§5.7；檔名帶 -int，下一次工具呼叫就遞送）
+        ok, m = deliver(orch, msg, tag)
         if not ok:
             return None, (502, {"ok": False, "message": f"送給 orchestrator {orch} 失敗，維持未回覆：{m}"})
         delivered = [{"to": "orchestrator", "id": orch, "ok": True, "message": m}]
         if session:
-            s_ok, s_m = deliver(session, msg, f"dec-{did}")
+            s_ok, s_m = deliver(session, msg, tag)
             delivered.append({"to": "session", "id": session, "ok": s_ok, "message": s_m})
         stamp = _now_iso()
         new = dict(raw, status=ANSWERED, answer={"choice": choice, "text": text, "at": stamp,

@@ -98,7 +98,7 @@ def _active_workers(rows=None):
     return busy, excluded
 
 
-def _awaiting_human():
+def _awaiting_human(instance=None, specs=None):
     """等人回答的 session 數 —— 也就是**評審頻寬**的占用量。
 
     這一項與上面的 CPU 上限是兩個不同的瓶頸，而且實務上是這個先滿：
@@ -117,7 +117,12 @@ def _awaiting_human():
         if rows is None:
             return None
         closed_ids = inbox.closed()
-        return len([r for r in rows if r.get("id") not in closed_ids])
+        rows = [r for r in rows if r.get("id") not in closed_ids]
+        if instance is not None:
+            # 隔離稽核 #3（2026-10-15）：personal 等 Leon 回覆不能擋 work 派工——每個實例只數自己的（歸屬照 owner，嚴格）
+            import instances
+            rows = [r for r in rows if instances.instance_of_strict(str(r.get("id") or "")[:8], specs) == instance]
+        return len(rows)
     except (ImportError, OSError, ValueError):
         return None
 
@@ -191,7 +196,8 @@ def _instance_view(instance, busy, quar):
     if err:
         return {"instance": instance, "instances_error": err}
     import instances
-    mine = lambda jid: instances.instance_of(jid, specs) == instance     # noqa: E731
+    # 嚴格歸屬（owner／證據推論，c014db2）：歸不到的不算進任何實例的配額，以前一律算 work
+    mine = lambda jid: instances.instance_of_strict(jid, specs) == instance     # noqa: E731
     own_busy = [w for w in (busy or []) if mine(w["id"])]
     own_quar = [q for q in quar if mine(q["id"])]
     return {
@@ -199,6 +205,8 @@ def _instance_view(instance, busy, quar):
         "instance_quota": instances.quota(instance, specs),
         "instance_busy": own_busy,
         "instance_occupied": None if busy is None else len({w["id"] for w in own_busy} | {q["id"] for q in own_quar}),
+        "instance_awaiting_human": _awaiting_human(instance, specs),
+        "instance_max_awaiting_human": instances.get(instance, specs).get("max_awaiting_human"),
     }
 
 
@@ -374,6 +382,10 @@ def admit(snap=None, instance=None):
     # 先讓數字每次派工都出現在眼前，要不要變成硬閘門由他決定。
     awaiting = snap.get("awaiting_human")
     max_awaiting = config.get("capacity.max_awaiting_human", 0)
+    if "instance" in snap and "instance_awaiting_human" in snap:      # 有實例：只數自己的，上限可以各實例自訂
+        awaiting = snap["instance_awaiting_human"]
+        if snap.get("instance_max_awaiting_human") is not None:
+            max_awaiting = snap["instance_max_awaiting_human"]
     if max_awaiting and awaiting is not None and awaiting >= max_awaiting:
         return False, (f"已有 {awaiting} 支卡在等人回答（上限 {max_awaiting}）——"
                        f"瓶頸是評審頻寬不是 CPU，再派只會讓這個數字變大。"
@@ -399,8 +411,8 @@ def _current_instance():
     """派工呼叫者的實例；instances.py 不在或設定壞掉就回 None（＝不分實例，舊行為）。"""
     try:
         import instances
-        return instances.current()
-    except (ImportError, ValueError, KeyError):
+        return instances.owner_for_caller()["instance"]
+    except (ImportError, ValueError, KeyError, OSError):
         return None
 
 
@@ -480,7 +492,8 @@ if __name__ == "__main__":
     try:
         import instances
         legacy = "--all" in sys.argv or not os.path.exists(instances.config_path())
-        who = None if legacy else instances.current()
+        # 呼叫者的歸屬（owner）：manager／worker 再派工時算在父親的實例，不是預設的 work
+        who = None if legacy else instances.owner_for_caller()["instance"]
     except ImportError:
         who = None
     except (ValueError, KeyError) as exc:

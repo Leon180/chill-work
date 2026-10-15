@@ -74,8 +74,11 @@ _set_repo() {
   REPO="$p"
 }
 
-_admit() { python3 capacity.py >/tmp/dispatch-capacity.json 2>&1; }
-_reason() { python3 -c "import json;print(json.load(open('/tmp/dispatch-capacity.json'))['reason'])" 2>/dev/null; }
+# 每次派工各自一份（隔離稽核 #8：兩個實例同時派工時，共用的 /tmp/dispatch-capacity.json 會互相蓋掉判定）
+CAPACITY_JSON="${TMPDIR:-/tmp}/dispatch-capacity.$$.json"
+trap 'rm -f "$CAPACITY_JSON"' EXIT
+_admit() { python3 capacity.py >"$CAPACITY_JSON" 2>&1; }
+_reason() { python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['reason'])" "$CAPACITY_JSON" 2>/dev/null; }
 
 # --add-dir 的路徑守門：目錄必須存在（打錯字要當場失敗，不要派出去才發現），
 # 且不得涵蓋工具自己——把 ~/.claude 加進工作區等於讓 worker 取得改 skills / hooks /
@@ -281,7 +284,7 @@ _wake_relaunch() {
 }
 
 case "${1:-}" in
-  --status) _admit; cat /tmp/dispatch-capacity.json; exit 0 ;;
+  --status) _admit; cat "$CAPACITY_JSON"; exit 0 ;;
   --inbox)
     # orchestrator 每輪該跑的：誰卡著、卡在什麼、手上有什麼會遺失。
     # R-3 失效過至少兩次，不是規則錯是沒人輪詢——把它變成一個指令才有機會被執行。

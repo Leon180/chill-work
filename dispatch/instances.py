@@ -49,6 +49,7 @@ WORK_DEFAULTS = {
     "worlds_dir": "~/.cat-cafe-panel/worlds",
     "root_cwd": "~/orchestrator",
     "max_workers": None,                      # None = 只受全機上限管
+    "max_awaiting_human": None,               # None = 用 config capacity.max_awaiting_human（但只數本實例的）
     "watchdog_label": "com.leon.orch-watchdog",   # 沿用既有 label，避免同一支被兩個 watchdog 叫
     "panel_label": "com.leon.cat-panel.work",
 }
@@ -87,6 +88,7 @@ def defaults_for(name):
         "user_dir": f"~/.cat-cafe-panel-{name}",
         "worlds_dir": WORK_DEFAULTS["worlds_dir"],
         "max_workers": None,
+        "max_awaiting_human": None,
         "watchdog_label": f"com.leon.orch-watchdog.{name}",
         "panel_label": f"com.leon.cat-panel.{name}",
     }
@@ -106,9 +108,10 @@ def _validate_one(raw):
         port = spec[key]
         if not isinstance(port, int) or isinstance(port, bool) or not 1024 <= port <= 65535:
             raise InstanceConfigError(f"實例 {name} 的 {key} 不合法：{port!r}")
-    mw = spec.get("max_workers")
-    if mw is not None and (not isinstance(mw, int) or isinstance(mw, bool) or mw < 0):
-        raise InstanceConfigError(f"實例 {name} 的 max_workers 必須是 ≥0 的整數或 null：{mw!r}")
+    for key in ("max_workers", "max_awaiting_human"):
+        mw = spec.get(key)
+        if mw is not None and (not isinstance(mw, int) or isinstance(mw, bool) or mw < 0):
+            raise InstanceConfigError(f"實例 {name} 的 {key} 必須是 ≥0 的整數或 null：{mw!r}")
     for key in _PATH_KEYS:
         if not isinstance(spec[key], str):
             raise InstanceConfigError(f"實例 {name} 的 {key} 必須是字串")

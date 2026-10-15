@@ -125,6 +125,39 @@ class OrderTest(Base):
         self.assertEqual(lineage.launched_by(W_ORCH), {"f4f4f4f4", "f5f5f5f5"})
 
 
+class AwaitingPerInstanceTest(Base):
+    """隔離稽核 #3：personal 等 Leon 回覆，不能擋 work 派工。"""
+
+    def test_count_only_own_instance(self):
+        import capacity
+        instances.write_owner("a0000001", {"instance": "personal", "orchestrator": P_ORCH, "parent": P_ORCH})
+        instances.write_owner("a0000002", {"instance": "work", "orchestrator": W_ORCH, "parent": W_ORCH})
+        rows = [{"id": "a0000001"}, {"id": "a0000002"}, {"id": "a0000003"}]           # 第三支歸不到：不算進任何實例
+        with mock.patch.object(inbox, "collect", return_value=rows), mock.patch.object(inbox, "closed", return_value=set()):
+            self.assertEqual(capacity._awaiting_human(), 3)
+            self.assertEqual(capacity._awaiting_human("work"), 1)
+            self.assertEqual(capacity._awaiting_human("personal"), 1)
+
+    def snap(self, instance, mine, cap):
+        return {"instance": instance, "instance_quota": None, "instance_occupied": 0, "instance_busy": [],
+                "instance_awaiting_human": mine, "instance_max_awaiting_human": cap, "awaiting_human": 9,
+                "busy_count": 0, "busy_workers": [], "occupied_count": 0, "quarantined": [], "load_ratio": 0.1,
+                "load1": 1, "cores": 10, "hw": {"admit": True}}
+
+    def test_gate_uses_own_count_and_cap(self):
+        import capacity
+        cfg = {"capacity.max_awaiting_human": 2, "capacity.max_active_workers": 4, "capacity.load_ratio_ceiling": 2}
+        with mock.patch.object(capacity, "budget_ok", return_value=(True, "")), \
+                mock.patch.object(capacity.config, "get", side_effect=lambda k, d=None: cfg.get(k, d)):
+            self.assertTrue(capacity.admit(self.snap("work", 0, None))[0])             # 全機 9 支在等，但 work 自己 0
+            ok, why, _ = capacity.admit(self.snap("personal", 2, None))
+            self.assertFalse(ok)
+            self.assertIn("等人回答", why)
+            self.assertTrue(capacity.admit(self.snap("personal", 2, 5))[0])            # 實例自訂上限
+            legacy = {k: v for k, v in self.snap("work", 0, None).items() if not k.startswith("instance")}
+            self.assertFalse(capacity.admit(legacy)[0])                                # 不分實例：舊行為看全機
+
+
 class BackfillTest(Base):
     def test_dry_run_apply_rollback(self):
         self.transcript(W_ORCH, ["backgrounded · a1a1a1a1\n"])

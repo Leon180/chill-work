@@ -7,7 +7,7 @@ description: One board for all in-flight work — reconcile ClickUp, GitHub issu
 
 回答一個問題：**每一件在途的工作，現在卡在誰身上，下一步是什麼？**
 
-Config：`~/.claude/example-work.yaml`。**先讀它的 `approval_gate`**——盤點與報告是唯讀不需確認，**派發 session、寫回平台、開 issue 一律先報告再等確認**。
+Config：`~/.config/chill-work/dispatch.yaml`（私有、不進 repo；範本 `dispatch.example.yaml`）。**讀不到就停下回報，不要用範本值代替。** **先讀它的 `approval_gate`**——盤點與報告是唯讀不需確認，**派發 session、寫回平台、開 issue 一律先報告再等確認**。
 
 ## 核心模型：事實來源會遷移
 

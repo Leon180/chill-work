@@ -50,9 +50,11 @@ ACTION_FIELDS = {
     "panel_merge_restart": _COMMON | {"base"},
 }
 
-REPO_OWNERS = ("example-org", "example-org")
-PANEL_REPO = "example-org/chill-work"
-PR_AUTHOR = "example-org"
+# 從 dispatch config 讀（verify_rules.setting）；沒設＝空＝對應的規則一律擋，並在 evidence 說是設定缺了。
+REPO_OWNERS = tuple(verify_rules.setting("next_action.repo_owners", []) or ())
+PANEL_REPO = verify_rules.setting("panel.repo", "") or ""
+PR_AUTHOR = (verify_rules.setting("next_action.pr_author", "")
+             or verify_rules.setting("repo.gh_account", "") or "")
 BRANCH_NAME = re.compile(r"^(fix|feat|merge)/LeonLi/[A-Za-z0-9._/-]+$")
 OPEN_PR_BASES = ("develop", "main")
 MERGE_BASES = ("develop",)          # 不含 main（研究 U86）；portal-api 的 dev 待 Leon 決定
@@ -460,6 +462,8 @@ def check_reserved(action, index):
 
 def check_repo(action, worktree, index):
     owner = action["repo"].split("/")[0]
+    if not REPO_OWNERS:
+        return _rule("A0.repo", False, "config next_action.repo_owners 未設定——一律擋", index)
     if owner not in REPO_OWNERS:
         return _rule("A0.repo", False, f"repo 擁有者 {owner} 不在 {REPO_OWNERS}", index)
     repos, error, local = origin_repos(worktree)
@@ -595,6 +599,9 @@ def _pr_mismatches(action, pr):
 
 def check_pr(action, index):
     """回 (pr_matches 規則, mergeable 規則)。"""
+    if not PR_AUTHOR:
+        why = "config next_action.pr_author（或 repo.gh_account）未設定——一律擋"
+        return _rule("A3.pr_matches", False, why, index), _rule("A3.mergeable", None, why, index)
     pr, rc, err = _gh_json(["pr", "view", str(action["pr"]), "--repo", action["repo"], "--json", PR_FIELDS])
     if rc != 0 or not isinstance(pr, dict):
         why = f"gh pr view 失敗（rc={rc}）：{_tail(err)}"
@@ -649,7 +656,7 @@ def checks_merge(action, worktree, index, context):
 def check_panel_target(action, index):
     bad = []
     if action["repo"] != PANEL_REPO:
-        bad.append(f"repo 必須是 {PANEL_REPO}")
+        bad.append(f"repo 必須是 {PANEL_REPO or '（config panel.repo 未設定）'}")
     if action["base"] != "main":
         bad.append("base 必須是 main")
     if bad:

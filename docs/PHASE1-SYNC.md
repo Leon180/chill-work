@@ -2,6 +2,9 @@
 
 - 基準：chill-work `062410b`（2026-10-01）→ 分支 `feat/phase1-sync`；live 快照時間 2026-10-07 13:00 前後（含各 live 目錄**未 commit** 的改動）。
 - 範圍：只讀 live、只改本 repo。**cutover 不在本次**——§5 是給人執行的步驟。
+- ⚠️ **2026-10-14：§5 已由 [`CUTOVER-PLAN.md`](CUTOVER-PLAN.md) 取代**（分階段 B0–B6、不必清空 worker）。
+  主分支是 **`main`**（從 `p1-panel` 的 tip `e9cd873` 開出）；`p1-panel` 之後的工作走 PR 進 `main`。
+  下文標「見 CUTOVER-PLAN.md」的段落是切換計畫判定為過時或不完整的地方。
 - 盤點方法：逐檔比對 live 與本 repo（扣掉 P2 scrub 的已知替換），每個差異歸成三類：
   **引擎改進 → 同步**／**公司專屬 → 不同步、改成私有設定層**／**live 權宜之計 → 不同步並說明**。
 
@@ -57,12 +60,16 @@ live 本身有、但**在 live 也是壞的**測試（本 repo 已修，live 不
 - `panel/tests/test_panel_orch.py`：實例聯集讀到真的 `~/.claude` 登記檔，在跑著 orchestrator 的機器上必紅。
 - `orchestrator/test_hwmon_gate.py`：把 patch 套在 live 已套過的 `capacity.py` 上。
 - `dispatch/test_k2*.py`、`orchestrator/test_k2_orch.py`：硬體閘門在暫存 HOME 下 fail-closed → 本 repo 以 `HWMON_PY` stub 隔離。
+  （2026-10-14 補：這兩支當時把 `{home}` 渲染成 `/Users/me` 去配合寫死的驗證器，蓋掉了「每次派工都被拒」的 bug；
+  已由 F1 修掉並加真實 `$HOME` 測試。見 CUTOVER-PLAN.md §2、§4。）
 
 ## 3. 私有設定層（介面；值不進 repo）
 
 | 檔案 | 內容 |
 |---|---|
-| `dispatch/config.json`、`orchestrator/config.json` | 既有（repo、專案登記表、ClickUp…）。**新增 `state.prefix`**：cutover 時設成既有安裝的前綴 |
+| `dispatch/config.json`、`orchestrator/config.json` | 既有（repo、專案登記表、ClickUp…）。**新增 `state.prefix`**：cutover 時設成既有安裝的前綴。2026-10-14 起 dispatch 另需 `next_action.*`、`panel.*`、`backup.*`、`clickup.cs_creators`、`scope.me_clickup_id`（見 `config.example.json`；沒設＝對應規則一律擋） |
+| `<PANEL_USER_DIR>/tracking/config.json` | 面板追蹤設定：`github_orgs`、`progress.{slug,clickup_team,clickup_user,pod_prefix}`（範本 `panel/config.example.json`；沒設＝不收 pin、progress 不跑）。見 CUTOVER-PLAN.md |
+| `~/.config/chill-work/dispatch.yaml` | dispatch skill 的工作規則與身分（範本 `dispatch/dispatch.example.yaml`） |
 | `dispatch/worker-contract.local.md` | 專案專屬寫碼規則（附在通用契約後） |
 | `orchestrator/worker-settings.local.json` | `{"permissions": {"allow": [...]}}`，只能加 allow |
 | `orchestrator/prompts/review-common.local.md` | review 的專案專屬條目 |
@@ -86,37 +93,39 @@ live 本身有、但**在 live 也是壞的**測試（本 repo 已修，live 不
 
 | 項目 | 狀態 | 備註 |
 |---|---|---|
-| eventflow（task 生命週期事件化） | 另一支 worker 在 live orchestrator 的 `feat/eventflow` 建中 | 完成並併入 live 後再同步；它會讀 `review-common.md` |
+| eventflow（task 生命週期事件化） | 另一支 worker 在 live orchestrator 的 `feat/eventflow` 建中 | 完成並併入 live 後再同步；它會讀 `review-common.md`。**過時：已被 event bus（`594a7a7`）取代，見 CUTOVER-PLAN.md** |
 | 架構 review rubric（某後端 repo 專用） | 公司專屬內容層 | 只進私有層；引擎可提供「rubric 檔路徑」介面 |
 | supervisor（小主管監督器） | 建中 | 設計定案後評估 |
 | plan／execute／code-review skill | 尚未建 | §F3 |
 | 面板 model (c)、決策 inbox 取代回覆 | 未最終拍板 | |
 | skill 行為 eval 實跑 | 6 支有 `evals.json`、11 支 `todo` | 需要模型執行（skill-creator 的 eval 流程）；`VERSIONS.json` 記狀態 |
 | `codebase-sweep` 仍含業務領域詞與人名稱呼 | P3 遺留 | 下一輪通用化 |
-| `hooks/` 與 `dispatch/hooks/` 重複兩份 | P2 遺留 | settings 指向的是 `dispatch/hooks/`；之後收斂成一份 |
+| `hooks/` 與 `dispatch/hooks/` 重複兩份 | P2 遺留 | settings 指向的是 `dispatch/hooks/`；之後收斂成一份。**10-14 已分岔成阻斷，F3 已同步並以測試守住兩份一致，見 CUTOVER-PLAN.md** |
 | 安裝路徑可設定（`CHILL_HOME`） | 未做 | 現在仍假設 `~/.claude/skills/dispatch`、`~/orchestrator`、`~/lab/orch-tools/…/events.py` |
 | demo 的貓清單 | 觀察 | 來自 `claude agents --all`（真實艦隊）；demo-data 只隔離檔案類資料 |
 | 裸 PR／issue 號（`#6xxx`／`#7xxx`） | 掃描命中 73 筆，保留 | 只剩數字、不帶任何 org／repo；多在 fixture，改了得連動斷言 |
 
 ## 5. Cutover（Leon 另跑；本次未執行）
 
-**前提**：沒有 worker 在跑（`orch.sh --inbox` 清空或全部 `--close`），面板與 watchdog 可短暫停。
+> **本節已由 [`CUTOVER-PLAN.md`](CUTOVER-PLAN.md) §5 取代**，下面保留作為歷史紀錄；以 CUTOVER-PLAN 為準。
+
+**前提**：沒有 worker 在跑（`orch.sh --inbox` 清空或全部 `--close`），面板與 watchdog 可短暫停。（過時：symlink 交換是原子的，不必清空 worker，見 CUTOVER-PLAN.md §5 B3）
 
 1. **再比一次 drift**：live 在 2026-10-07 之後若又有改動，先同步進來（重跑盤點；本次腳本思路見 commit 訊息）。
 2. **把 live 的未 commit 改動存檔**（回滾用）：`~/orchestrator`（orch.sh、watchdog.sh、worker-settings 樣板、review-common…未 commit）、`~/.claude/skills/dispatch`（大多未追蹤）、`~/lab/orch-tools/eval`（events/metrics 未 commit）各自 commit 到一條 `snapshot/pre-cutover` 分支，或整包 tar。
-3. **合併**：`feat/phase1-sync` 由 Leon review 後併入 chill-work 主分支；cutover 指向那個 checkout（不要指向 agent worktree）。
+3. **合併**：`feat/phase1-sync` 由 Leon review 後併入 chill-work 的 `main`；cutover 指向那個 checkout（不要指向 agent worktree）。（見 CUTOVER-PLAN.md §4 F7：`main` 已於 2026-10-14 從 `p1-panel` 開出）
 4. **建私有層**（§3）：`state.prefix` 設成既有前綴；`worker-settings.local.json` 放 §2 那 4 條 allow；`worker-contract.local.md`、`review-common.local.md` 放 live 版的專案段落；各 skill yaml；codebase-sweep 的 yaml 搬到新路徑。
 5. **切換**（擇一）：
    - A（建議）：把 `~/.claude/skills/dispatch`、`~/orchestrator` 移到 `*.live-20261007`，改成指向 repo 內 `dispatch/`、`orchestrator/` 的 symlink；
      私有檔（`config.json`、`prompts/`、`HANDOFF*`、`state/hwmon`、`backups/`）搬進對應目錄——`.gitignore` 已涵蓋。
-     `~/.claude/hooks/*` 原本就指向 `skills/dispatch/hooks/`，會自動跟著換。
+     `~/.claude/hooks/*` 原本就指向 `skills/dispatch/hooks/`，會自動跟著換。（機制正確，但前提是 `dispatch/hooks/` 是完整版，見 CUTOVER-PLAN.md §2、F3）
    - B：等「安裝路徑可設定」做完再切（§4），不用 symlink。
 6. **launchd**（2026-10-07 實查）：
    - `com.leon.orch-watchdog`、`com.leon.orch-watchdog.personal`、`com.leon.hwmon` 指向 `~/orchestrator/...` → A 方案下路徑不變，`bootout`／`bootstrap` 重載即可。
    - `com.leon.cat-panel.personal` 指向 `~/cat-cafe-panel/panel.py` → 用 `orchestrator/orch-instance new personal … --force` 重產（面板路徑改指 repo 的 `panel/`），再重載。
    - work 面板（8787）不是 launchd 起的 → 從 repo 的 `panel/` 以相同環境變數重起。
    - `com.leon.tech-radar` 指向 `~/lab/orch-tools/radar/run_radar.sh` → 保留 lab 那份，或用 repo 的 `radar/install-radar.sh` 重裝。
-7. **驗收**：本 repo 全套測試；`orch.sh --doctor`；`python3 dispatch/capacity.py`（看 `hw` 與 `instance` 欄）；兩個面板 `/api/state`；派一支 dry-run worker 看標記與 verify。
+7. **驗收**：本 repo 全套測試；`orch.sh --doctor`；`python3 dispatch/capacity.py`（看 `hw` 與 `instance` 欄）；兩個面板 `/api/state`；派一支 dry-run worker 看標記與 verify。（不完整：還要派一支**真的**worker 確認沒被驗證器擋下，見 CUTOVER-PLAN.md §5 B2）
 8. **回滾**：移除 symlink、把 `*.live-20261007` 移回、重載原 plist。
 
 **風險**

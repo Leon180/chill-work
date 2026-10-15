@@ -47,6 +47,7 @@ class Base(unittest.TestCase):
         FakeClickUp.pages = {}
         self.h = Harness(self, cats=[], intents={})
         self.t = self.h.tracker
+        self.t.config["github_orgs"] = [ORG]      # 沒有寫死的預設 org（F4）：沒設＝一個都不收
         self.t.handle_post("enable", {})
         self.gh = self.h.gh
         self.gh.put("user", {"login": "example-org"})
@@ -279,6 +280,7 @@ class NotifyRoundTest(Base):
             "sessions": [{"session_id": "aaaa1111-x", "cwd": "/r/.claude/worktrees/wt", "tickets": []}],
             "items": [{"ticket": None, "worktrees": ["wt"], "issues": [], "prs": [{"number": 99, "state": "OPEN"}]}]}}
         h = Harness(self, board=board, intents={})
+        h.tracker.config["github_orgs"] = [ORG]
         h.tracker.handle_post("enable", {})
         h.gh.put("user", {"login": "example-org"})
         put_pr(h.gh, REPO, 99)

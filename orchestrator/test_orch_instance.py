@@ -6,6 +6,8 @@
 import json
 import os
 import plistlib
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -84,6 +86,41 @@ class OrchInstance(unittest.TestCase):
         self.assertIn("personal", text)
         self.assertIn("8790", text)
         self.assertNotRegex(text, r"\{(name|root_cwd|panel_port|registry|decisions_path)\}")
+
+
+class SymlinkedInstall(unittest.TestCase):
+    """F5：方案 A 下 ~/orchestrator 是指向 repo 的 symlink。面板路徑要落在 repo 的 panel/，不是 symlink 旁邊。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="orchinst-link-")
+        self.link = os.path.join(self.tmp, "orchestrator")
+        os.symlink(HERE, self.link)
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.env = {k: v for k, v in os.environ.items() if k != "ORCH_PANEL_DIR"}
+        self.real_panel = os.path.normpath(os.path.join(os.path.realpath(HERE), os.pardir, "panel"))
+
+    def test_panel_dir_resolves_through_symlink(self):
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import orch_instance; print(orch_instance.PANEL_DIR)"
+        out = subprocess.run([sys.executable, "-c", code, self.link], capture_output=True, text=True,
+                             env=self.env, cwd=self.tmp, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), self.real_panel)
+        # 對照：舊寫法（abspath）會得到 symlink 旁邊的 <tmp>/panel，那裡什麼都沒有
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "panel")))
+        self.assertTrue(os.path.isfile(os.path.join(self.real_panel, "panel.py")))
+
+    def test_wrapper_hands_python_the_physical_path(self):
+        bindir = os.path.join(self.tmp, "bin")
+        os.makedirs(bindir)
+        stub = os.path.join(bindir, "python3")
+        with open(stub, "w") as handle:
+            handle.write('#!/bin/bash\nprintf "%s\\n" "$1"\n')
+        os.chmod(stub, 0o755)
+        env = {**self.env, "PATH": f"{bindir}:/usr/bin:/bin"}
+        out = subprocess.run(["bash", os.path.join(self.link, "orch-instance"), "list"], capture_output=True,
+                             text=True, env=env, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip(), os.path.join(os.path.realpath(HERE), "orch_instance.py"))
 
 
 if __name__ == "__main__":

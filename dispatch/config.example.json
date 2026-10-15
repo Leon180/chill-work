@@ -1,17 +1,44 @@
 {
-  "_comment": "Copy to config.json and fill in your own values. config.json is gitignored (it holds your local paths + identifiers); only this .example is tracked. See config.py — missing keys fall back to safe defaults.",
+  "_comment": "Copy to config.json and fill in your own values. config.json is gitignored (it holds your local paths + identifiers); only this .example is tracked. See config.py. Keys marked 'required' have NO code default: unset means the rule blocks / the script refuses, never an example value.",
   "repo": {
     "root": "~/example-repo",
     "slug": "example-org/example-repo",
     "wiki": "https://github.com/example-org/example-repo/wiki",
     "main_branch": "main",
-    "dev_branch": "develop"
+    "dev_branch": "develop",
+    "gh_account": "example-org"
   },
   "clickup": {
     "workspace_id": "00000000",
     "team": "00000000",
     "user": "00000000",
-    "bug_web_list_id": "000000"
+    "user_id": "00000000",
+    "bug_web_list_id": "000000",
+    "cs_creators": []
+  },
+  "scope": {
+    "_comment": "me_clickup_id: record.py 判斷「指派給我」；沒設退回 clickup.user_id，都沒設＝沒有票算指派給我。",
+    "me_clickup_id": "00000000"
+  },
+  "next_action": {
+    "_comment": "required. repo_owners: A0 允許的 repo 擁有者；pr_author: A3 要求的 PR 作者（沒設退回 repo.gh_account）。",
+    "repo_owners": ["example-org"],
+    "pr_author": "example-org"
+  },
+  "panel": {
+    "_comment": "required for panel_merge_restart / local-merge exemption. repo: 面板 repo 的 owner/name；local_git_dir: 面板主 checkout 的 git common dir。任一沒設＝沒有 repo 享有只在本機合併的豁免。",
+    "repo": "example-org/chill-work",
+    "local_git_dir": "~/chill-work/.git"
+  },
+  "backup": {
+    "_comment": "required by backup.sh (refuses to run otherwise). gh_account 沒設退回 repo.gh_account；git_host 可用 SSH 別名。",
+    "gh_account": "example-org",
+    "git_host": "github.com",
+    "commit_email": "you@example.com",
+    "targets": [
+      {"repo": "orchestrator", "src": "~/.claude/skills/dispatch", "label": "控制平面 v1"},
+      {"repo": "agent-memory", "src": "~/.claude/projects/<project-dir>/memory", "label": "主 repo 的 memory"}
+    ]
   },
   "state": {
     "_comment": "~/.claude 底下狀態檔的前綴（<prefix>-board-events.jsonl 等）。從既有安裝切過來時設成舊前綴，沿用舊檔。",

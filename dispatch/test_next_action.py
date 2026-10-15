@@ -77,6 +77,9 @@ class World:
             _write(os.path.join(self.skill, name), text, 0o755)
         _write(os.path.join(self.skill, "verify.py"), VERIFY_STUB)
         _write(os.path.join(self.skill, "verify_rules.py"), _read("verify_rules.py"))   # K-2b：next_action 的相依
+        # F4：擁有者／PR 作者／面板 repo 從 config 讀（2026-10-14 前是寫死的常數）；用 tracked 範本當 fixture
+        _write(os.path.join(self.skill, "config.py"), _read("config.py"))
+        _write(os.path.join(self.skill, "config.json"), _read("config.example.json"))
         _write(os.path.join(self.bin, "gh"), GH_STUB, 0o755)
         os.makedirs(self.fix)
         self._repos(url)
@@ -117,6 +120,21 @@ class World:
         """把 worktree 的 ref 放到 bare origin 的 branch（fetch 寫入，不是 push），再 fetch 回來。"""
         git(self.bare, "fetch", "-q", self.wt, f"+{ref}:refs/heads/{branch}")
         git(self.wt, "fetch", "-q", "origin")
+
+    def config(self, drop=()):
+        """改 skill 目錄的 config.json：drop 是要拿掉的點號路徑；drop=None 表示整份 config.json 不在。"""
+        path = os.path.join(self.skill, "config.json")
+        if drop is None:
+            os.remove(path)
+            return
+        cfg = json.loads(_read("config.example.json"))
+        for dotted in drop:
+            *parents, leaf = dotted.split(".")
+            node = cfg
+            for part in parents:
+                node = node[part]
+            node.pop(leaf, None)
+        _write(path, json.dumps(cfg, ensure_ascii=False))
 
     def na(self, *actions, summary=None, **top):
         doc = {"version": 1, "actions": list(actions), **top}
@@ -329,6 +347,22 @@ def _(w):
     blocked(w, "A0.repo", "不在")
 
 
+@case("8c config 沒設 next_action.repo_owners → blocked A0.repo（不退回任何寫死的擁有者）")
+def _(w):
+    w.config(drop=["next_action.repo_owners"])
+    w.na(w.act("push"))
+    w.run()
+    blocked(w, "A0.repo", "repo_owners 未設定")
+
+
+@case("8d config.json 整份不在 → blocked A0.repo，不是 crash")
+def _(w):
+    w.config(drop=None)
+    w.na(w.act("push"))
+    w.run()
+    blocked(w, "A0.repo", "未設定")
+
+
 @case("9 worktree 有未提交檔 → blocked A1.clean_worktree；NEXT_ACTION／CLAIMS 本身不算")
 def _(w):
     _write(os.path.join(w.wt, "stray.txt"), "oops\n")
@@ -530,6 +564,16 @@ def _(w):
     assert "headRefOid" in w.rule("A3.pr_matches")["evidence"]
 
 
+@case("19b config 沒設 pr_author 也沒設 repo.gh_account → blocked A3.pr_matches，不打 gh")
+def _(w):
+    merge_ok(w)
+    w.config(drop=["next_action.pr_author", "repo.gh_account"])
+    w.na(w.act("merge_into", base="develop", pr=7))
+    w.run()
+    blocked(w, "A3.pr_matches", "pr_author")
+    assert "pr view" not in w.gh_verbs(), w.gh_verbs()
+
+
 @case("20 gh pr view 網路失敗（rc=1、stderr、無 stdout）→ unknown，不是 blocked")
 def _(w):
     merge_ok(w)
@@ -572,6 +616,14 @@ def _(w):
     w.na(w.act("panel_merge_restart", base="main"))
     w.run()
     blocked(w, "A4.target", "chill-work")
+
+
+@case("21d config 沒設 panel.repo → panel 動作 blocked A4.target（不退回寫死的面板 repo）", url=PANEL_URL)
+def _(w):
+    w.config(drop=["panel.repo"])
+    w.na(w.act("panel_merge_restart", repo="example-org/chill-work", base="main"))
+    w.run()
+    blocked(w, "A4.target", "panel.repo 未設定")
 
 
 # ── schema ───────────────────────────────────────────────────

@@ -1,11 +1,13 @@
 {
-  "_comment": "Copy to config.json and fill in your own values. Only this .example file is tracked; config.json is gitignored. No secrets here — API tokens are entered in the UI at runtime.",
-  "slug": "example-org/example-repo",
+  "_comment": "Tracking config: copy to <PANEL_USER_DIR>/tracking/config.json (the tracking dir, not this repo) and fill in your own values. No secrets here — API tokens are entered in the UI at runtime. github_orgs and progress.{slug,clickup_team,clickup_user} have NO code default: unset means pins/notifications accept no org and the progress round does not run (the panel says which key is missing).",
   "github_orgs": ["example-org"],
-  "clickup_team": "00000000",
-  "clickup_user": "00000000",
-  "namespace": "backend",
-  "pod_prefix": "example-server-ap-",
+  "progress": {
+    "slug": "example-org/example-repo",
+    "clickup_team": "00000000",
+    "clickup_user": "00000000",
+    "namespace": "backend",
+    "pod_prefix": "example-server-ap-"
+  },
   "slack": {
     "enabled": false,
     "watch": [],

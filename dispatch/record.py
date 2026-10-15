@@ -26,8 +26,14 @@ _BOT_FIELDS = {
     "files": re.compile(r"相關檔案[：:]\s*(?P<v>[^\n]+)"),
     "reason": re.compile(r"研判理由[：:]\s*(?P<v>[^\n]+)"),
 }
-# CS 開票的人（依 example-work.yaml 的 bug-inbox 規則：CS 開的不論 assignee 都算）
-CS_CREATORS = ("CS User A", "CS User B")
+# CS 開票的人（依 skill yaml 的 bug-inbox 規則：CS 開的不論 assignee 都算）。
+# 從 config clickup.cs_creators 讀；沒設＝沒有人被當成 CS（from_cs 一律 False，不會誤收別人的票）。
+CS_CREATORS = tuple(config.get("clickup.cs_creators", []) or ())
+
+
+def _me_id():
+    """我的 ClickUp user id：config scope.me_clickup_id → clickup.user_id；都沒設＝空字串＝沒有票算「指派給我」。"""
+    return str(config.get("scope.me_clickup_id", "") or config.get("clickup.user_id", "") or "")
 
 
 def _gh(args):
@@ -272,7 +278,8 @@ def _family(task):
     }
 
 
-def build(ticket, me_id="00000000"):
+def build(ticket, me_id=None):
+    me_id = _me_id() if me_id is None else str(me_id)
     task = _clickup(f"/task/{ticket}?include_subtasks=true")
     if not task:
         return {"ticket": ticket, "error": "ClickUp 讀取失敗"}
@@ -292,7 +299,7 @@ def build(ticket, me_id="00000000"):
             "creator": creator,
             "from_cs": creator in CS_CREATORS,      # CS 開的不論 assignee 都算我的
             "assignees": assignees,
-            "assigned_to_me": any(str(a.get("id")) == me_id for a in task.get("assignees") or []),
+            "assigned_to_me": bool(me_id) and any(str(a.get("id")) == me_id for a in task.get("assignees") or []),
             "unassigned": not assignees,
             "parent": task.get("parent"),           # 是不是某張大單的一部分
             "created": task.get("date_created"),
@@ -309,7 +316,7 @@ def build(ticket, me_id="00000000"):
     }
 
 
-def build_with_suggestion(ticket, me_id="00000000"):
+def build_with_suggestion(ticket, me_id=None):
     rec = build(ticket, me_id)
     if "error" not in rec:
         rec["preliminary"] = preliminary(rec)

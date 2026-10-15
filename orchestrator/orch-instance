@@ -1,3 +1,5 @@
 #!/bin/bash
 # orch-instance：見 orch_instance.py 的說明。只寫檔，不 launchctl load。
-exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/orch_instance.py" "$@"
+# pwd -P：從 symlink（例如 ~/orchestrator → <repo>/orchestrator）呼叫時也交出實體路徑，
+# orch_instance.py 的 __file__ 才會在 repo 裡，相鄰的 panel/ 才找得到。
+exec python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/orch_instance.py" "$@"

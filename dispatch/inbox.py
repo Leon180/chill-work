@@ -967,8 +967,11 @@ STATIC_HANDOFF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "HANDO
 
 
 def _pr_lines():
-    """自己開的 open PR ＋ 每支的 CI 概況。取不到就回空清單，不要讓交接因此失敗。"""
-    raw = _sh("gh", "pr", "list", "--repo", config.get("repo.slug", "example-org/example-repo"),
+    """自己開的 open PR ＋ 每支的 CI 概況。取不到（含 config 沒設 repo.slug）就回空清單，不要讓交接因此失敗。"""
+    slug = config.get("repo.slug", "")
+    if not slug:
+        return []
+    raw = _sh("gh", "pr", "list", "--repo", slug,
               "--state", "open", "--author", "@me", "--json", "number,title,baseRefName",
               "-q", r'.[]|"\(.number)\t\(.baseRefName)\t\(.title)"', timeout=90)
     out = []
@@ -1038,7 +1041,7 @@ def handoff():
     if prs:
         lines.append(f"### 自己開的 open PR：{len(prs)} 支\n")
         for num, base, title in prs:
-            lines.append(f"- [#{num}](https://github.com/example-org/example-repo/pull/{num}) →`{base}`　{title}")
+            lines.append(f"- [#{num}](https://github.com/{config.get('repo.slug', '')}/pull/{num}) →`{base}`　{title}")
         lines.append("")
     else:
         lines.append("### 自己開的 open PR：取不到（`gh` 沒回）——**不是零，是數不到**\n")

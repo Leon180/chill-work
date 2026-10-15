@@ -64,7 +64,8 @@ class EngineBase(unittest.TestCase):
         self.h = Harness(self, cats=[{"id": "aaaa1111", "name": "worker", "group": "working"}], intents={})
         self.t = self.h.tracker
         self.t.c["clickup"] = TeamClickUp
-        self.t.config["progress"] = {"slug": SLUG}
+        self.t.config["progress"] = {"slug": SLUG, "clickup_team": "11", "clickup_user": "22",
+                                     "pod_prefix": "example-server-ap-"}
         self.t.bindings = {"by_cat": {"aaaa1111": {"name": "worker", "group": "working", "started": None, "targets": ["cu:86zz00015"]}},
                            "targets": {"cu:86zz00015": {"source": "clickup", "ref": "86zz00015", "kind": "task", "label": "CU-86zz00015",
                                                         "url": "https://app.clickup.com/t/86zz00015", "cats": ["aaaa1111"],

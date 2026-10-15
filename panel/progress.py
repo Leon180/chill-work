@@ -32,8 +32,10 @@ WINDOW_DAYS = 45
 CI_CAP = 30                      # 每輪最多查幾個 sha 的 check-runs
 FLOW_BUDGET_S = 90               # 變更流向每輪最多算這麼久；沒算到的標「下一輪接著算」（包含判定有快取，會越來越快）
 PULLS_SCHEMA = 2                 # PR 索引的欄位版本：2＝多了 labels（舊索引丟掉重建一次，第一次 10 頁）
-DEFAULTS = {"slug": "example-org/example-repo", "clickup_team": "00000000", "clickup_user": "00000000",
-            "namespace": "backend", "pod_prefix": "example-server-ap-"}
+# 沒有範例值當預設：2026-10-14 前這裡是 scrub 過的範例 org／id，live 的 tracking config 沒覆寫，
+# 試跑面板就拿範例 slug 去打 GitHub、產出指錯 repo 的 PR 連結。現在必填欄位沒設＝這一輪不跑，面板上說缺哪個。
+DEFAULTS = {"slug": "", "clickup_team": "", "clickup_user": "", "namespace": "backend", "pod_prefix": ""}
+REQUIRED = ("slug", "clickup_team", "clickup_user")   # pod_prefix 沒設只少 prod 版本那一格（kubectl 來源標錯誤）
 _PATH_RE = re.compile(r"(?:/Users|/home|/private|/var|/tmp|/opt)/[^\s:：，,）)]*")
 
 
@@ -75,12 +77,17 @@ def settings(config):
     return out
 
 
+def missing(cfg):
+    """settings() 結果裡還沒設的必填欄位（空清單＝可以跑）。"""
+    return [k for k in REQUIRED if not cfg.get(k)]
+
+
 class Progress:
     def __init__(self, tracker, repo_root="", git=None, kubectl=None, clock=None):
         self.t = tracker
         self.now = clock or tracker.now
         self.cfg = settings(tracker.config)
-        name = self.cfg["slug"].split("/")[1]
+        name = self.cfg["slug"].split("/")[1] if self.cfg["slug"] else "unconfigured"
         self.git = git or pgit.GitMirror(os.path.join(pgit.default_mirror_dir(), f"{name}.git"), repo_root,
                                          origin_url(repo_root), clock=self.now)
         self.kubectl = kubectl
@@ -110,6 +117,12 @@ class Progress:
     # ── 一輪 ────────────────────────────────────────────
     def run_round(self):
         if not self.t.config.get("enabled") or not self.t.lock.claim():
+            return 0
+        gap = missing(self.cfg)
+        if gap:
+            fields = "、".join(f"progress.{k}" for k in gap)
+            self.state = {**self.state, "last_round": {"at": self.now(), "error": f"追蹤設定（config.json）沒設 {fields}——不跑"}}
+            self.next_at = self.now() + ROUND_EVERY_S
             return 0
         if not self._round.acquire(blocking=False):
             return 0
@@ -200,6 +213,9 @@ class Progress:
         cached = self.state.get("prod_version") or {}
         if cached.get("version") and self.now() - float(cached.get("at") or 0) < ROUND_EVERY_S:
             return cached["version"], cached.get("how", "")
+        if not self.cfg["pod_prefix"]:
+            sources["kubectl"] = {"error": "追蹤設定沒設 progress.pod_prefix——不讀 prod 版本", "last_ok_at": ""}
+            return "", "progress.pod_prefix 未設定"
         version, how = ps.read_prod_version(self.kubectl, self.cfg["namespace"], self.cfg["pod_prefix"])
         sources["kubectl"] = {"error": "" if version else scrub(how), "last_ok_at": _iso(self.now()) if version else
                               ((self.state.get("sources") or {}).get("kubectl") or {}).get("last_ok_at", "")}

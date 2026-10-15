@@ -187,10 +187,14 @@ class ClassifyTest(RestoreBase):
         self.assertNotIn("f0f00001", items)
 
     def test_exit_reasons_match_respawn_py(self):
-        """daemon.log 的規則與 ~/orchestrator/respawn.py 的 last_exit_reason() 同一條（拿它本人比）。"""
-        path = os.path.expanduser("~/orchestrator/respawn.py")
+        """daemon.log 的規則與 orchestrator/respawn.py 的 last_exit_reason() 同一條（拿它本人比）。
+
+        比 repo 裡相鄰的那份（同一個 commit），不是 ~/orchestrator 的已安裝版本：
+        後者在 CI 上不存在，這條原本在 CI 一律 skip。"""
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                            "orchestrator", "respawn.py")
         if not os.path.exists(path):
-            self.skipTest("這台沒有 ~/orchestrator/respawn.py")
+            self.skipTest(f"找不到 {path}")
         self.daemon("bg claimed-spare 11110001 (shell)", "bg settled 11110001 (killed)",
                     "bg claimed-spare 11110002 (shell)", "bg retire 11110002: idle-prompt, 31m",
                     "bg claimed-spare 11110003 (fleet)", "bg retire 11110003: settled, x",

@@ -331,7 +331,7 @@ def _instance_gate(snap):
     if quota is None or used is None or used < quota:
         return None
     names = "、".join(w["name"] or w["id"] for w in snap.get("instance_busy") or [])
-    return (f"實例 {snap['instance']} 已佔 {used} 支（配額 {quota}）：{names or '（隔離中的）'}"
+    return (f"本實例 {snap['instance']} 已佔 {used} 支（配額 {quota}）：{names or '（隔離中的）'}"
             f"　※配額疊加在全機上限之上；其他實例的 worker 不算在這裡")
 
 
@@ -368,7 +368,7 @@ def admit(snap=None, instance=None):
         # 2026-09-08：orchestrator 從這行的**缺席**推論一支 session 已完成，然後對 Leon
         # 講了一個沒查過的狀態。這份清單回答的是「誰佔著 slot」，上限就 N 支、順序不定
         # —— 缺席只代表「不在前 N 支忙碌中」。把它講明，比指望自己記得可靠。
-        return False, (f"已有 {snap['busy_count']} 個 worker 在跑（上限 {max_active}）：{names}"
+        return False, (f"整台電腦：已有 {snap['busy_count']} 個 worker 在跑（全機上限 {max_active}，含所有實例）：{names}"
                        f"　※此列僅為佔用 slot 者，缺席不代表已完成；判斷單一 session 請用 --report <id>"), snap
     if snap["load_ratio"] >= load_ceiling:
         return False, (f"load {snap['load1']} / {snap['cores']} 核 = {snap['load_ratio']}×"
@@ -387,7 +387,8 @@ def admit(snap=None, instance=None):
         if snap.get("instance_max_awaiting_human") is not None:
             max_awaiting = snap["instance_max_awaiting_human"]
     if max_awaiting and awaiting is not None and awaiting >= max_awaiting:
-        return False, (f"已有 {awaiting} 支卡在等人回答（上限 {max_awaiting}）——"
+        scope = f"實例 {snap['instance']}：" if "instance_awaiting_human" in snap else "整台電腦："
+        return False, (f"{scope}已有 {awaiting} 支卡在等人回答（上限 {max_awaiting}）——"
                        f"瓶頸是評審頻寬不是 CPU，再派只會讓這個數字變大。"
                        f"先清 `dispatch --inbox`，或用 `--force` 明示繞過"), snap
 

@@ -1099,7 +1099,7 @@
   </details>
   <details class="status-item resource-status" id="resource-status">
     <summary class="status-summary"><span><span class="status-label">系統負載</span><span class="status-value"><strong id="cap-load">–</strong><span>整體</span></span></span></summary>
-    <div class="status-popover"><div class="resource-grid"><span>容量狀態</span><b id="resource-state">同步中</b><span>進行中的工作</span><b id="resource-busy">–</b><span>等待回覆</span><b id="resource-await">–</b></div><p id="resource-reason">等待容量資料</p><div class="resource-sessions"><div class="res-head"><span>每支 session 的資源</span><span id="resource-sampled"></span></div><div id="resource-session-list" class="res-list"><p class="res-note">打開這一格才開始取樣。</p></div><p id="resource-warnings"></p></div></div>
+    <div class="status-popover"><div class="resource-grid"><span>容量狀態</span><b id="resource-state">同步中</b><span>整台電腦</span><b id="load-machine">–</b><span>目前 orchestrator</span><b id="load-instance">–</b><span>進行中的工作</span><b id="resource-busy">–</b><span>等待回覆</span><b id="resource-await">–</b></div><p id="resource-reason">等待容量資料</p><div class="resource-sessions"><div class="res-head"><span>每支 session 的資源</span><span id="resource-sampled"></span></div><div id="resource-session-list" class="res-list"><p class="res-note">打開這一格才開始取樣。</p></div><p id="resource-warnings"></p></div></div>
   </details>
   <div class="status-item activity-status" id="activity-status"><div class="activity-copy"><span class="status-label">工作動態</span><strong>最新進度與外部更新</strong><span>Session / GitHub / ClickUp</span></div><span id="tracking-mount"></span></div>
 </section>
@@ -2198,6 +2198,18 @@ function render(s){
   document.getElementById('resource-busy').textContent = c.busy ?? '–';
   document.getElementById('resource-await').textContent = (c.awaiting ?? '–') + (c.max_awaiting ? ' / ' + c.max_awaiting : '');
   document.getElementById('resource-reason').textContent = c.reason || '目前沒有額外的容量說明。';
+  // 系統負載兩層（Leon 2026-10-15）：整台電腦 vs 目前 orchestrator。null＝讀不到，顯示「?」不是 0。
+  const q = v => (v === null || v === undefined) ? '?' : v;
+  const m = c.machine || {};
+  document.getElementById('load-machine').textContent = 'load ' + q(m.load1) + '／' + q(m.cores) + ' 核（' + q(m.load_ratio) + '×）'
+    + '・記憶體壓力 ' + q(m.pressure) + '・swap ' + q(m.swap_pct) + '%'
+    + '・worker ' + q(m.occupied) + '／' + q(m.max_active) + '（所有實例）';
+  const i = c.instance;
+  document.getElementById('load-instance').textContent = i
+    ? i.name + '：CPU ' + q(i.cpu_pct) + '%・RSS ' + q(i.rss_mb) + ' MB（' + q(i.sessions) + ' 支 session）'
+      + '・worker ' + q(i.occupied) + '／' + (i.quota == null ? '不限' : i.quota)
+      + '・等你回覆 ' + q(i.awaiting) + (i.max_awaiting ? '／' + i.max_awaiting : '')
+    : '單一實例（沒有實例設定）';
   renderOperationalViews(s);
   refreshDetailInbox(s);
   PanelNotes.renderOrphans(s);

@@ -79,6 +79,7 @@ import panel_notes       # noqa: E402  個人便條紙（完全不碰 Claude）
 import panel_decisions   # noqa: E402  決策收件匣（orchestrator 寫、Leon 在面板回覆；見 ADR-0021）
 import panel_mail        # noqa: E402  報告檢視：指標倉（orch-mail）＋段落評論（見該檔）
 import panel_orch        # noqa: E402  orchestrator 入口（登記檔、狀態；見 ORCH-ENTRY.md）
+import panel_load        # noqa: E402  系統負載分整台電腦／目前 orchestrator（見該檔）
 import panel_release     # noqa: E402  版本與 release 切換（DESIGN-release-deploy §7；見該檔）
 import panel_instance    # noqa: E402  多 orchestrator 實例：只畫本實例的 worker（見該檔）
 import panel_default_pick  # noqa: E402  伺服端預設角色組合（多實例共用；見該檔）
@@ -795,12 +796,7 @@ def _snap():
         counts[r["group"]] = counts.get(r["group"], 0) + 1
     return {
         "at": time.strftime("%H:%M:%S"),
-        "capacity": {
-            "ok": ok, "reason": reason,
-            "busy": snap.get("busy_count"), "load": snap.get("load_ratio"),
-            "awaiting": snap.get("awaiting_human"),
-            "max_awaiting": capacity.config.get("capacity.max_awaiting_human", 0),
-        },
+        "capacity": _capacity_view(ok, reason, snap),
         # 族群的帳。`counts` 是**畫得出來的**那些，`hidden`／`missing` 是
         # 畫不出來但存在的那些——兩邊都報，否則畫面上的沉默會被讀成「沒有」。
         "groups": {
@@ -836,6 +832,22 @@ def _sweep_agents():
 
 class _SweepSources(panel_close_sweep.Sources):
     agents = staticmethod(_sweep_agents)
+
+
+def _capacity_view(ok, reason, snap):
+    """工作狀態只數本實例（Leon 2026-10-15）；系統負載分「整台電腦」與「目前 orchestrator」兩層（panel_load）。
+    單實例的舊安裝（snapshot 沒有 instance 欄）：數字與以前相同。"""
+    max_awaiting = capacity.config.get("capacity.max_awaiting_human", 0)
+    max_active = capacity.config.get("capacity.max_active_workers", 3)
+    layers = panel_load.view(snap, panel_instance.name(), max_active, max_awaiting,
+                             resolve=lambda sid: panel_instance._module().instance_of_strict(sid))
+    inst = layers["instance"]
+    return {"ok": ok, "reason": reason,
+            "busy": snap.get("busy_count") if inst is None else len(snap.get("instance_busy") or []),
+            "load": snap.get("load_ratio"),
+            "awaiting": snap.get("awaiting_human") if inst is None else inst["awaiting"],
+            "max_awaiting": max_awaiting if inst is None else inst["max_awaiting"],
+            **layers}
 
 
 def _admit():

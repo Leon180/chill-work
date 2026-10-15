@@ -57,6 +57,22 @@ def classify(changed, patterns=None):
     return "ui" if all(any(fnmatch.fnmatchcase(p, pat) for pat in patterns) for p in changed) else "control"
 
 
+# Capistrano 的 linked_dirs：release 唯讀，但有些程式會寫「程式旁邊」的目錄。建置時把它們換成指向 shared 的連結，
+# 原本的寫入路徑（例：hwmon 的 ~/orchestrator/state/hwmon、chill-guards 狀態列讀的 state.json）照舊能用。
+LINKED_DIRS = ("orchestrator/state",)
+
+
+def link_shared(tree, root):
+    for rel in LINKED_DIRS:
+        path = os.path.join(tree, rel)
+        if os.path.isdir(path) and not os.path.islink(path):
+            shutil.rmtree(path)                        # repo 裡若有（只該是 .gitkeep 之類），以 shared 為準
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        target = os.path.join(root, "shared", rel)
+        os.makedirs(target, exist_ok=True)
+        os.symlink(target, path)
+
+
 def manifest(tree):
     lines = []
     for dirpath, dirs, files in os.walk(tree):
@@ -137,6 +153,7 @@ def build(repo, commit, version, root=None, allow_any=False, now=None):
         info = {"version": version, "sha": sha, "name": name, "built_at": now or datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                 "built_from": os.path.realpath(repo), "previous": prev, "previous_sha": prev_sha,
                 "kind": "control" if files is None else classify(files), "changed": (files or [])[:500], "log": log}
+        link_shared(tmp, root)
         with open(os.path.join(tmp, "BUILD.json"), "w", encoding="utf-8") as handle:
             json.dump(info, handle, ensure_ascii=False, indent=1)
         text = manifest(tmp)

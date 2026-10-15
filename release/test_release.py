@@ -137,6 +137,17 @@ class Rehearsal(unittest.TestCase):
         self.assertEqual(rel_switch.prune(), [])                                        # keep=2（shared/release.json）：v2、v3 最新，v1 有連結
         self.assertEqual(rel_switch.prune(keep=1), [v2])                                # 只留最新 1 份：v1 有連結、v3 最新 → v2 可刪
 
+    def test_linked_state_dir_points_to_shared(self):
+        """release 唯讀，但 hwmon 寫 ~/orchestrator/state/hwmon：建置時 orchestrator/state 換成指向 shared 的連結。"""
+        self.commit({"orchestrator/hwmon.py": "x = 1\n", "orchestrator/state/.gitkeep": ""}, "with state dir")
+        v = rel_build.build(self.repo, "HEAD", "0.5.0")
+        link = os.path.join(rel_layout.release_path(v), "orchestrator", "state")
+        self.assertTrue(os.path.islink(link))
+        self.assertEqual(os.readlink(link), os.path.join(self.home, "shared", "orchestrator", "state"))
+        with open(os.path.join(link, "probe.json"), "w") as handle:                 # 經由連結寫得進去
+            handle.write("{}")
+        self.assertEqual(rel_build.verify(v), [])                                      # 寫進 shared 不影響 MANIFEST
+
     def test_tampered_release_refused(self):
         v1 = rel_build.build(self.repo, "HEAD", "0.1.0")
         path = os.path.join(rel_layout.release_path(v1), "dispatch", "x.py")

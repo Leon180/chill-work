@@ -33,11 +33,38 @@ def config_path():
     return os.path.expanduser(os.environ.get("HWMON_CONFIG") or os.path.join(HERE, "hwmon-config.json"))
 
 
+def local_config_path():
+    """本機覆寫（repo 的 hwmon-config.json 只放預設值；DESIGN-release-deploy §3）。release 是唯讀的，覆寫放 shared。
+    順序：HWMON_CONFIG_LOCAL → ~/.chill-work/shared/orchestrator/hwmon-config.local.json → 程式旁邊的 hwmon-config.local.json。"""
+    chill = os.path.expanduser(os.environ.get("CHILL_HOME") or "~/.chill-work")
+    for cand in (os.environ.get("HWMON_CONFIG_LOCAL"),
+                 os.path.join(chill, "shared", "orchestrator", "hwmon-config.local.json"),
+                 os.path.join(HERE, "hwmon-config.local.json")):
+        if cand and os.path.exists(os.path.expanduser(cand)):
+            return os.path.expanduser(cand)
+    return None
+
+
+def _merge(base, over):
+    out = dict(base)
+    for key, value in over.items():
+        out[key] = _merge(out[key], value) if isinstance(value, dict) and isinstance(out.get(key), dict) else value
+    return out
+
+
 def load_config(path=None):
-    """設定讀不到或不是物件就失敗——門檻不能靜默退回某個猜的值。"""
+    """設定讀不到或不是物件就失敗——門檻不能靜默退回某個猜的值。有本機覆寫就深層合併上去。"""
+    explicit = path is not None or bool(os.environ.get("HWMON_CONFIG"))   # 明示的設定檔（測試）不套本機覆寫
     path = path or config_path()
     with open(path, encoding="utf-8") as handle:
         cfg = json.load(handle)
+    local = None if explicit else local_config_path()
+    if local:
+        with open(local, encoding="utf-8") as handle:
+            over = json.load(handle)
+        if not isinstance(over, dict):
+            raise ValueError(f"{local} 必須是物件")
+        cfg = _merge(cfg, over)
     if not isinstance(cfg, dict) or not isinstance(cfg.get("thresholds"), dict):
         raise ValueError(f"{path} 需要物件且含 thresholds")
     return cfg

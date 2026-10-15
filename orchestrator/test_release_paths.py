@@ -69,5 +69,26 @@ class PlistPathTest(_Base):
                          os.path.join(orch_instance.V2_DIR, "watchdog.sh"))
 
 
+class HwmonOverlayTest(_Base):
+    """repo 的 hwmon-config.json 只放預設值；本機的門檻放 shared 的 hwmon-config.local.json（release 唯讀）。"""
+
+    def test_shared_overlay_merges_into_default_config(self):
+        import json
+        import hwmon
+        shared = os.path.join(self.chill, "shared", "orchestrator")
+        os.makedirs(shared)
+        with open(os.path.join(shared, "hwmon-config.local.json"), "w") as handle:
+            json.dump({"thresholds": {"swap_pct": 77}, "state_dir": "/elsewhere"}, handle)
+        with mock.patch.dict(os.environ, {"HWMON_CONFIG": ""}):
+            os.environ.pop("HWMON_CONFIG")
+            os.environ.pop("HWMON_CONFIG_LOCAL", None)
+            cfg = hwmon.load_config()
+            base = hwmon.load_config(hwmon.config_path())                              # 明示路徑：不套覆寫
+        self.assertEqual(cfg["thresholds"]["swap_pct"], 77)
+        self.assertEqual(cfg["state_dir"], "/elsewhere")
+        self.assertEqual(set(base["thresholds"]) - set(cfg["thresholds"]), set())     # 其他門檻還在（深層合併）
+        self.assertNotEqual(base.get("state_dir"), "/elsewhere")
+
+
 if __name__ == "__main__":
     unittest.main()

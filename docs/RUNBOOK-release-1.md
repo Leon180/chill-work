@@ -80,6 +80,15 @@ cp -p ~/orchestrator/config.json ~/.chill-work/shared/orchestrator/config.json
 
 **必加**：在 `~/.chill-work/shared/dispatch/config.json` 加 `"state": {"prefix": "commeet"}`。不加的話，狀態會分叉到 `~/.claude/chill-*`。自我測試的 T1 會抓這個。
 
+hwmon 的本機門檻：live 的 `hwmon-config.json` 有本機改動，repo 那份只放預設值。整份當成覆寫放進 shared（深層合併；release-1 裡的 hwmon.py 才會讀，舊版會忽略它）：
+
+```bash
+cp -p ~/orchestrator/hwmon-config.json ~/.chill-work/shared/orchestrator/hwmon-config.local.json
+```
+
+release 裡的 `orchestrator/state` 是建置時產生的連結，指向 `~/.chill-work/shared/orchestrator/state`（linked dir）。
+所以 hwmon 照舊寫 `~/orchestrator/state/hwmon`，chill-guards 的狀態列也照舊讀得到；5.2 會把現有的 state 複製過去。
+
 `~/.chill-work/shared/release.json`（切換時重啟誰、自我測試看哪個 port）：
 
 ```json

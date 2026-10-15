@@ -1386,6 +1386,7 @@
 <script src="/js/change-flow.js"></script>
 <script src="/js/decisions.js"></script><!-- 決策收件匣（ADR-0021） -->
 <script src="/js/open-items.js"></script><!-- 未結案清單（A-2；GET /api/open-items） -->
+<script src="/js/release.js"></script><!-- 新版切換（計畫→確認；POST /api/releases/switch） -->
 <script src="/js/mail.js"></script><!-- 報告閱讀＋段落評論，掛在決策收件匣裡（指標倉；見 panel_mail.py） -->
 <script src="/js/tracking.js"></script>
 <script src="/js/slack.js"></script><!-- 訊息檢視（Slack 唯讀；PANEL_SLACK=1 才會出現） -->
@@ -1557,7 +1558,9 @@ PanelOpenItems.init({
   openCat: k => openDetail(k),
   openDecision: id => { setView('decisions'); PanelDecisions.select(id); },
   openCloseSweep: () => PanelCloseSweep.open(),
+  openRelease: (name, target) => PanelRelease.open(name, target),
 });
+PanelRelease.init({token: TOKEN, onDone: () => PanelOpenItems.reload()});   // 新版切換：js/release.js
 // 首頁＝未結案（Leon 決策 4376f34a4115）。#session= 深連結維持原本的行為（工作空間＋抽屜）；
 // ?view=<focus|list|decisions|open> 可以直接指定檢視（書籤、桌面寵物的深連結、以及只測舞台的瀏覽器測試）。
 // 放進 rAF：setView 會碰到下面才宣告的 let（statusStripPreference），同步呼叫會 TDZ。

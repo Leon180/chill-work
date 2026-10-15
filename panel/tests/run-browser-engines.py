@@ -78,6 +78,9 @@ TESTS = (
     {"name": "decisions-browser.cjs", "needs_panel": False},
     # 未結案清單（A-2，2026-10-14）：自己起面板、/api/state 與 /api/open-items 用假資料（含 XSS 與 javascript: 連結）
     {"name": "open-items-browser.cjs", "needs_panel": False},
+    # 新版切換（DESIGN-release-deploy §7，2026-10-15）：自己起面板；CHILL_HOME、拋棄式 repo（真的 chill_release.py
+    # build 兩版）、launchctl 與自我測試替身全在暫存目錄。不攔 API——送出後驗暫存的 current 連結真的換了。
+    {"name": "release-browser.cjs", "needs_panel": False},
     # 桌面寵物頁（2026-10-14）：殼會收到的 rects／open 訊息、長按拖曳、位置記憶；WebKit 才是殼真正用的引擎
     {"name": "pets-browser.cjs", "needs_panel": False},
     # 報告檢視＋段落評論（2026-10-14）：真的後端、暫存指標倉與 jobs；選取→錨點→送出→作者 inbox 收到一行指標

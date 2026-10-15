@@ -60,8 +60,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 #
 # 找不到 dispatch 時直接失敗，不要退化成「畫得出來但數字是空的」——
 # 那正是這支檔案一路在對抗的東西。
+# realpath（DESIGN-release-deploy R4）：經由 ~/.chill-work/current-<實例> 連結啟動時，abspath 會跟著連結走——
+# 切換版本後才 import 的模組就會從新版載入，同一個行程新舊混跑。realpath 把整個行程釘在啟動時那一版。
 DISPATCH = os.environ.get("DISPATCH_DIR") or os.path.normpath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "dispatch"))
+    os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir, "dispatch"))
 if not os.path.isdir(DISPATCH):
     sys.exit(f"找不到 dispatch skill：{DISPATCH}\n"
              f"用 DISPATCH_DIR=<path> 指定，或先安裝 example-org/orchestrator。")
@@ -77,6 +79,7 @@ import panel_notes       # noqa: E402  個人便條紙（完全不碰 Claude）
 import panel_decisions   # noqa: E402  決策收件匣（orchestrator 寫、Leon 在面板回覆；見 ADR-0021）
 import panel_mail        # noqa: E402  報告檢視：指標倉（orch-mail）＋段落評論（見該檔）
 import panel_orch        # noqa: E402  orchestrator 入口（登記檔、狀態；見 ORCH-ENTRY.md）
+import panel_release     # noqa: E402  版本與 release 切換（DESIGN-release-deploy §7；見該檔）
 import panel_instance    # noqa: E402  多 orchestrator 實例：只畫本實例的 worker（見該檔）
 import panel_default_pick  # noqa: E402  伺服端預設角色組合（多實例共用；見該檔）
 import open_items        # noqa: E402  未結案清單（卡在誰／下一步／停滯；純函式，見該檔）
@@ -512,6 +515,8 @@ LOCAL_ONLY_POSTS = frozenset({
     "/api/restore/run", "/api/board/refresh",
     # 釘選／停止追蹤 PR／issue：加一條＝之後每一輪都對 GitHub 開 `gh` 行程（2026-09-15，TRACKING.md「手動釘選」）
     "/api/tracking/pin", "/api/tracking/unpin",
+    # 切換 release：會開 chill_release.py 行程、重啟面板與 hwmon（DESIGN-release-deploy §7）
+    "/api/releases/switch",
 })
 
 # Slack 的封閉動作集合。名單在 panel.py 這一層**再列一次**（slack_actions.py 裡也有一份）
@@ -872,7 +877,12 @@ def open_items_view():
     ids = [c.get("id", "") for c in snap.get("cats") or []] + \
           [h.get("id", "") for h in (snap.get("groups") or {}).get("hidden") or []]
     replies, rerr = tracking_bus.replies_view()                 # 別人留言、你還沒回（事件匯流投影）
-    view = open_items.build(time.time(), snap, decisions, progress.snapshot(), _verify_results(ids), replies=replies)
+    try:
+        releases = panel_release.releases()                     # 新版可用（DESIGN-release-deploy §7）
+    except (OSError, ValueError) as exc:
+        releases, rerr = None, (rerr + "；" if rerr else "") + f"release 清單讀不到：{type(exc).__name__}"
+    view = open_items.build(time.time(), snap, decisions, progress.snapshot(), _verify_results(ids), replies=replies,
+                            releases=releases)
     return {**view, **({"replies_error": rerr} if rerr else {})}
 
 
@@ -1351,6 +1361,10 @@ class Handler(BaseHTTPRequestHandler):
             except panel_mail.MailViewError as exc:
                 self._send(404 if self.path != "/api/mail" else 200,
                            json.dumps({"mails": [], "error": str(exc)}, ensure_ascii=False))
+        elif self.path in ("/api/version", "/api/releases"):
+            # 版本資訊（DESIGN-release-deploy R6）：唯讀、不開行程。切換走 POST /api/releases/switch。
+            payload = panel_release.version() if self.path == "/api/version" else panel_release.releases()
+            self._send(200, json.dumps(payload, ensure_ascii=False, default=str))
         elif self.path == "/api/open-items":
             # 未結案清單（A-1）：唯讀、不開行程、不打外部 API；保護等級同 /api/decisions。
             self._send(200, json.dumps(open_items_view(), ensure_ascii=False, default=str))
@@ -1495,6 +1509,12 @@ class Handler(BaseHTTPRequestHandler):
             # 只寫倉庫與 inbox、不開行程（同 /api/tell 的等級）。超限一律拒絕，不截斷 Leon 寫的字。
             code, payload = panel_mail.review(self.path.split("/")[3], body, deliver=_deliver,
                                               current_orch=_current_orchestrator)
+            self._send(code, json.dumps(payload, ensure_ascii=False, default=str))
+            return
+        if self.path == "/api/releases/switch":
+            # release 切換（DESIGN-release-deploy §7）：兩段式——沒帶 confirm_token 只回計畫與一次性確認碼，
+            # 帶了才在背景跑 chill_release.py switch（argv 陣列、不經 shell）。本機層（LOCAL_ONLY_POSTS）、每分鐘一次。
+            code, payload = panel_release.request_switch(body)
             self._send(code, json.dumps(payload, ensure_ascii=False, default=str))
             return
         if self.path == "/api/open-items/ack":
@@ -1680,7 +1700,7 @@ class Handler(BaseHTTPRequestHandler):
                    json.dumps({"ok": ok, "message": msg}, ensure_ascii=False))
 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))          # 同上（R4）：畫面與 API 同一版
 HTML_PATH = os.path.join(HERE, "panel.html")
 
 # ── 前端的四層（見 PANEL-REFACTOR.md）────────────────────
@@ -1723,6 +1743,7 @@ JS_FILES = {
     "/js/open-items.js": "open-items.js",     # 未結案清單（A-2；GET /api/open-items，見 open_items.py）
     "/js/pets.js": "pets.js",                 # 桌面寵物頁的邏輯（pets.html；殼見 pets/ChillPets）
     "/js/mail.js": "mail.js",                 # 報告檢視＋段落評論（見 panel_mail.py）
+    "/js/release.js": "release.js",           # 新版切換：計畫→確認（見 panel_release.py、DESIGN-release-deploy §7）
 }
 
 # ── 角色／擺設／場景的素材 ───────────────────────────────
@@ -2008,6 +2029,10 @@ def main():
     # Slack 唯讀：**`PANEL_SLACK=1` 才起執行緒**（預設關，跟 tracking 的「執行緒一定起、
     # 但預設關」刻意不同）。沒開的時候這支面板連 slack 的排程都不存在，
     # 所以「關閉時零對外連線」是結構保證，不是靠一個 if 擋在呼叫前面。
+    # release 自動更新（只有 shared/release.json 的 auto_ui=true 且新版純 UI 才會動；預設什麼都不做）
+    panel_release.start_auto_ui()
+    v = panel_release.version()
+    print(f"  版本：{v['release'] or ('checkout ' + v['sha'][:12])}")
     if slack_source.start():
         print(f"  Slack 唯讀：開啟（每 {slack_source.DEFAULT_INTERVAL_S} 秒一輪，"
               f"最多 {slack_source.WATCH_MAX} 個對話；訊息只放記憶體）。")

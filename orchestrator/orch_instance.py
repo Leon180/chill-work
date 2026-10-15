@@ -39,6 +39,28 @@ PANEL_DIR = os.path.expanduser(os.environ.get("ORCH_PANEL_DIR") or os.path.normp
 LAUNCH_PATH = "{home}/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 PROMPT_TEMPLATE = os.path.join(V2_DIR, "templates", "orchestrator-prompt.md")
 
+
+def _release_rel():
+    """本檔在 ~/.chill-work/releases/<ver>/ 裡 → 回 (chill_home, True)；否則 (chill_home, False)。"""
+    chill = os.path.expanduser(os.environ.get("CHILL_HOME") or "~/.chill-work")
+    releases = os.path.realpath(os.path.join(chill, "releases"))
+    return chill, os.path.realpath(__file__).startswith(releases + os.sep)
+
+
+def watchdog_script():
+    """plist 裡的 watchdog 路徑。release 裡 → ~/.chill-work/current/orchestrator/watchdog.sh（R7：切換版本不必重產 plist）。"""
+    chill, inside = _release_rel()
+    return os.path.join(chill, "current", "orchestrator", "watchdog.sh") if inside else os.path.join(V2_DIR, "watchdog.sh")
+
+
+def panel_dir_for(name):
+    """plist 裡的面板目錄。release 裡 → ~/.chill-work/current-<實例>/panel（DESIGN-release-deploy §5 選項 C 的 canary 連結）。
+    ORCH_PANEL_DIR 明示時照用。"""
+    chill, inside = _release_rel()
+    if inside and not os.environ.get("ORCH_PANEL_DIR"):
+        return os.path.join(chill, f"current-{name}", "panel")
+    return PANEL_DIR
+
 # 吉伊卡娃組合。與面板 panel_default_pick.CHIIKAWA 相同（＝panel.html 的 THEME_PICKS.meadow
 # 加上選「淡綠草地小天地」時補的 mixed／三人組）。兩個 repo 各一份，改的話兩邊一起改。
 CHIIKAWA_PICK = {
@@ -100,7 +122,7 @@ def watchdog_plist(spec, log_dir="/tmp"):
     return {
         "Label": spec["watchdog_label"],
         # 不用 bash -lc：login shell 會載入 gvm 覆寫的 cd（RETRACTIONS.md R13）
-        "ProgramArguments": ["/bin/bash", os.path.join(V2_DIR, "watchdog.sh")],
+        "ProgramArguments": ["/bin/bash", watchdog_script()],
         "EnvironmentVariables": env,
         "StartInterval": 600,
         "StandardOutPath": log,
@@ -125,10 +147,11 @@ def panel_plist(spec, python=None):
            "PANEL_DEFAULT_PICK_PATH": default_pick_path(),
            "PANEL_HEADLESS": "1"}
     log = os.path.join(spec["user_dir"], "panel.log")
+    panel_dir = panel_dir_for(spec["name"])
     return {
         "Label": spec["panel_label"],
-        "ProgramArguments": [python, os.path.join(PANEL_DIR, "panel.py")],
-        "WorkingDirectory": PANEL_DIR,
+        "ProgramArguments": [python, os.path.join(panel_dir, "panel.py")],
+        "WorkingDirectory": panel_dir,
         "EnvironmentVariables": env,
         "RunAtLoad": True,
         "KeepAlive": {"SuccessfulExit": False},

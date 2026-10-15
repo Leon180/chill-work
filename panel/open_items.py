@@ -209,10 +209,32 @@ def from_replies(replies, now, thresholds=None):
     return out
 
 
-def build(now, state=None, decisions=None, progress=None, verify=None, thresholds=None, replies=None):
+_NAME_RE = re.compile(r"^\d+\.\d+\.\d+\+[0-9a-f]{12}$")
+
+
+def from_releases(rel, now, thresholds=None):
+    """有比本實例面板新、沒被標 bad 的 release → 一列「新版可用」（DESIGN-release-deploy §7）。
+    控制平面的版本只提示、要 Leon 按兩次；純 UI 的也一樣要按（auto_ui 預設關）。"""
+    rel = rel or {}
+    mine = rel.get("version") or {}
+    target = mine.get("instance") if mine.get("instance") in ("personal", "work") else "work"
+    linked = (rel.get("links") or {}).get(f"current-{target}", "")
+    newer = [r for r in rel.get("releases") or [] if r.get("newer") and not r.get("bad")
+             and _NAME_RE.match(str(r.get("name") or "")) and r.get("name") != linked and r.get("name") != mine.get("release")]
+    if not newer:
+        return []
+    top = newer[-1]
+    what = "只動面板畫面（UI）" if top.get("kind") == "ui" else "動到控制平面（dispatch／orchestrator／hooks）"
+    return [_item("release", top["name"], f"新版 {top.get('version') or top['name']} 可用：{what}", "you",
+                  f"看變更（{top.get('changed', 0)} 檔），確認後切換 {target}", _epoch(top.get("built_at")), now,
+                  action={"kind": "release", "name": top["name"], "target": target}, thresholds=thresholds)]
+
+
+def build(now, state=None, decisions=None, progress=None, verify=None, thresholds=None, replies=None, releases=None):
     """/api/open-items 的本體。回 {at, counts{owner: n}, items[...]}。"""
     state = state or {}
     items = (from_decisions(decisions, now, thresholds)
+             + from_releases(releases, now, thresholds)
              + from_replies(replies, now, thresholds)
              + from_cats(state.get("cats"), (state.get("groups") or {}).get("hidden"), verify, now, thresholds)
              + from_progress(progress, now, thresholds)

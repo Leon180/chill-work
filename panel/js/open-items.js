@@ -22,6 +22,7 @@
   var DECISION_RE = /^[0-9a-f]{12}$/;
   var URL_RE = /^https?:\/\//;
   var ENTITY_RE = /^clickup:task\/[0-9a-z]{6,20}$/;
+  var RELEASE_RE = /^\d+\.\d+\.\d+\+[0-9a-f]{12}$/;
   var OWNER = {you: '卡在你', ci: 'CI／部署', worker: 'worker', external: '外部'};
   var OWNER_ORDER = ['you', 'ci', 'worker', 'external'];
 
@@ -88,6 +89,9 @@
       return '<button type="button" data-oi-decision="' + esc(a.id) + '">回覆</button>';
     }
     if (a.kind === 'close-sweep') return '<button type="button" data-oi-sweep>結案盤點</button>';
+    if (a.kind === 'release' && RELEASE_RE.test(String(a.name || '')) && /^(personal|work)$/.test(String(a.target || ''))) {
+      return '<button type="button" data-oi-release="' + esc(a.name) + '" data-oi-target="' + esc(a.target) + '">看變更</button>';
+    }
     if (a.kind === 'link' && URL_RE.test(String(a.url || ''))) {
       return '<a href="' + esc(a.url) + '" target="_blank" rel="noopener noreferrer" data-external>開啟</a>';
     }
@@ -164,6 +168,8 @@
     var d = t.closest('[data-oi-decision]');
     if (d && typeof OPTS.openDecision === 'function') { OPTS.openDecision(d.dataset.oiDecision); return; }
     if (t.closest('[data-oi-sweep]') && typeof OPTS.openCloseSweep === 'function') OPTS.openCloseSweep();
+    var rel = t.closest('[data-oi-release]');
+    if (rel && typeof OPTS.openRelease === 'function') { OPTS.openRelease(rel.dataset.oiRelease, rel.dataset.oiTarget); return; }
     var ack = t.closest('[data-oi-ack]');
     if (ack) acknowledge(ack.dataset.oiAck, Number(ack.dataset.oiSeq));
   }

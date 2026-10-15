@@ -11,9 +11,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import askguard  # noqa: E402
 import ctxguard  # noqa: E402
+import orch_instance  # noqa: E402
 
 
-class StablePathTest(unittest.TestCase):
+class _Base(unittest.TestCase):
     def setUp(self):
         self.t = os.path.realpath(tempfile.mkdtemp(prefix="rel-paths-"))
         self.chill = os.path.join(self.t, ".chill-work")
@@ -24,6 +25,8 @@ class StablePathTest(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
 
+
+class StablePathTest(_Base):
     def test_release_path_becomes_current(self):
         want = os.path.join(self.chill, "current", "orchestrator", "ctxguard.py")
         self.assertEqual(askguard.stable_path(self.script), want)
@@ -41,6 +44,28 @@ class StablePathTest(unittest.TestCase):
                     self.assertNotIn("/releases/", cmd)
                     self.assertIn("/current/orchestrator/", cmd)
                     self.assertTrue(cmd.endswith("; exit 0"))           # 包裝不變：檔案不在就跳過
+
+
+class PlistPathTest(_Base):
+    """R7：從 release 產生的 plist 指 current／current-<實例> 連結，切換版本不用重產。checkout 產生的照舊。"""
+    SPEC = {"name": "personal", "registry": "/r", "decisions_path": "/d", "user_dir": "/u", "worlds_dir": "/w",
+            "panel_port": 18790, "term_port": 18791, "panel_label": "com.x.panel", "watchdog_label": "com.x.wd"}
+
+    def test_release_plists_use_links(self):
+        fake = os.path.join(self.chill, "releases", "0.3.0+abc", "orchestrator", "orch_instance.py")
+        with mock.patch.object(orch_instance, "__file__", fake), mock.patch.dict(os.environ, {"ORCH_PANEL_DIR": ""}):
+            os.environ.pop("ORCH_PANEL_DIR")
+            panel = orch_instance.panel_plist(self.SPEC, python="/py")
+            wd = orch_instance.watchdog_plist(self.SPEC)
+        self.assertEqual(panel["ProgramArguments"][1], os.path.join(self.chill, "current-personal", "panel", "panel.py"))
+        self.assertEqual(panel["WorkingDirectory"], os.path.join(self.chill, "current-personal", "panel"))
+        self.assertEqual(wd["ProgramArguments"][1], os.path.join(self.chill, "current", "orchestrator", "watchdog.sh"))
+
+    def test_checkout_plists_unchanged(self):
+        panel = orch_instance.panel_plist(self.SPEC, python="/py")
+        self.assertNotIn(".chill-work", panel["ProgramArguments"][1])
+        self.assertEqual(orch_instance.watchdog_plist(self.SPEC)["ProgramArguments"][1],
+                         os.path.join(orch_instance.V2_DIR, "watchdog.sh"))
 
 
 if __name__ == "__main__":

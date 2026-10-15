@@ -80,6 +80,8 @@ jobs:
           python3 -m unittest discover -s . -p 'test_template_home.py'
           python3 -m unittest discover -s . -p 'test_release_paths.py'
           bash test_watchdog.sh
+      - name: release (chill-release rehearsal in a temp CHILL_HOME)
+        run: python3 release/test_release.py
       - name: hooks
         working-directory: hooks
         run: |

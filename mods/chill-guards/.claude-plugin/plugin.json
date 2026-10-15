@@ -2,5 +2,6 @@
   "name": "chill-guards",
   "version": "0.2.1",
   "description": "chill-work orchestrator guards: askguard + context watermark (Stop, fail-open), /token-audit, hwmon pending digest on the status line",
+  "author": { "name": "Leon Li" },
   "types": "./types/index.d.ts"
 }

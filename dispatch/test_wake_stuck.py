@@ -455,7 +455,9 @@ def _(w):
     launch = [l for l in log if l.startswith("--bg --permission-mode")]
     assert len(launch) == 1, f"應改派一次：{log}"
     settings = os.path.join(w.home, ".claude", "skills", "dispatch", "worker-settings.json")
-    for need in ("--permission-mode acceptEdits", f"--settings {settings}", "--add-dir /private/tmp", "接手 " + SID):
+    # _canon_dir 用 `pwd -P` 正規化：macOS 的 /tmp 是 /private/tmp 的連結，Linux 不是
+    add_dir = f"--add-dir {os.path.realpath('/tmp')}"
+    for need in ("--permission-mode acceptEdits", f"--settings {settings}", add_dir, "接手 " + SID):
         assert need in launch[0], f"改派缺 {need!r}：{launch[0]!r}"
     assert " -w " not in launch[0], f"改派不得帶 -w：{launch[0]!r}"
     assert os.path.realpath(w.log("launch_cwd").strip()) == os.path.realpath(wt), w.log("launch_cwd")

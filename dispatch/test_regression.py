@@ -84,8 +84,13 @@ def _():
 
 
 # ── 球回來偵測 ──────────────────────────────────────────────
+import tempfile as _tempfile
 import time as _time
 import pool as _pool
+
+# pool.json 預設在 ~/.claude 底下：不准寫真的那份（那是正在運作的分類狀態），
+# 而 CI 沒有 ~/.claude 時 pool.save() 吞掉寫入錯誤，load 回空、測試 KeyError。
+_pool.POOL = os.path.join(_tempfile.mkdtemp(prefix="test-regression-pool-"), "pool.json")
 
 
 def _seed_waiting(ticket="TEST-BALL", who="PM Huang", status="ready on test"):

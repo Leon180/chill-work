@@ -121,7 +121,7 @@ be0c705 ci(panel): seed dispatch/config.json from the template; keep the registr
 c7a4591 test(hwmon): import instances.py from the adjacent repo dispatch dir …
 2711466 test(engine): stop depending on macOS /tmp, the live ~/.claude pool, and the installed block-cd hook
 ```
-（加上本報告與 CLAIMS.jsonl 的 docs commit）
+（再加上本報告的 docs commit；`CLAIMS.jsonl` 被 repo 的 .gitignore 排除，留在 worktree 根目錄給 `--verify` 讀）
 
 ## 8. 副作用與清理
 - worktree 裡留下 `dispatch/config.json`、`orchestrator/config.json`。這兩個是從 `*.example.json` 複製的，已經 gitignore，是迭代時 seed 進去的。`rm` 在 deny 清單裡，我刪不掉，**請 orchestrator 處理**。路徑在 `/Users/lileon/project/chill-work/.claude/worktrees/chill-ci-green/` 底下。

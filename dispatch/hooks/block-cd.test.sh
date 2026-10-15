@@ -1,6 +1,8 @@
 #!/bin/bash
 # block-cd.sh 的正反案例。案例字串放檔案不放指令列——指令列會先經過 hook 自己。
-H="$HOME/.claude/hooks/block-cd.sh"
+# 測 repo 裡的這一份，不是 $HOME/.claude/hooks 底下已安裝的那份（CI 上不存在；本機測到的是 live）。
+# 照 block-dangerous-git.test.sh：GUARD_UNDER_TEST 可指向已安裝的那份做對照。
+H="${GUARD_UNDER_TEST:-$(dirname "$0")/block-cd.sh}"
 run() { printf '%s' "$1" | jq -Rs '{tool_input:{command:.}}' | bash "$H" >/dev/null 2>&1; echo $?; }
 pass=0; fail=0
 

@@ -143,6 +143,32 @@ class ReviewDeliveryTest(unittest.TestCase):
         self.assertEqual([delivery.is_interrupt(n) for n in (name, again, plain)], [True, True, False])
 
 
+class FeedMailTest(unittest.TestCase):
+    """變更 feed 的一封批次：存進指標倉（fyi、寄件者 tracking-feed）＋一行指標寫進現任 orchestrator 的 inbox。"""
+
+    def test_mail_and_pointer(self):
+        os.environ["ORCH_MAIL_DIR"] = tempfile.mkdtemp(prefix="store-", dir=_TMP)
+        orch = "0c0c0c0c"
+        os.makedirs(os.path.join(os.environ["PANEL_JOBS_DIR"], orch), exist_ok=True)
+        with mock.patch.object(panel, "_current_orchestrator", return_value=(orch, "")):
+            ok, msg = panel._feed_mail("ClickUp 異動 1 張單：CU-a1", ["CU-a1 退款：新單"], "# ClickUp 異動\n\n## TL;DR\n- x\n")
+        self.assertTrue(ok, msg)
+        box = os.path.join(os.environ["PANEL_JOBS_DIR"], orch, "inbox")
+        [name] = [n for n in os.listdir(box) if "feed" in n]
+        with open(os.path.join(box, name), encoding="utf-8") as handle:
+            pointer = handle.read()
+        self.assertRegex(pointer, r"^\[mail [0-9a-f]{16}\] fyi from tracking-feed")
+        mid = pointer.split("]")[0].split()[-1]
+        meta, _body = panel.panel_mail.om.read(mid)
+        self.assertEqual((meta["kind"], meta["from"], meta["to"], meta["tldr"]), ("fyi", "tracking-feed", orch, ["CU-a1 退款：新單"]))
+
+    def test_no_orchestrator_reported(self):
+        with mock.patch.object(panel, "_current_orchestrator", return_value=(None, "登記檔裡沒有還在的 orchestrator")):
+            ok, msg = panel._feed_mail("s", ["x"], "body\n")
+        self.assertFalse(ok)
+        self.assertIn("orchestrator", msg)
+
+
 class WriteNewTest(unittest.TestCase):
     """同一秒、同一個 tag 的兩則投遞不能互蓋（舊寫法 open(…, "w")）。"""
 

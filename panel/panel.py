@@ -1026,6 +1026,21 @@ def _notify_orchestrator_line(text):
     return _deliver(cur, text, "event")
 
 
+def _feed_mail(summary, tldr, body):
+    """變更 feed 的一封批次 → 指標倉（kind fyi、寄件者 tracking-feed、收件＝本實例現任 orchestrator）＋一行指標投遞。
+    fyi＝inbox 模式（§5.7）：工作中的 orchestrator 回合結束時收到；不打斷。回 (ok, 訊息)。"""
+    orch, why = _current_orchestrator()
+    if not orch:
+        return False, why
+    if panel_mail.om is None:
+        return False, panel_mail.IMPORT_ERROR
+    try:
+        meta, path, _created = panel_mail.om.put(body, "fyi", "tracking-feed", orch, summary, tldr=tldr, recipient=orch)
+    except (panel_mail.om.MailError, OSError) as exc:
+        return False, f"指標倉寫不進去：{exc}"
+    return _deliver(orch, panel_mail.om.pointer_line(meta, path), "feed")
+
+
 def _current_orchestrator():
     """現任 orchestrator（同右欄頂列的「現任」：done 也算，只有確定消失才讓位）。回 (id 或 None, 理由)。
 
@@ -2037,7 +2052,8 @@ def main():
     # 任務自動追蹤：執行緒一定起，但**預設關**——關閉時只睡覺，零對外呼叫
     tracking.start(cats=lambda: state()["cats"], board=board_snapshot, agents=inbox._agents_all,
                    decisions=lambda: panel_decisions.listing(),   # 未回覆決策的 ClickUp 單也追（tracking_bus）
-                   notify=_notify_orchestrator_line)              # 只在 config notify_orchestrator 打開時用（預設關）
+                   notify=_notify_orchestrator_line,              # 只在 config notify_orchestrator 打開時用（預設關）
+                   feed_mail=_feed_mail)                          # 變更 feed（config feed.enabled／PANEL_TRACKING_FEED=1；預設關）
     # Slack 唯讀：**`PANEL_SLACK=1` 才起執行緒**（預設關，跟 tracking 的「執行緒一定起、
     # 但預設關」刻意不同）。沒開的時候這支面板連 slack 的排程都不存在，
     # 所以「關閉時零對外連線」是結構保證，不是靠一個 if 擋在呼叫前面。

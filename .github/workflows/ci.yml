@@ -152,3 +152,20 @@ jobs:
       # test_k2b.py (above) now passes 27/27: the P2 scrub had named the panel repo
       # inconsistently (next_action.PANEL_REPO=chill-work vs verify_rules.LOCAL_MERGE_REPOS
       # =example-panel); fixed by re-pointing LOCAL_MERGE_REPOS at example-org/chill-work.
+
+  release-please:
+    name: Versioned release
+    needs: [panel-tests, engine-tests, mod-tests, hwmon-tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

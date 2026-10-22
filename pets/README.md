@@ -1,17 +1,19 @@
 # pets — 桌面寵物（macOS 殼）
 
 方案 A2（PROPOSAL-desktop-pets-v2）：Swift 選單列小 app，在**主螢幕**放一個透明、置頂、預設滑鼠穿透的 NSPanel，
-裡面一個 WKWebView 跑面板的 `/pets.html`。
+裡面一個 WKWebView 跑面板的 `/pets.html`。每個未結案 worker session 都是一隻獨立桌寵，常駐桌面上並顯示狀態；一個漫畫泡泡輪播有更新的 worker。桌寵可在桌面走動、排排坐或躲在角落，參考《角色屋 桌面夥伴》的桌面陪伴模式。
 
 | 層 | 位置 | 誰負責 |
 |---|---|---|
-| 資料 | `GET /api/open-items`（A-1） | 面板 |
-| 對應表（狀態 → 動作／顏色／動態） | `panel/pets.json` | 資料，不是程式 |
-| 畫、點擊、長按拖曳、記位置 | `panel/pets.html`＋`panel/js/pets.js` | 頁面（換殼不用重寫） |
+| 全 worker 狀態 | `GET /api/state` | 面板 |
+| 對應表（狀態 → 動作／角色池／頻率） | `panel/pets.json` | 資料，不是程式 |
+| 畫、點擊、bubble queue、寵物定位與模式、記偏好 | `panel/pets.html`＋`panel/js/pets.js` | 頁面（換殼不用重寫） |
 | 透明置頂視窗、熱區切換滑鼠穿透、開 URL | `pets/ChillPets`（Swift） | 殼（不放業務邏輯） |
 
-- 只顯示**卡在 Leon** 或**紅燈**的（`pets.json` 的 `show`）。點一下開面板：session 開到那一隻的抽屜（`#session=`），其他開「未結案」（`?view=open`）。
-- 長按約 0.4 秒後可以拖曳，位置會記住。**不會開機自動啟動。**
+- 顯示所有目前追蹤、未結案的 workers（含交件超過時間窗的 compact rows）。每隻寵物可單獨拖曳，位置會按 session 記住；agent 資料已缺失時顯示數量，不靜默隱藏。
+- Worker 狀態使用文字、標記與角色姿態表示。半透明泡泡每次只播一位，三角尾巴連到說話角色的圓形肖像邊緣；新摘要只播一次，無新摘要時低頻提醒；可暫停、安靜模式和調頻率。
+- 點一下寵物開該 session（`#session=`）。控制列可切換桌面走動、排排坐、躲在角落。泡泡不顯示 transcript detail、pending tool payload 或自由文字 note；工作中的短摘要取自 state 的 `says`。
+- **不會開機自動啟動。**
 - 殼只開本機面板的網址（http、127.0.0.1／localhost、同一個 port），頁面要它開別的一律不理。
 
 ## 執行（手動）
@@ -32,7 +34,9 @@ CHILL_PETS_URL=http://127.0.0.1:8799/pets.html <…>/ChillPets   # 連預覽用�
 
 - 只放主螢幕：每個螢幕各開一頁的話，每隻寵物會重複出現。多螢幕之後再做（例如由殼指定哪一頁畫哪幾隻）。
 - 切換滑鼠穿透是 30 Hz 輪詢游標位置，第一下點擊有可能被吃掉（v1 研究的推論）——**需要實際在桌面上試**。
-- 角色用面板內建的向量角色（`pets.json` 的 `actor`）。
+- 角色用 session id 穩定分配到 `pets.json` 的內建角色池；主面板角色偏好目前仍在不同 WebView 的 localStorage，尚未共享同一份角色設定。
+- `/api/state` 提供全員狀態；`/api/tasks/progress` 目前仍是平面 tickets。只有 API 回傳明確 parent/child 關係時才建立 task tree，否則平鋪並提示。此資料缺口另見 GitHub issue #5。
+- worker chip 只使用目前 progress payload 中明確綁定的 session 關係；缺少權威 task-worker 關聯時，UI 保留「未連結」狀態。資料契約另見 GitHub issue #4。
 
 ## 角色匯出成靜態 SVG（給 A1／Rive／手機用）
 

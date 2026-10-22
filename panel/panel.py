@@ -60,8 +60,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 #
 # 找不到 dispatch 時直接失敗，不要退化成「畫得出來但數字是空的」——
 # 那正是這支檔案一路在對抗的東西。
+# realpath（DESIGN-release-deploy R4）：經由 ~/.chill-work/current-<實例> 連結啟動時，abspath 會跟著連結走——
+# 切換版本後才 import 的模組就會從新版載入，同一個行程新舊混跑。realpath 把整個行程釘在啟動時那一版。
 DISPATCH = os.environ.get("DISPATCH_DIR") or os.path.normpath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "dispatch"))
+    os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir, "dispatch"))
 if not os.path.isdir(DISPATCH):
     sys.exit(f"找不到 dispatch skill：{DISPATCH}\n"
              f"用 DISPATCH_DIR=<path> 指定，或先安裝 example-org/orchestrator。")
@@ -77,6 +79,8 @@ import panel_notes       # noqa: E402  個人便條紙（完全不碰 Claude）
 import panel_decisions   # noqa: E402  決策收件匣（orchestrator 寫、Leon 在面板回覆；見 ADR-0021）
 import panel_mail        # noqa: E402  報告檢視：指標倉（orch-mail）＋段落評論（見該檔）
 import panel_orch        # noqa: E402  orchestrator 入口（登記檔、狀態；見 ORCH-ENTRY.md）
+import panel_load        # noqa: E402  系統負載分整台電腦／目前 orchestrator（見該檔）
+import panel_release     # noqa: E402  版本與 release 切換（DESIGN-release-deploy §7；見該檔）
 import panel_instance    # noqa: E402  多 orchestrator 實例：只畫本實例的 worker（見該檔）
 import panel_default_pick  # noqa: E402  伺服端預設角色組合（多實例共用；見該檔）
 import open_items        # noqa: E402  未結案清單（卡在誰／下一步／停滯；純函式，見該檔）
@@ -512,6 +516,8 @@ LOCAL_ONLY_POSTS = frozenset({
     "/api/restore/run", "/api/board/refresh",
     # 釘選／停止追蹤 PR／issue：加一條＝之後每一輪都對 GitHub 開 `gh` 行程（2026-09-15，TRACKING.md「手動釘選」）
     "/api/tracking/pin", "/api/tracking/unpin",
+    # 切換 release：會開 chill_release.py 行程、重啟面板與 hwmon（DESIGN-release-deploy §7）
+    "/api/releases/switch",
 })
 
 # Slack 的封閉動作集合。名單在 panel.py 這一層**再列一次**（slack_actions.py 裡也有一份）
@@ -774,8 +780,9 @@ def _snap():
     # orchestrator 不是 worker，不畫在板子上（見 ORCH_REGISTRY）
     orch_ids = _orchestrator_ids()
     rows = [r for r in rows if str(r["id"])[:8] not in orch_ids]
-    # 多實例：只畫本實例的 worker（沒標記的舊 worker 算 work）。要在 counts 之前，數字才一致。
-    rows, instance_error = panel_instance.filter_rows(rows)
+    # 多實例：只畫本實例的 worker。2026-10-15 起嚴格歸屬：歸不到實例的（沒標記、不在任何登記檔）不混進主清單，
+    # 另列 groups.unattributed（personal 早期派的 worker 以前被當成 work 畫在這裡）。要在 counts 之前，數字才一致。
+    rows, hidden, missing, unattributed, instance_error = panel_instance.split_groups(rows, hidden, missing)
     # 每隻加 inbox（訊息還在等牠讀）與 alive（看起來在工作、其實停了）。只 listdir／stat，有快取。
     rows = panel_inbox.annotate(rows)
     # 交件／等你回覆而且交了 NEXT_ACTION.json 的：附 `next_action.py check` 的判定（只標不執行；背景跑、有快取）
@@ -789,12 +796,7 @@ def _snap():
         counts[r["group"]] = counts.get(r["group"], 0) + 1
     return {
         "at": time.strftime("%H:%M:%S"),
-        "capacity": {
-            "ok": ok, "reason": reason,
-            "busy": snap.get("busy_count"), "load": snap.get("load_ratio"),
-            "awaiting": snap.get("awaiting_human"),
-            "max_awaiting": capacity.config.get("capacity.max_awaiting_human", 0),
-        },
+        "capacity": _capacity_view(ok, reason, snap),
         # 族群的帳。`counts` 是**畫得出來的**那些，`hidden`／`missing` 是
         # 畫不出來但存在的那些——兩邊都報，否則畫面上的沉默會被讀成「沒有」。
         "groups": {
@@ -802,6 +804,8 @@ def _snap():
             "window_h": DELIVERED_WINDOW_H,
             "hidden": hidden,           # done 未結案但落在時間窗之外
             "missing": missing,         # 帳本裡已結案、但 session 已被 claude rm
+            # 歸不到任何實例的 session（主清單不畫；用 dispatch 的 untagged_report.py 看建議、instances.py tag 歸屬）
+            "unattributed": unattributed,
         },
         # ps 讀不到時，「沒有人在背景喚醒」是不知道，不是沒有。講出來。
         "liveness_error": liveness_error,
@@ -828,6 +832,22 @@ def _sweep_agents():
 
 class _SweepSources(panel_close_sweep.Sources):
     agents = staticmethod(_sweep_agents)
+
+
+def _capacity_view(ok, reason, snap):
+    """工作狀態只數本實例（Leon 2026-10-15）；系統負載分「整台電腦」與「目前 orchestrator」兩層（panel_load）。
+    單實例的舊安裝（snapshot 沒有 instance 欄）：數字與以前相同。"""
+    max_awaiting = capacity.config.get("capacity.max_awaiting_human", 0)
+    max_active = capacity.config.get("capacity.max_active_workers", 3)
+    layers = panel_load.view(snap, panel_instance.name(), max_active, max_awaiting,
+                             resolve=lambda sid: panel_instance._module().instance_of_strict(sid))
+    inst = layers["instance"]
+    return {"ok": ok, "reason": reason,
+            "busy": snap.get("busy_count") if inst is None else len(snap.get("instance_busy") or []),
+            "load": snap.get("load_ratio"),
+            "awaiting": snap.get("awaiting_human") if inst is None else inst["awaiting"],
+            "max_awaiting": max_awaiting if inst is None else inst["max_awaiting"],
+            **layers}
 
 
 def _admit():
@@ -869,7 +889,12 @@ def open_items_view():
     ids = [c.get("id", "") for c in snap.get("cats") or []] + \
           [h.get("id", "") for h in (snap.get("groups") or {}).get("hidden") or []]
     replies, rerr = tracking_bus.replies_view()                 # 別人留言、你還沒回（事件匯流投影）
-    view = open_items.build(time.time(), snap, decisions, progress.snapshot(), _verify_results(ids), replies=replies)
+    try:
+        releases = panel_release.releases()                     # 新版可用（DESIGN-release-deploy §7）
+    except (OSError, ValueError) as exc:
+        releases, rerr = None, (rerr + "；" if rerr else "") + f"release 清單讀不到：{type(exc).__name__}"
+    view = open_items.build(time.time(), snap, decisions, progress.snapshot(), _verify_results(ids), replies=replies,
+                            releases=releases)
     return {**view, **({"replies_error": rerr} if rerr else {})}
 
 
@@ -950,10 +975,13 @@ def do_tell(sid, text, tag=""):
         return False, f"查無此 job：{sid}"
     os.makedirs(box, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    _write_new(box, f"{stamp}-{tag}" if tag else stamp, text + "\n")
+    name = _write_new(box, f"{stamp}-{tag}" if tag else stamp, text + "\n")
     # 下一輪 /api/state 立刻看得到「📨 等牠讀」，不等快取過期
     panel_inbox.invalidate()
     _cache["at"] = 0
+    if tag.endswith("-int"):                   # interrupt（§5.7）：工作中下一次工具呼叫就收到；閒置的排進叫醒佇列
+        why = panel_mail.request_wake(sid, text, name, jobs_dir=panel_inbox.JOBS_DIR)
+        return True, "已投遞（打斷）。工作中的話下一次工具呼叫就會收到；閒置的由 orchestrator 叫醒。" + (f"（{why}）" if why else "")
     return True, "已投遞。它會在**結束目前這一輪**時收到（Stop hook 的觸發點）。"
 
 
@@ -996,6 +1024,21 @@ def _notify_orchestrator_line(text):
     if not cur:
         return False, why
     return _deliver(cur, text, "event")
+
+
+def _feed_mail(summary, tldr, body):
+    """變更 feed 的一封批次 → 指標倉（kind fyi、寄件者 tracking-feed、收件＝本實例現任 orchestrator）＋一行指標投遞。
+    fyi＝inbox 模式（§5.7）：工作中的 orchestrator 回合結束時收到；不打斷。回 (ok, 訊息)。"""
+    orch, why = _current_orchestrator()
+    if not orch:
+        return False, why
+    if panel_mail.om is None:
+        return False, panel_mail.IMPORT_ERROR
+    try:
+        meta, path, _created = panel_mail.om.put(body, "fyi", "tracking-feed", orch, summary, tldr=tldr, recipient=orch)
+    except (panel_mail.om.MailError, OSError) as exc:
+        return False, f"指標倉寫不進去：{exc}"
+    return _deliver(orch, panel_mail.om.pointer_line(meta, path), "feed")
 
 
 def _current_orchestrator():
@@ -1053,7 +1096,9 @@ def _answer_with_review(did, body, review):
     if code != 200 or not comments:
         return code, payload
     overall = str(body.get("text") or "") + (f"（選擇：{body.get('choice')}）" if body.get("choice") else "")
-    rcode, rpay = panel_mail.review(review["mail"], {"overall": overall, "comments": comments}, deliver=_deliver)
+    # 決策回覆已經（以 interrupt）送到 orchestrator，評論信不再另外通知它
+    rcode, rpay = panel_mail.review(review["mail"], {"overall": overall, "comments": comments,
+                                                     "delivery": review.get("delivery", "interrupt")}, deliver=_deliver)
     payload = {**payload, "review": rpay.get("review"), "review_pointer": rpay.get("pointer"),
                "message": (payload.get("message") or "") + "；評論：" + (rpay.get("message") or "")}
     return code, payload
@@ -1343,6 +1388,10 @@ class Handler(BaseHTTPRequestHandler):
             except panel_mail.MailViewError as exc:
                 self._send(404 if self.path != "/api/mail" else 200,
                            json.dumps({"mails": [], "error": str(exc)}, ensure_ascii=False))
+        elif self.path in ("/api/version", "/api/releases"):
+            # 版本資訊（DESIGN-release-deploy R6）：唯讀、不開行程。切換走 POST /api/releases/switch。
+            payload = panel_release.version() if self.path == "/api/version" else panel_release.releases()
+            self._send(200, json.dumps(payload, ensure_ascii=False, default=str))
         elif self.path == "/api/open-items":
             # 未結案清單（A-1）：唯讀、不開行程、不打外部 API；保護等級同 /api/decisions。
             self._send(200, json.dumps(open_items_view(), ensure_ascii=False, default=str))
@@ -1485,7 +1534,14 @@ class Handler(BaseHTTPRequestHandler):
         if _MAIL_POST_RE.match(self.path):
             # 報告評論：寫一封新的 review 信進指標倉，再把**一行指標**投遞給寫報告的 session。
             # 只寫倉庫與 inbox、不開行程（同 /api/tell 的等級）。超限一律拒絕，不截斷 Leon 寫的字。
-            code, payload = panel_mail.review(self.path.split("/")[3], body, deliver=_deliver)
+            code, payload = panel_mail.review(self.path.split("/")[3], body, deliver=_deliver,
+                                              current_orch=_current_orchestrator)
+            self._send(code, json.dumps(payload, ensure_ascii=False, default=str))
+            return
+        if self.path == "/api/releases/switch":
+            # release 切換（DESIGN-release-deploy §7）：兩段式——沒帶 confirm_token 只回計畫與一次性確認碼，
+            # 帶了才在背景跑 chill_release.py switch（argv 陣列、不經 shell）。本機層（LOCAL_ONLY_POSTS）、每分鐘一次。
+            code, payload = panel_release.request_switch(body)
             self._send(code, json.dumps(payload, ensure_ascii=False, default=str))
             return
         if self.path == "/api/open-items/ack":
@@ -1671,7 +1727,7 @@ class Handler(BaseHTTPRequestHandler):
                    json.dumps({"ok": ok, "message": msg}, ensure_ascii=False))
 
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))          # 同上（R4）：畫面與 API 同一版
 HTML_PATH = os.path.join(HERE, "panel.html")
 
 # ── 前端的四層（見 PANEL-REFACTOR.md）────────────────────
@@ -1714,6 +1770,7 @@ JS_FILES = {
     "/js/open-items.js": "open-items.js",     # 未結案清單（A-2；GET /api/open-items，見 open_items.py）
     "/js/pets.js": "pets.js",                 # 桌面寵物頁的邏輯（pets.html；殼見 pets/ChillPets）
     "/js/mail.js": "mail.js",                 # 報告檢視＋段落評論（見 panel_mail.py）
+    "/js/release.js": "release.js",           # 新版切換：計畫→確認（見 panel_release.py、DESIGN-release-deploy §7）
 }
 
 # ── 角色／擺設／場景的素材 ───────────────────────────────
@@ -1950,8 +2007,30 @@ def _term_process_live(sid):
     return verdict is True
 
 
+def _bind_mail_store():
+    """這個面板讀寫的指標倉＝本實例的倉（2026-10-14：共用一個倉時 personal 的報告出現在 work 的收件匣）。
+    ORCH_MAIL_DIR 明示了就照用；沒有實例設定（name() 回 None）就維持舊的單一倉。回 (目錄, 說明)。"""
+    if os.environ.get("ORCH_MAIL_DIR"):
+        return os.environ["ORCH_MAIL_DIR"], "ORCH_MAIL_DIR"
+    current = panel_instance.name()
+    if current is None:
+        return None, "沒有實例設定，用舊的單一倉"
+    try:
+        path = panel_instance._module().mail_dir(current)
+    except Exception as exc:  # noqa: BLE001 — 設定壞了不擋開機，但要說
+        return None, f"讀不到實例 {current} 的 mail_dir（{type(exc).__name__}: {exc}），用舊的單一倉"
+    os.environ["ORCH_MAIL_DIR"] = path
+    if not os.environ.get("EVENT_BUS_DB"):                 # 事件匯流同理（tracking 的「回覆 X」、task 事件）
+        try:
+            os.environ["EVENT_BUS_DB"] = panel_instance._module().get(current)["bus_path"]
+        except Exception:  # noqa: BLE001
+            pass
+    return path, f"實例 {current}"
+
+
 def main():
     port = PORT
+    mail_store, why = _bind_mail_store()
     # 只綁 127.0.0.1。綁 0.0.0.0 等於把同網段的人都放進來。
     # 但**只綁 127.0.0.1 擋不住 DNS rebinding**——那要靠 Handler._local_ok() 驗 Host。
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
@@ -1965,6 +2044,7 @@ def main():
     print(f"面板：{url}")
     print(f"  封閉動作集合 + 自訂匯入（寫進 {panel_import.USER_DIR}，不碰 repo 的 worlds/）。")
     print(f"  token 已嵌在頁面裡，別把網址貼給別人。")
+    print(f"  指標倉：{mail_store or '（舊的單一倉）'}（{why}）")
     print(f"  Ctrl-C 結束。")
     # PANEL_HEADLESS=1：不開瀏覽器、也不預算任務圖。
     # 給截圖驗證用——那條路本來就自己開瀏覽器，而 board.build() 會逐 worktree 打 gh
@@ -1972,10 +2052,15 @@ def main():
     # 任務自動追蹤：執行緒一定起，但**預設關**——關閉時只睡覺，零對外呼叫
     tracking.start(cats=lambda: state()["cats"], board=board_snapshot, agents=inbox._agents_all,
                    decisions=lambda: panel_decisions.listing(),   # 未回覆決策的 ClickUp 單也追（tracking_bus）
-                   notify=_notify_orchestrator_line)              # 只在 config notify_orchestrator 打開時用（預設關）
+                   notify=_notify_orchestrator_line,              # 只在 config notify_orchestrator 打開時用（預設關）
+                   feed_mail=_feed_mail)                          # 變更 feed（config feed.enabled／PANEL_TRACKING_FEED=1；預設關）
     # Slack 唯讀：**`PANEL_SLACK=1` 才起執行緒**（預設關，跟 tracking 的「執行緒一定起、
     # 但預設關」刻意不同）。沒開的時候這支面板連 slack 的排程都不存在，
     # 所以「關閉時零對外連線」是結構保證，不是靠一個 if 擋在呼叫前面。
+    # release 自動更新（只有 shared/release.json 的 auto_ui=true 且新版純 UI 才會動；預設什麼都不做）
+    panel_release.start_auto_ui()
+    v = panel_release.version()
+    print(f"  版本：{v['release'] or ('checkout ' + v['sha'][:12])}")
     if slack_source.start():
         print(f"  Slack 唯讀：開啟（每 {slack_source.DEFAULT_INTERVAL_S} 秒一輪，"
               f"最多 {slack_source.WATCH_MAX} 個對話；訊息只放記憶體）。")

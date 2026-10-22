@@ -430,7 +430,8 @@ class LocalLayerTest(unittest.TestCase):
         """清單本身是規格的一部分，所以寫下來並斷言。改了要同時改 README 的分層表。"""
         self.assertEqual(panel.LOCAL_ONLY_POSTS, frozenset({
             "/api/attach", "/api/stop", "/api/rm", "/api/respawn", "/api/wake",
-            "/api/restore/run", "/api/board/refresh", "/api/tracking/pin", "/api/tracking/unpin"}))
+            "/api/restore/run", "/api/board/refresh", "/api/tracking/pin", "/api/tracking/unpin",
+            "/api/releases/switch"}))                     # 2026-10-15：切 release 會開行程、重啟面板與 hwmon
 
 
 class RightTermLayerTest(unittest.TestCase):

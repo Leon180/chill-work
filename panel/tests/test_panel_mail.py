@@ -107,7 +107,7 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(code, 200, payload)
         self.assertTrue(payload["delivered"])
         sid, text, tag = self.delivered[0]
-        self.assertEqual((sid, tag), (AUTHOR, "mail-review"))
+        self.assertEqual((sid, tag), (AUTHOR, "mail-review-int"))      # 預設 interrupt（§5.7）
         self.assertRegex(text, r"^\[mail [0-9a-f]{16}\] review from leon: Leon 評論：測試報告 → ")
         self.assertNotIn("\n", text)                         # 投遞的是一行指標，不是整份
         rmeta, rbody = pm.om.read(payload["review"]["id"])

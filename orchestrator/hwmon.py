@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import hwmon_attrib as attrib  # noqa: E402
 import hwmon_digest as digest  # noqa: E402
 import hwmon_notify as notify  # noqa: E402
 import hwmon_parse as parse    # noqa: E402
@@ -32,11 +33,38 @@ def config_path():
     return os.path.expanduser(os.environ.get("HWMON_CONFIG") or os.path.join(HERE, "hwmon-config.json"))
 
 
+def local_config_path():
+    """本機覆寫（repo 的 hwmon-config.json 只放預設值；DESIGN-release-deploy §3）。release 是唯讀的，覆寫放 shared。
+    順序：HWMON_CONFIG_LOCAL → ~/.chill-work/shared/orchestrator/hwmon-config.local.json → 程式旁邊的 hwmon-config.local.json。"""
+    chill = os.path.expanduser(os.environ.get("CHILL_HOME") or "~/.chill-work")
+    for cand in (os.environ.get("HWMON_CONFIG_LOCAL"),
+                 os.path.join(chill, "shared", "orchestrator", "hwmon-config.local.json"),
+                 os.path.join(HERE, "hwmon-config.local.json")):
+        if cand and os.path.exists(os.path.expanduser(cand)):
+            return os.path.expanduser(cand)
+    return None
+
+
+def _merge(base, over):
+    out = dict(base)
+    for key, value in over.items():
+        out[key] = _merge(out[key], value) if isinstance(value, dict) and isinstance(out.get(key), dict) else value
+    return out
+
+
 def load_config(path=None):
-    """設定讀不到或不是物件就失敗——門檻不能靜默退回某個猜的值。"""
+    """設定讀不到或不是物件就失敗——門檻不能靜默退回某個猜的值。有本機覆寫就深層合併上去。"""
+    explicit = path is not None or bool(os.environ.get("HWMON_CONFIG"))   # 明示的設定檔（測試）不套本機覆寫
     path = path or config_path()
     with open(path, encoding="utf-8") as handle:
         cfg = json.load(handle)
+    local = None if explicit else local_config_path()
+    if local:
+        with open(local, encoding="utf-8") as handle:
+            over = json.load(handle)
+        if not isinstance(over, dict):
+            raise ValueError(f"{local} 必須是物件")
+        cfg = _merge(cfg, over)
     if not isinstance(cfg, dict) or not isinstance(cfg.get("thresholds"), dict):
         raise ValueError(f"{path} 需要物件且含 thresholds")
     return cfg
@@ -225,7 +253,17 @@ def manage_caffeinate(state, busy, runner=run_cmd, spawn=subprocess.Popen, kill=
 
 
 # ── 一次 tick ────────────────────────────────────────────────
-def _notify(cfg, categories, smp, extra, sleep_start):
+def _attribution(cfg, runner=None):
+    """可歸因類別（load）用的行程歸因：ps＋~/.claude/sessions。讀不到回 None（＝未歸屬，送所有實例）。"""
+    sessions_dir = os.path.expanduser((cfg.get("notify") or {}).get("sessions_dir", "~/.claude/sessions"))
+    try:
+        return attrib.snapshot(runner or run_cmd, sessions_dir)
+    except Exception:  # noqa: BLE001 — 歸因失敗不能讓警示送不出去
+        return None
+
+
+def _notify(cfg, categories, smp, extra, sleep_start, attribution=_attribution):
+    """依實例投遞（Leon 決策 da7ca40679b7）：機器層送全部；load 依行程樹歸因到 session 的實例；歸不到送全部並標「未歸屬」。"""
     specs, cfg_error = notify.instance_specs(cfg.get("notify") or {})
     jobs = os.path.expanduser((cfg.get("notify") or {}).get("jobs_dir", "~/.claude/jobs"))
     rows = []
@@ -233,8 +271,18 @@ def _notify(cfg, categories, smp, extra, sleep_start):
         since = (sleep_start or smp["epoch"]) - float(cfg.get("interrupt_lookback_s", 300))
         rows = notify.interrupted(jobs, since, cfg.get("interrupt_patterns") or ["went to sleep"],
                                   notify.all_orchestrators(specs))
-    body = notify.render(categories, smp, rows, cfg_error, extra)
-    return notify.deliver(jobs, notify.recipients(specs), body, "-".join(categories)), rows
+    need = any(c in attrib.ATTRIBUTABLE for c in categories)
+    found = attribution(cfg) if need else None
+    opts = (cfg.get("notify") or {}).get("attribution") or {}
+    plan = attrib.route(categories, found, notify.resolver(specs), [s["name"] for s in specs],
+                        share_min=float(opts.get("share_min", 0.5)), min_cpu=float(opts.get("min_cpu", 10.0)))
+    targets = notify.recipients(specs)
+    sent = []
+    for names, cats, why in plan:
+        body = notify.render(cats, smp, rows if "sleep_wake" in cats else (), cfg_error, extra)
+        body += f"\n\n投遞：{why}\n"
+        sent += notify.deliver(jobs, [t for t in targets if t[0] in names], body, "-".join(cats))
+    return sent, rows
 
 
 def _stuck_after_sleep(cfg, smp, sleep_start):

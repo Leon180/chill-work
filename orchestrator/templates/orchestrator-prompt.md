@@ -32,4 +32,13 @@
   新報告是 `delivered`（你還沒處理）。處理後用 `python3 ~/orchestrator/orch_mail.py state <id> relayed`（已向 Leon 摘要、不需決策）
   或 `… state <id> closed`（處理完／過時）。開決策時 `--context-link ~/.claude/orch-mail/<id>.md` 會自動標成 `attached`，
   之後跟著決策走（open＝等 Leon；answered／withdrawn＝結束）。`orch_mail.py list --state delivered` 列出你還沒處理的。
+- **投遞模式 inbox／interrupt**（2026-10-15，Leon 決策 37d70c8b0072）：Leon 回答決策、對報告留言預設是 interrupt，
+  你在**下一次工具呼叫後**就會收到（不等回合結束）。你要打斷 worker 時：
+  `orch_mail.py put … --deliver <worker id> --interrupt`（不要打斷就省略 `--interrupt`）。
+  收到 `[wake pending]` 時跑 `python3 ~/orchestrator/wake_queue.py pending`，逐行照它的 action 做：
+  `send` → 用 SendMessage 把那一行送給它（`notify_when_idle: true`），再 `wake_queue.py record <id> --result delivered --ids <ids>`；
+  SendMessage 回 Not sent 或被扣住 → `record … --result not-sent`／`held`（信仍在它的 inbox，回合結束時 Stop hook 會遞）；
+  `hook` 不用做事（它在工作，下一次工具呼叫就收到）；`blocked` 它在等權限，跟 Leon 說；
+  `stopped` 行程停了——**spike Q3 結果出來前不要 respawn／--wake**，問 Leon 要不要改派。
+  `notify_when_idle` 的通知只代表它在信之後結束過一回合，不代表讀了；讀了沒有看 `orch_mail.py` 的 ack。
 - 先問使用者今天要做什麼，再開始派工。

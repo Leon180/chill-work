@@ -32,7 +32,8 @@ import re
 import subprocess
 import sys
 
-ORCH_FILE = os.path.expanduser(os.environ.get("ASKGUARD_ORCH_FILE") or "~/.claude/dispatch-orchestrators")
+DEFAULT_ORCH_FILE = os.path.expanduser("~/.claude/dispatch-orchestrators")
+ORCH_FILE = os.path.expanduser(os.environ.get("ASKGUARD_ORCH_FILE") or DEFAULT_ORCH_FILE)
 LOG_PATH = os.path.expanduser(os.environ.get("ASKGUARD_LOG") or "~/.claude/logs/askguard.log")
 SCRIPT = os.path.realpath(__file__)
 PANEL_DIR = os.path.expanduser(os.environ.get("ASKGUARD_PANEL_DIR") or os.path.normpath(
@@ -222,14 +223,49 @@ def panel_cmd():
     return cmd
 
 
-def list_panel_ids():
-    proc = subprocess.run(panel_cmd(), capture_output=True, text=True, timeout=PANEL_TIMEOUT_S, check=False)
+def list_panel_ids(decisions_path=None):
+    """面板決策 id。decisions_path＝這支 orchestrator 所屬實例的決策檔（隔離稽核 #5）；None＝panel_decisions 自己的預設。"""
+    env = {**os.environ, "PANEL_DECISIONS_PATH": decisions_path} if decisions_path else None
+    proc = subprocess.run(panel_cmd(), capture_output=True, text=True, timeout=PANEL_TIMEOUT_S, check=False, env=env)
     if proc.returncode != 0:
         raise RuntimeError(f"panel list rc={proc.returncode}: {proc.stderr.strip()[:200]}")
     data = json.loads(proc.stdout)
     if not isinstance(data, list):
         raise RuntimeError("panel list 輸出不是 JSON 陣列")
     return {str(d.get("id")) for d in data if isinstance(d, dict)}
+
+
+def _instances():
+    here = os.path.dirname(os.path.realpath(__file__))
+    for cand in (os.environ.get("ORCH_INSTANCES_LIB"), os.path.join(here, os.pardir, "dispatch"),
+                 os.path.expanduser("~/.claude/skills/dispatch")):
+        if cand and os.path.exists(os.path.join(cand, "instances.py")):
+            if cand not in sys.path:
+                sys.path.append(cand)
+            import instances
+            return instances
+    return None
+
+
+def registry_for(session_id):
+    """回 (登記檔內容, 決策檔路徑或 None)。
+
+    隔離稽核 #5（2026-10-15）：以前只讀 work 的登記檔，personal 的 orchestrator 不受保護。
+    現在：session 是哪個實例的**現任** orchestrator（登記檔最後一行），就用那個實例的登記檔與決策檔。
+    ASKGUARD_ORCH_FILE 明示時照舊只看那一份（測試、單一實例）。讀不到實例設定 → 退回 ORCH_FILE。"""
+    if not os.environ.get("ASKGUARD_ORCH_FILE") and ORCH_FILE == DEFAULT_ORCH_FILE:
+        try:
+            inst = _instances()
+            if inst is not None and os.path.exists(inst.config_path()):
+                for spec in inst.load():
+                    with open(spec["registry"], encoding="utf-8") as fh:
+                        text = fh.read()
+                    if session_id and session_id[:8] == current_orchestrator(text):
+                        return text, spec["decisions_path"]
+        except (OSError, ValueError, KeyError, ImportError) as exc:
+            log(f"實例設定讀不到，退回 {ORCH_FILE}：{type(exc).__name__}: {exc}")
+    with open(ORCH_FILE, encoding="utf-8") as fh:
+        return fh.read(), None
 
 
 def load_rules():
@@ -249,8 +285,7 @@ def run(stdin_text):
         if payload.get("stop_hook_active"):
             log(f"allow session={session_id[:8]}：stop_hook_active（續跑中，不再擋）")
             return ""
-        with open(ORCH_FILE, encoding="utf-8") as fh:
-            registry = fh.read()
+        registry, decisions_path = registry_for(session_id)
         if not session_id or session_id[:8] != current_orchestrator(registry):
             return ""   # worker／其他 session：不讀 transcript、不記 log
         entries = read_transcript(payload["transcript_path"])
@@ -259,7 +294,8 @@ def run(stdin_text):
         log(f"fail-open：讀取失敗 {type(exc).__name__}: {exc}")
         return ""
     try:
-        decision, why = evaluate(session_id, entries, registry, list_panel_ids, compiled)
+        lister = (lambda: list_panel_ids(decisions_path)) if decisions_path else list_panel_ids
+        decision, why = evaluate(session_id, entries, registry, lister, compiled)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
         log(f"fail-open session={session_id[:8]}：面板 list 失敗 {type(exc).__name__}: {exc}")
         return ""
@@ -269,11 +305,24 @@ def run(stdin_text):
     return ""
 
 
-def hook_entry(script=SCRIPT):
-    """settings.json `hooks.Stop` 陣列裡的一個元素（指向這支檔案的 realpath）。
+def stable_path(path):
+    """寫進 settings.json 的路徑不能釘在某一版 release（DESIGN-release-deploy R2）：
+    `~/.chill-work/releases/<ver>/x` → `~/.chill-work/current/x`，切換版本後 hook 自動跟著走。其他路徑原樣。"""
+    chill = os.path.expanduser(os.environ.get("CHILL_HOME") or "~/.chill-work")
+    releases = os.path.realpath(os.path.join(chill, "releases"))
+    real = os.path.realpath(path)
+    if not real.startswith(releases + os.sep):
+        return path
+    rest = os.path.relpath(real, releases).split(os.sep, 1)
+    return os.path.join(chill, "current", rest[1]) if len(rest) == 2 else path
+
+
+def hook_entry(script=None):
+    """settings.json `hooks.Stop` 陣列裡的一個元素（指向這支檔案；在 release 裡就指 current 連結，見 stable_path）。
 
     包成「檔案不在就跳過、結束碼一律 0」：python 找不到檔是 rc=2，而 Stop hook rc=2 會擋下每一支 session
     （2026-10-14 ctxguard 的 live patch 指向不存在的路徑，實際發生過）。"""
+    script = script or stable_path(SCRIPT)
     command = f"test -f {script} && python3 {script}; exit 0"
     return {"hooks": [{"type": "command", "command": command, "timeout": HOOK_TIMEOUT_S}]}
 

@@ -133,14 +133,17 @@ def _remember(latest, failed, info):
     return latest, failed
 
 
-def unresolved_failures(state, slug):
+def unresolved_failures(state, slug, later_ok=None):
     """{env: {run, at, url}}：最近一次部署失敗、而且之後還沒有成功部署的環境。
 
     `_remember` 已經保證 failed_after[env] 只留「比最近一次成功還新」的失敗；這裡只是把它攤給畫面
-    （2026-10-14：Pipelines #235 的 dev 部署 403 失敗，面板完全沒呈現）。"""
+    （2026-10-14：Pipelines #235 的 dev 部署 403 失敗，面板完全沒呈現）。
+
+    later_ok＝{env: 別的來源最近一次成功的時間}。2026-10-15：dev 在 cd.yml 失敗（15:32）之後由 ci.yml（develop）
+    成功部署（23:40），但這裡只看 cd.yml，「部署 dev 失敗」一直掛在未結案清單上。任一來源有更晚的成功就算解除。"""
     out = {}
     for env, fail in ((state or {}).get("failed_after") or {}).items():
-        ok_at = ((state.get("latest") or {}).get(env) or {}).get("at", "")
+        ok_at = max(((state.get("latest") or {}).get(env) or {}).get("at", ""), str((later_ok or {}).get(env) or ""))
         if fail.get("at", "") > ok_at and fail.get("run"):
             out[env] = {"run": fail["run"], "at": fail["at"], "url": f"https://github.com/{slug}/actions/runs/{fail['run']}"}
     return out

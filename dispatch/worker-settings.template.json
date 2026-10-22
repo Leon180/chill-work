@@ -137,6 +137,8 @@
       "Write({home}/.claude/hooks/**)",
       "Edit({home}/.claude/skills/**)",
       "Write({home}/.claude/skills/**)",
+      "Edit({home}/.chill-work/**)",
+      "Write({home}/.chill-work/**)",
       "Edit({home}/.claude/dispatch-verify/**)",
       "Write({home}/.claude/dispatch-verify/**)",
       "Edit({home}/.claude/dispatch-intent.json)",

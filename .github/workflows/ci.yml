@@ -2,8 +2,9 @@ name: ci
 
 on:
   push:
-    branches: ["main", "p1-panel", "feat/**", "fix/**", "p2-**", "codex/**"]
+    branches: ["main"]
   pull_request:
+    branches: ["main"]
 
 permissions:
   contents: read

@@ -1,6 +1,9 @@
 #!/bin/bash
 # block-cd.sh 的正反案例。案例字串放檔案不放指令列——指令列會先經過 hook 自己。
-H="$HOME/.claude/hooks/block-cd.sh"
+# Test the repository copy by default. The installed hook is a separate local
+# artifact and does not exist on a fresh CI runner; GUARD_UNDER_TEST still lets
+# an installer test an explicit deployed copy.
+H="${GUARD_UNDER_TEST:-$(dirname "$0")/block-cd.sh}"
 run() { printf '%s' "$1" | jq -Rs '{tool_input:{command:.}}' | bash "$H" >/dev/null 2>&1; echo $?; }
 pass=0; fail=0
 

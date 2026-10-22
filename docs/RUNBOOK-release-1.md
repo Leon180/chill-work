@@ -100,7 +100,7 @@ release 裡的 `orchestrator/state` 是建置時產生的連結，指向 `~/.chi
 
 ```bash
 cat > ~/.chill-work/shared/scrub-map.json <<'EOF'
-[["/Users/me", "/Users/lileon"]]
+[["/Users/me", "/Users/you"]]
 EOF
 python3 $R/release/chill_release.py diff $REL --sub dispatch --against ~/.claude/skills/dispatch \
   --map ~/.chill-work/shared/scrub-map.json > /tmp/rel1-dispatch.diff

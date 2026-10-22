@@ -1,6 +1,6 @@
 """零非預期差異比對（DESIGN-release-deploy §8 第 2 步 (ii)、(iv)）。唯讀：兩邊都只讀。
 
-  release 這一側先套 scrub 對照表（--map：[[從, 到], …]，例如 ["/Users/me", "/Users/lileon"]），
+  release 這一側先套 scrub 對照表（--map：[[從, 到], …]，例如 ["/Users/me", "/Users/you"]），
   再跟對照目錄（live）逐檔比。每一段差異有一個穩定的 key：`<路徑>#<這段內容的 sha1 前 12 碼>`。
   --expected 檔每行一個 key（`#` 之後空白開頭的是註解）：Leon 審過的差異。清單外的每一段都算非預期。
   只在一邊有的檔：垃圾（.bak、.orig、__pycache__ …）略過；其他列出來（也要審）。

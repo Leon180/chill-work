@@ -19,4 +19,4 @@ Port `8799` is currently a separately launched canary checkout and is not regist
 
 ## First release review
 
-There were no Git tags when this workflow was prepared. Review the generated release PR and changelog before merging it. The initial manifest value `0.3.0` is a baseline, not a promise that the first published tag will be exactly `v0.3.0`; Release Please selects the next version from Conventional Commits after the bootstrap SHA.
+The repository has `8799-baseline-2026-10-22` and `worker-pets-2026-10-22` snapshot tags. They identify the canary baseline and pet build; they are not semantic `vX.Y.Z` releases. Review the first Release Please PR and changelog before merging it. The manifest value `0.3.0` is a baseline, not a promise that the first published release will be exactly `v0.3.0`; verify the generated version and release notes in the PR.

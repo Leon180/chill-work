@@ -3,6 +3,8 @@
 把 askguard、ctxguard（context 水位）、`/token-audit`、hwmon 待摘要收成一個 mod，取代手動 patch `settings.json`。
 （決策 1bc8d6c623ff。原型：261c2659 的 dev mod `chill-guards` 0.1。）
 
+此目錄收錄有獨立安裝、啟用或升級生命週期的可重用擴充。版本來源是各 mod 的 manifest；行為變更記在該 mod 的 `CHANGELOG.md`，並以 `<mod-name>--vX.Y.Z` tag 作回復錨點。分類規則及本機設定邊界見 [MODULES-AND-LOCAL-PROFILES.md](../docs/MODULES-AND-LOCAL-PROFILES.md)。
+
 | 部分 | 做什麼 | fail-open |
 |---|---|---|
 | Stop：askguard | 現任 work orchestrator 提問沒附存在的決策 id → block | 任何錯誤回 `below`（不擋）；mod hook 沒有結束碼，不會有 rc=2 |

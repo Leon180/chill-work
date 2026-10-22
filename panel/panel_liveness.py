@@ -35,7 +35,6 @@ resume 行程已經跑了 53 分鐘。**面板對畫面上最忙的那一隻說�
 **唯讀。** 這支檔案不寫任何東西。
 """
 import datetime
-import glob
 import os
 import re
 import subprocess
@@ -56,7 +55,10 @@ _UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 
 _lock = threading.Lock()
 _ps_cache = {"at": 0.0, "targets": frozenset(), "error": ""}
-_mtime_cache = {}          # uuid -> (查的時間, mtime 或 None)
+# 整個 projects 目錄的 {uuid: 最新 mtime} 索引，掃一次、快取 TTL_S 秒。
+# 以前是每個 uuid 各 glob 一次 `projects/*/<uuid>.jsonl`（~430 個 session × ~340 個專案目錄 ≈ 14.7 萬次 lstat），
+# 而且逐筆快取在超過 256 筆時整個清空——板子 400+ 支時永遠打不中。
+_mtime_index = {"at": 0.0, "map": {}}
 
 
 def resume_targets(ps_text):
@@ -106,24 +108,40 @@ def _targets_cached(now):
     return targets, error
 
 
-def _transcript_mtime(uuid, now):
-    """所有 `<cwd-key>/<uuid>.jsonl` 裡最新的 mtime；找不到回 None。快取 TTL_S 秒。"""
-    with _lock:
-        hit = _mtime_cache.get(uuid)
-        if hit and now - hit[0] < TTL_S:
-            return hit[1]
-    newest = None
-    for path in glob.glob(os.path.join(PROJECTS_DIR, "*", uuid + ".jsonl")):
+def _scan_transcripts():
+    """一次掃完 `<cwd-key>/<uuid>.jsonl`：{uuid: 最新 mtime}。目錄讀不到就略過（不丟）。"""
+    newest = {}
+    try:
+        projects = list(os.scandir(PROJECTS_DIR))
+    except OSError:
+        return newest
+    for project in projects:
         try:
-            m = os.path.getmtime(path)
+            entries = list(os.scandir(project.path))
         except OSError:
             continue
-        newest = m if newest is None else max(newest, m)
-    with _lock:
-        if len(_mtime_cache) > 256:
-            _mtime_cache.clear()
-        _mtime_cache[uuid] = (now, newest)
+        for entry in entries:
+            if not entry.name.endswith(".jsonl"):
+                continue
+            try:
+                mtime = entry.stat().st_mtime
+            except OSError:
+                continue
+            key = entry.name[:-len(".jsonl")]
+            if mtime > newest.get(key, 0.0):
+                newest[key] = mtime
     return newest
+
+
+def _transcript_mtime(uuid, now):
+    """所有 `<cwd-key>/<uuid>.jsonl` 裡最新的 mtime；找不到回 None。整張索引快取 TTL_S 秒。"""
+    with _lock:
+        if now - _mtime_index["at"] < TTL_S:
+            return _mtime_index["map"].get(uuid)
+    index = _scan_transcripts()
+    with _lock:
+        _mtime_index.update(at=now, map=index)
+    return index.get(uuid)
 
 
 def _epoch(iso):

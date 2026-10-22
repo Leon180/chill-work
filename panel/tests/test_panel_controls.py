@@ -93,7 +93,7 @@ class JudgeTest(unittest.TestCase):
 class ProbeTest(unittest.TestCase):
     def setUp(self):
         panel_liveness._ps_cache.update(at=0.0, targets=frozenset(), error="")
-        panel_liveness._mtime_cache.clear()
+        panel_liveness._mtime_index.update(at=0.0, map={})
 
     def test_ps_is_cached_within_ttl(self):
         calls = []
@@ -119,7 +119,7 @@ class ProbeTest(unittest.TestCase):
 
     def test_glob_metacharacters_in_uuid_are_not_scanned(self):
         with mock.patch.object(panel_liveness, "_read_ps", return_value=(frozenset(), "")), \
-             mock.patch.object(panel_liveness.glob, "glob") as g:
+             mock.patch.object(panel_liveness, "_transcript_mtime") as g:
             panel_liveness.probe([("abcdef12", "*", None), ("abcdef13", "../../x", None)])
         g.assert_not_called()
 

@@ -17,13 +17,14 @@
 import os
 
 import tracking_bus as tbus
+import tracking_feed as feed
 import tracking_notify as notify
 import tracking_pins as pins_mod
 import tracking_sources as src
 
 GH_ROUND_TARGET_CAP = 60
 GH_NEW_PER_ROUND = 10
-ORIGIN_RANK = {"session": 0, "pinned": 1, "decision": 1, "assigned": 1, "notification": 2}
+ORIGIN_RANK = {"session": 0, "pinned": 1, "decision": 1, "assigned": 1, "notification": 2, "feed": 2}
 STOPPED_FORGET_S = 30 * 86400      # 停追超過 30 天的通知串從狀態裡丟掉（快照另由 14 天規則清）
 
 
@@ -112,6 +113,8 @@ class WatchMixin:
             open_refs, err = {}, (err or f"決策收件匣讀不到：{exc}")
         for ticket, did in sorted(open_refs.items()):
             add(f"cu:{ticket}", tbus.cu_spec(ticket), "decision", {"decision": did})
+        for ticket in sorted((self.feed.get("watch") or {})):              # CS list 等：最近動過、未結案（tracking_feed）
+            add(f"cu:{ticket}", tbus.cu_spec(ticket), "feed", {})
         notes = list(b.get("notes") or []) + ([f"釘選清單讀不到，這一輪沒有追釘選的目標：{err}"] if err else [])
         return {**b, "targets": targets, "notes": notes}
 
@@ -162,8 +165,9 @@ class WatchMixin:
             return
         written, err = tbus.publish(batch, self.now(), path=self.bus_path)
         old = self.sources.get("bus") or {}
-        self.sources["bus"] = {"path": self.bus_path, "at": self.now(), "written": int(old.get("written") or 0) + written,
-                               "error": err, **({"error_at": self.now()} if err else {})}
+        self.sources["bus"] = {**old, "path": self.bus_path, "at": self.now(),           # 保留 notify 的欄位（notify_init 等）
+                               "written": int(old.get("written") or 0) + written,
+                               "error": err, **({"error_at": self.now()} if err else {"error_at": None})}
 
     def notify_enabled(self):
         """config 的 notify_orchestrator，或行程環境變數 PANEL_TRACKING_NOTIFY=1（只對這一個面板行程生效，
@@ -172,14 +176,61 @@ class WatchMixin:
 
     def _notify_orchestrator(self):
         """config notify_orchestrator（預設關）：事件匯流的新留言 → 現任 orchestrator 一行指標。
-        預設關是因為 tracking 的硬規則 ②「完全不碰 Claude」是 Leon 定的；打開要他同意。"""
+        預設關是因為 tracking 的硬規則 ②「完全不碰 Claude」是 Leon 定的；打開要他同意。
+        feed 開著時改由 _feed_notify 寄一封批次，這裡不再送（同一件事不送兩次）。"""
         deliver = self.p.get("notify")
-        if not self.notify_enabled() or not self.bus_path or not callable(deliver):
+        if not self.notify_enabled() or not self.bus_path or not callable(deliver) or self.feed_settings()["enabled"]:
             return
-        sent, err = tbus.notify_round(deliver, path=self.bus_path)
         old = self.sources.get("bus") or {}
+        sent, err = tbus.notify_round(deliver, path=self.bus_path, initialized=bool(old.get("notify_init")))
         self.sources["bus"] = {**old, "notified": int(old.get("notified") or 0) + sent,
+                               "notify_init": bool(old.get("notify_init")) or not err,
                                **({"notify_error": err, "notify_error_at": self.now()} if err else {"notify_error": ""})}
+
+    # ── 變更 feed（docs/DESIGN-clickup-feed.md）────────────────
+    def feed_settings(self):
+        return feed.settings(self.config)
+
+    def _feed_lists_round(self, cu):
+        """每輪：各 list 一個呼叫 → 新單／狀態變更事件；更新深抓集（origin feed）。feed 關著就什麼都不做（零呼叫）。"""
+        cfg = self.feed_settings()
+        if not cfg["enabled"] or cu is None:
+            return
+        snaps, errs = dict(self.feed.get("lists") or {}), []
+        for list_id in cfg["lists"]:
+            try:
+                cur = feed.fetch_list(cu, list_id)
+            except src.SourceError as exc:
+                errs.append(f"list {list_id}：{exc}")
+                continue
+            evs = feed.diff_list(snaps.get(list_id), cur, list_id)
+            with self._lock:
+                self._emit(evs, [], ["feed"])
+            snaps[list_id] = cur
+        watch = feed.watch_tickets(snaps.values(), int(self.now() * 1000), int(cfg["watch_days"]), int(cfg["watch_cap"]))
+        self.feed = {**self.feed, "lists": snaps, "watch": watch, "at": self.now(),
+                     "error": "；".join(errs)[:400], **({"error_at": self.now()} if errs else {})}
+
+    def _feed_titles(self):
+        titles = {}
+        for snap in (self.feed.get("lists") or {}).values():
+            titles.update({t: r.get("name", "") for t, r in snap.items()})
+        titles.update({t: n for t, n in (self.assigned.get("tickets") or {}).items() if n})
+        for tid, t in (self.bindings.get("targets") or {}).items():
+            if tid.startswith("cu:") and t.get("title"):
+                titles.setdefault(tid[3:], t["title"])
+        return titles
+
+    def _feed_notify(self):
+        """這一輪的 ClickUp 異動 → 一封 orch-mail（provider feed_mail(summary, tldr, body) → (ok, 訊息)）。"""
+        deliver = self.p.get("feed_mail")
+        if not self.feed_settings()["enabled"] or not self.bus_path or not callable(deliver):
+            return
+        sent, err = feed.feed_round(tbus.bus, deliver, self._feed_titles(), path=self.bus_path, ignore=tbus.IGNORE_ACTORS,
+                                    initialized=bool(self.feed.get("cursor_init")))
+        self.feed = {**self.feed, "cursor_init": self.feed.get("cursor_init") or not err,
+                     "mailed": int(self.feed.get("mailed") or 0) + sent,
+                     "mail_error": err, **({"mail_error_at": self.now()} if err else {})}
 
     def _apply_lifecycle(self, targets, polled):
         """只由通知帶進來的目標：關閉後收尾一輪再停追（tracking_notify.lifecycle）。"""

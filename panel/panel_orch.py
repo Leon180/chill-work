@@ -242,6 +242,7 @@ def primary(agents, path=None, jobs_dir=None, now=None):
 
     `inbox` 只有計數與秒數、不回內容與路徑，給**沒有終端時**的說話框顯示
     （`panel.html` 的 `#rt-remote`：遠端層或 `PANEL_TERMINAL=0`）。
+    登記檔路徑也不回給瀏覽器；讀取失敗只回不含路徑的通用訊息。
     """
     now = time.time() if now is None else now
     recs, err = entries(path)
@@ -253,8 +254,7 @@ def primary(agents, path=None, jobs_dir=None, now=None):
     cur, pres = pick_current(recs, presences)
     agent = next((a for a in (agents or []) if str(a.get("id") or "") == cur), None) if cur else None
     return {
-        "path": (path or REGISTRY).replace(os.path.expanduser("~"), "~", 1),
-        "error": err,
+        "error": "讀不到 orchestrator 登記檔" if err else "",
         "agents_error": agents_error,
         # 右欄常駐誰**由伺服器決定**（前端照畫）：前端各自挑一次的話，挑法會跟這裡漂移。
         "primary": pid,

@@ -44,6 +44,18 @@ def instance_specs(notify_cfg):
         return fallback, f"{type(exc).__name__}: {exc}"
 
 
+def resolver(specs):
+    """session 前 8 碼 → 實例名（instances.instance_of_strict：標記 → 登記檔 → None，不猜）。載不到 → 一律 None。"""
+    try:
+        import instances
+    except ImportError:
+        return lambda sid: None
+    strict = getattr(instances, "instance_of_strict", None)
+    if strict is None:                       # 舊版 instances.py（還沒裝 2026-10-14 的版本）：一律未歸屬，送全部
+        return lambda sid: None
+    return lambda sid: strict(sid, specs)
+
+
 def recipients(specs):
     """[(實例名, 現任 orchestrator id)]；登記檔沒有 id 的實例略過。"""
     out = []

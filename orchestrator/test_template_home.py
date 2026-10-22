@@ -14,7 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def _commands(data):
-    return [h["command"] for rows in (data.get("hooks") or {}).values()
+    """`_comment_*` 鍵（字串）不是 hook 事件，略過（dispatch 那份樣板早就這樣用）。"""
+    return [h["command"] for rows in (data.get("hooks") or {}).values() if isinstance(rows, list)
             for row in rows for h in row.get("hooks") or []]
 
 

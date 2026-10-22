@@ -91,6 +91,20 @@ class WorkerSettingsTemplate(unittest.TestCase):
             with open(os.path.join(here, "hooks", name), "rb") as a, open(os.path.join(root, name), "rb") as b:
                 self.assertEqual(a.read(), b.read(), f"dispatch/hooks/{name} 與 hooks/{name} 不同")
 
+    def test_every_repo_hook_is_installed_with_the_skill(self):
+        """反向也要成立：根目錄 hooks/ 新增的檔（2026-10-15 deliver-interrupt.sh、inbox-lib.sh）沒複製進 dispatch/hooks/，
+        live 的 symlink 就指不到。"""
+        here = os.path.dirname(os.path.abspath(__file__))
+        root = os.path.join(here, os.pardir, "hooks")
+        missing = sorted(n for n in os.listdir(root) if not os.path.exists(os.path.join(here, "hooks", n)))
+        self.assertEqual(missing, [])
+
+    def test_interrupt_delivery_wired(self):
+        """§5.7：PostToolUse 投遞 interrupt 訊息；SendMessage 不被權限類別扣住。"""
+        cmds = [h["command"] for r in self.data["hooks"]["PostToolUse"] for h in r["hooks"]]
+        self.assertIn("{home}/.claude/hooks/deliver-interrupt.sh", cmds)
+        self.assertEqual(self.data["crossSessionInbound"], "accept")
+
     def test_stop_hooks_use_home(self):
         cmds = [h["command"] for r in self.data["hooks"]["Stop"] for h in r["hooks"]]
         self.assertTrue(all("{home}/" in c for c in cmds), cmds)

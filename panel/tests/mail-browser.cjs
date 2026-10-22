@@ -172,6 +172,8 @@ async function run(browser){
   check('刪掉後剩 1 則', (await page.textContent('#mail-compose h3')).includes('1 則'));
   check('整體回覆在重畫後還在', await page.inputValue('#mail-overall') === '整體 OK，修完再合');
 
+  // 投遞模式切換鈕（§5.7，Leon 決策 37d70c8b0072）：預設勾＝interrupt
+  check('「打斷對方」預設是勾的', await page.isChecked('#mail-interrupt'));
   // 送出：真的後端
   await page.click('[data-mail-send]');
   await page.waitForFunction(() => /已存/.test(document.querySelector('.mail-msg') && document.querySelector('#mail-compose .mail-msg').textContent || ''),
@@ -181,6 +183,12 @@ async function run(browser){
   const files = fs.existsSync(box) ? fs.readdirSync(box) : [];
   const delivered = files.length === 1 ? fs.readFileSync(path.join(box, files[0]), 'utf8') : '';
   check('作者 inbox 收到 1 個檔、檔名帶 mail-review', files.length === 1 && files[0].includes('mail-review'), files);
+  check('預設 interrupt：檔名帶 -int（PostToolUse hook 認得）', files.length === 1 && /-int(-\d+)?-panel\.md$/.test(files[0]), files);
+  await page.uncheck('#mail-interrupt');
+  check('取消勾選＝inbox，並記在 localStorage', await page.evaluate(() => PanelMail.delivery() === 'inbox'
+    && localStorage.getItem('panel.mail.delivery') === 'inbox'));
+  await page.check('#mail-interrupt');
+  check('再勾回去＝interrupt', await page.evaluate(() => PanelMail.delivery() === 'interrupt'));
   check('投遞內容是一行指標（不是整份評論）', /^\[mail [0-9a-f]{16}\] review from leon: .* → /.test(delivered)
     && delivered.trim().split('\n').length === 1, delivered);
   const reviews = fs.readdirSync(path.join(store, 'reviews')).filter(n => n.endsWith('.json'));

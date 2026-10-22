@@ -140,6 +140,8 @@
       "Write({home}/.claude/hooks/**)",
       "Edit({home}/.claude/skills/**)",
       "Write({home}/.claude/skills/**)",
+      "Edit({home}/.chill-work/**)",
+      "Write({home}/.chill-work/**)",
       "Edit({home}/.claude/dispatch-verify/**)",
       "Write({home}/.claude/dispatch-verify/**)",
       "Edit({home}/.claude/dispatch-intent.json)",
@@ -179,7 +181,22 @@
     ],
     "_comment_clickup": "ClickUp MCP 逐支列名，**不用 mcp__clickup__* 萬用字元**——讀取與寫入工具共用同一個前綴，萬用字元會把 create/update/delete/comment 一起放行。2026-09-07 起加入：一支 bg session 在 clickup_search 的權限提示上卡住（bg session 拿不到對話框），而規格的權威來源就是 ClickUp，等於整類任務做不了。寫入類同時明列進 deny，讓「不准寫 ClickUp」是規則而不是漏列。"
   },
+  "_comment_inbound": "2026-10-15（§5.7）：orchestrator 用 SendMessage 叫醒／打斷 worker。收件者與送件者權限類別不同時訊息會被扣住，背景 session 沒有終端機就一直扣到有人 attach（cross-session-messaging 文件）。accept＝照收；訊息永遠不算同意，答不了權限提示。",
+  "crossSessionInbound": "accept",
   "hooks": {
+    "_comment_posttooluse": "2026-10-15（§5.7，Leon 決策 37d70c8b0072）：interrupt 模式的訊息（inbox 檔名帶 -int）在下一次工具呼叫後就遞送，不等回合結束。fail-open：任何錯誤都 exit 0、訊息留給 Stop hook。",
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "{home}/.claude/hooks/deliver-interrupt.sh",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [

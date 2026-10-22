@@ -24,7 +24,30 @@ branch_rules.py 是唯一被 v2 改寫掉這個依賴的模組——因為那裡
 import json
 import os
 
-_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config.json")
+COMPONENT = "orchestrator"
+
+# ── release 佈局（DESIGN-release-deploy §2–§4 R1）──────────────────────────
+# 程式碼在 ~/.chill-work/releases/<ver>/ 裡是唯讀的；私有設定與產生物不能放在程式碼旁邊。
+# 從 release 執行 → ~/.chill-work/shared/<component>/（config.json、worker-settings.local.json、渲染出的 worker-settings.json）；
+# 從 git checkout 執行 → 跟以前一樣在程式碼旁邊。CHILL_HOME 可改根目錄（測試用）。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def chill_home():
+    return os.path.expanduser(os.environ.get("CHILL_HOME") or "~/.chill-work")
+
+
+def in_release(here=None):
+    releases = os.path.realpath(os.path.join(chill_home(), "releases"))
+    return os.path.realpath(here or _HERE).startswith(releases + os.sep)
+
+
+def private_dir(here=None, component=COMPONENT):
+    here = here or _HERE
+    return os.path.join(chill_home(), "shared", component) if in_release(here) else here
+
+
+_PATH = os.path.join(private_dir(), "config.json")
 _cache = None
 
 
@@ -148,19 +171,21 @@ def render_worker_settings():
 
     輸出落在 **v2 自己的目錄**（`os.path.dirname(__file__)`），不會碰到 v1 的那一份。
     """
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = _HERE
+    private = private_dir()
     template_path = os.path.join(here, "worker-settings.template.json")
-    output_path = os.path.join(here, "worker-settings.json")
+    output_path = os.path.join(private, "worker-settings.json")      # release 裡唯讀：寫到 shared/<component>/
     with open(template_path) as handle:
         rendered = handle.read().replace("{home}", os.path.expanduser("~"))
     # 私有疊加層：本目錄的 worker-settings.local.json（只能加 allow）；實作在 v1 lib 的 settings_overlay.py
     overlay_py = os.path.join(V1_LIB, "settings_overlay.py")
-    if os.path.exists(os.path.join(here, "worker-settings.local.json")):
+    if os.path.exists(os.path.join(private, "worker-settings.local.json")):
         import importlib.util
         spec = importlib.util.spec_from_file_location("settings_overlay", overlay_py)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)      # 載不到就讓例外浮上來：有疊加檔卻套不上不能悄悄略過
-        rendered = module.apply(rendered, here, os.path.expanduser("~"))
+        rendered = module.apply(rendered, private, os.path.expanduser("~"))
+    os.makedirs(private, exist_ok=True)
     with open(output_path, "w") as handle:
         handle.write(rendered)
     return output_path

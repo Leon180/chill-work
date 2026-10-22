@@ -44,7 +44,31 @@ import sys
 import tempfile
 import threading
 
-DECISIONS_PATH = os.path.expanduser(os.environ.get("PANEL_DECISIONS_PATH") or "~/.claude/panel-decisions.json")
+def _default_path():
+    """PANEL_DECISIONS_PATH → 實例的 decisions_path → 舊預設。實例＝PANEL_ORCH_INSTANCE／ORCH_INSTANCE，否則呼叫者的歸屬
+    （隔離稽核 #5，2026-10-15：CLI 不帶環境變數時一律寫進 work 的決策檔，personal 的 orchestrator 開的決策跑到 work）。"""
+    explicit = os.environ.get("PANEL_DECISIONS_PATH")
+    if explicit:
+        return os.path.expanduser(explicit)
+    here = os.path.dirname(os.path.realpath(__file__))
+    for cand in (os.environ.get("ORCH_INSTANCES_LIB"), os.path.join(here, os.pardir, "dispatch"),
+                 os.path.expanduser("~/.claude/skills/dispatch")):
+        if cand and os.path.exists(os.path.join(cand, "instances.py")):
+            if cand not in sys.path:
+                sys.path.append(cand)
+            try:
+                import instances
+                if os.path.exists(instances.config_path()):
+                    name = ((os.environ.get("PANEL_ORCH_INSTANCE") or os.environ.get("ORCH_INSTANCE") or "").strip()
+                            or instances.owner_for_caller()["instance"])
+                    return instances.get(name)["decisions_path"]
+            except (ImportError, ValueError, KeyError, OSError):
+                pass
+            break
+    return os.path.expanduser("~/.claude/panel-decisions.json")
+
+
+DECISIONS_PATH = _default_path()
 VERSION = 1
 
 MAX_DECISIONS = 200            # 整份檔案的筆數上限（含已結束的）；超過就拒絕 add，用 prune 清
@@ -392,12 +416,13 @@ def answer(did, body, deliver, current_orch, orch_ids, path=None):
         if not orch:
             return None, (409, {"ok": False, "message": f"找不到現任 orchestrator，回覆沒有送出、維持未回覆：{why}"})
         msg = compose_answer(entry, choice, text, bool(session))
-        ok, m = deliver(orch, msg, f"dec-{did}")
+        tag = f"dec-{did}-int"           # Leon 回答決策＝interrupt（§5.7；檔名帶 -int，下一次工具呼叫就遞送）
+        ok, m = deliver(orch, msg, tag)
         if not ok:
             return None, (502, {"ok": False, "message": f"送給 orchestrator {orch} 失敗，維持未回覆：{m}"})
         delivered = [{"to": "orchestrator", "id": orch, "ok": True, "message": m}]
         if session:
-            s_ok, s_m = deliver(session, msg, f"dec-{did}")
+            s_ok, s_m = deliver(session, msg, tag)
             delivered.append({"to": "session", "id": session, "ok": s_ok, "message": s_m})
         stamp = _now_iso()
         new = dict(raw, status=ANSWERED, answer={"choice": choice, "text": text, "at": stamp,

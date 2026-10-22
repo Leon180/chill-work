@@ -265,5 +265,56 @@ class PathTest(unittest.TestCase):
         self.assertEqual((proc.returncode, proc.stdout), (0, ""))
 
 
+class InstanceRegistryTest(unittest.TestCase):
+    """隔離稽核 #5（2026-10-15）：personal 的 orchestrator 也要受保護，而且查的是 personal 的決策檔。"""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+        self.t = tempfile.mkdtemp(prefix="askguard-inst-")
+        for name, oid in (("reg-w", "aaaa0001"), ("reg-p", "bbbb0002")):
+            with open(os.path.join(self.t, name), "w") as fh:
+                fh.write("# 註解\n" + oid + "\n")
+        with open(os.path.join(self.t, "inst.json"), "w") as fh:
+            json.dump({"instances": [
+                {"name": "work", "registry": os.path.join(self.t, "reg-w"), "decisions_path": os.path.join(self.t, "d-w.json"),
+                 "root_cwd": self.t, "panel_port": 18787, "term_port": 18788},
+                {"name": "personal", "registry": os.path.join(self.t, "reg-p"),
+                 "decisions_path": os.path.join(self.t, "d-p.json"), "root_cwd": self.t, "panel_port": 18790,
+                 "term_port": 18791}]}, fh)
+        here = os.path.dirname(os.path.abspath(__file__))
+        env = {"ORCH_INSTANCES_FILE": os.path.join(self.t, "inst.json"),
+               "ORCH_INSTANCES_LIB": os.path.normpath(os.path.join(here, os.pardir, "dispatch")),
+               "ORCH_JOBS_DIR": os.path.join(self.t, "jobs")}
+        patcher = mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("ASKGUARD_ORCH_FILE", None)
+        p2 = mock.patch.object(askguard, "ORCH_FILE", askguard.DEFAULT_ORCH_FILE)
+        p2.start()
+        self.addCleanup(p2.stop)
+
+    def test_personal_orchestrator_uses_personal_files(self):
+        text, path = askguard.registry_for("bbbb0002-xxxx")
+        self.assertEqual(askguard.current_orchestrator(text), "bbbb0002")
+        self.assertEqual(path, os.path.join(self.t, "d-p.json"))
+        text, path = askguard.registry_for("aaaa0001-xxxx")
+        self.assertEqual(path, os.path.join(self.t, "d-w.json"))
+
+    def test_panel_decisions_cli_defaults_to_instance(self):
+        import importlib
+        import sys as _sys
+        _sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "panel")))
+        import panel_decisions
+        os.environ.pop("PANEL_DECISIONS_PATH", None)
+        os.environ["PANEL_ORCH_INSTANCE"] = "personal"
+        self.assertEqual(panel_decisions._default_path(), os.path.join(self.t, "d-p.json"))
+        os.environ["PANEL_DECISIONS_PATH"] = os.path.join(self.t, "explicit.json")
+        self.assertEqual(panel_decisions._default_path(), os.path.join(self.t, "explicit.json"))   # 明示優先
+        os.environ.pop("PANEL_DECISIONS_PATH")
+        os.environ.pop("PANEL_ORCH_INSTANCE")
+        importlib.reload(panel_decisions)
+
+
 if __name__ == "__main__":
     unittest.main()

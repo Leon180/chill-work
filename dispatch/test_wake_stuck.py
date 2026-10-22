@@ -60,7 +60,8 @@ SETTINGS = {"permissions": {"defaultMode": "acceptEdits", "deny": [
     "Bash(rm:*)", "Bash(curl:*)", "Bash(git push:*)",
     "Write(/Users/me/.claude/settings.json)",
     "Write(/Users/me/.claude/hooks/**)",
-    "Write(/Users/me/.claude/skills/**)"]},
+    "Write(/Users/me/.claude/skills/**)",
+    "Write(/Users/me/.chill-work/**)"]},                     # R5：validator 也要求擋 release 目錄
     "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python3 auto_verify.py hook"}]}]}}
 
 
@@ -455,7 +456,9 @@ def _(w):
     launch = [l for l in log if l.startswith("--bg --permission-mode")]
     assert len(launch) == 1, f"應改派一次：{log}"
     settings = os.path.join(w.home, ".claude", "skills", "dispatch", "worker-settings.json")
-    for need in ("--permission-mode acceptEdits", f"--settings {settings}", "--add-dir /private/tmp", "接手 " + SID):
+    # /tmp resolves to /private/tmp on macOS, but stays /tmp on Linux.
+    add_dir = os.path.realpath("/tmp")
+    for need in ("--permission-mode acceptEdits", f"--settings {settings}", f"--add-dir {add_dir}", "接手 " + SID):
         assert need in launch[0], f"改派缺 {need!r}：{launch[0]!r}"
     assert " -w " not in launch[0], f"改派不得帶 -w：{launch[0]!r}"
     assert os.path.realpath(w.log("launch_cwd").strip()) == os.path.realpath(wt), w.log("launch_cwd")

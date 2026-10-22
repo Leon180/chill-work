@@ -133,6 +133,17 @@ def from_cats(cats, hidden, verify, now, thresholds=None):
     return out + ([backlog] if backlog else [])
 
 
+def from_unattributed(rows, now, thresholds=None):
+    """歸不到實例的 session 合成**一列**（同 hidden backlog 的做法）：不混進主清單，也不藏起來。"""
+    rows = [r for r in rows or [] if r.get("id")]
+    if not rows:
+        return []
+    names = "、".join(str(r.get("name") or r["id"])[:24] for r in rows[:3]) + ("…" if len(rows) > 3 else "")
+    return [_item("unattributed", f"unattributed×{len(rows)}", f"{len(rows)} 支 session 歸不到實例（{names}）", "you",
+                  "確認屬於哪個實例：python3 ~/.claude/skills/dispatch/untagged_report.py", None, now,
+                  action={"kind": "unattributed"}, thresholds=thresholds)]
+
+
 def _hidden_backlog(hidden, now, thresholds):
     """交件超過 48h（主畫面隱藏的）合成**一列**，不是一支一列。
 
@@ -198,13 +209,36 @@ def from_replies(replies, now, thresholds=None):
     return out
 
 
-def build(now, state=None, decisions=None, progress=None, verify=None, thresholds=None, replies=None):
+_NAME_RE = re.compile(r"^\d+\.\d+\.\d+\+[0-9a-f]{12}$")
+
+
+def from_releases(rel, now, thresholds=None):
+    """有比本實例面板新、沒被標 bad 的 release → 一列「新版可用」（DESIGN-release-deploy §7）。
+    控制平面的版本只提示、要 Leon 按兩次；純 UI 的也一樣要按（auto_ui 預設關）。"""
+    rel = rel or {}
+    mine = rel.get("version") or {}
+    target = mine.get("instance") if mine.get("instance") in ("personal", "work") else "work"
+    linked = (rel.get("links") or {}).get(f"current-{target}", "")
+    newer = [r for r in rel.get("releases") or [] if r.get("newer") and not r.get("bad")
+             and _NAME_RE.match(str(r.get("name") or "")) and r.get("name") != linked and r.get("name") != mine.get("release")]
+    if not newer:
+        return []
+    top = newer[-1]
+    what = "只動面板畫面（UI）" if top.get("kind") == "ui" else "動到控制平面（dispatch／orchestrator／hooks）"
+    return [_item("release", top["name"], f"新版 {top.get('version') or top['name']} 可用：{what}", "you",
+                  f"看變更（{top.get('changed', 0)} 檔），確認後切換 {target}", _epoch(top.get("built_at")), now,
+                  action={"kind": "release", "name": top["name"], "target": target}, thresholds=thresholds)]
+
+
+def build(now, state=None, decisions=None, progress=None, verify=None, thresholds=None, replies=None, releases=None):
     """/api/open-items 的本體。回 {at, counts{owner: n}, items[...]}。"""
     state = state or {}
     items = (from_decisions(decisions, now, thresholds)
+             + from_releases(releases, now, thresholds)
              + from_replies(replies, now, thresholds)
              + from_cats(state.get("cats"), (state.get("groups") or {}).get("hidden"), verify, now, thresholds)
-             + from_progress(progress, now, thresholds))
+             + from_progress(progress, now, thresholds)
+             + from_unattributed((state.get("groups") or {}).get("unattributed"), now, thresholds))
     items = sort_items(items)
     counts = {owner: sum(1 for i in items if i["owner"] == owner) for owner in OWNER_ORDER}
     # 報告不單獨成列：報告是交付物不是回覆請求，只有「掛在未回覆決策上」（attached＋open）才算 Leon 待辦。

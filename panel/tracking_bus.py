@@ -181,15 +181,18 @@ def notify_lines(rows, ignore=IGNORE_ACTORS):
     return lines
 
 
-def notify_round(deliver, path=None):
+def notify_round(deliver, path=None, initialized=None):
     """訂閱者 orchestrator：讀游標之後的事件 → 投一行指標（deliver(text) → (ok, msg)）→ 成功才前進游標（至少一次）。
 
-    第一次啟用（沒有游標）：游標直接放到最新，不把歷史灌給 orchestrator。回 (投了幾行, 錯誤字串)。"""
+    第一次啟用：游標直接放到最新，不把歷史灌給 orchestrator。initialized＝呼叫端記的「已經啟用過」；
+    None＝舊行為（游標是 0 就當第一次——啟用時匯流是空的會吞掉下一輪的事件，見 tracking_feed.feed_round）。
+    回 (投了幾行, 錯誤字串)。"""
     if bus is None:
         return 0, IMPORT_ERROR
     try:
         last = bus.stats(path)["last_seq"]
-        if bus.cursor(NOTIFY_SUBSCRIBER, path) == 0:
+        first = (bus.cursor(NOTIFY_SUBSCRIBER, path) == 0) if initialized is None else not initialized
+        if first:
             bus.ack(NOTIFY_SUBSCRIBER, last, path)
             return 0, ""
         rows = bus.read(NOTIFY_SUBSCRIBER, path, limit=500)

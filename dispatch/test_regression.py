@@ -84,8 +84,15 @@ def _():
 
 
 # ── 球回來偵測 ──────────────────────────────────────────────
+import tempfile as _tempfile
 import time as _time
 import pool as _pool
+
+# The default pool lives in ~/.claude. Tests must use an isolated file: GitHub
+# runners do not have that directory, and pool.save() intentionally tolerates
+# a write failure, which otherwise makes the next load appear empty.
+_pool_tmp = _tempfile.TemporaryDirectory(prefix="test-regression-pool-")
+_pool.POOL = os.path.join(_pool_tmp.name, "pool.json")
 
 
 def _seed_waiting(ticket="TEST-BALL", who="PM Huang", status="ready on test"):

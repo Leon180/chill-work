@@ -3,6 +3,8 @@
 把 askguard、ctxguard（context 水位）、`/token-audit`、hwmon 待摘要收成一個 mod，取代手動 patch `settings.json`。
 （決策 1bc8d6c623ff。原型：261c2659 的 dev mod `chill-guards` 0.1。）
 
+此目錄收錄有獨立安裝、啟用或升級生命週期的可重用擴充。版本來源是各 mod 的 manifest；行為變更記在該 mod 的 `CHANGELOG.md`，並以 `<mod-name>--vX.Y.Z` tag 作回復錨點。分類規則及本機設定邊界見 [MODULES-AND-LOCAL-PROFILES.md](../docs/MODULES-AND-LOCAL-PROFILES.md)。
+
 | 部分 | 做什麼 | fail-open |
 |---|---|---|
 | Stop：askguard | 現任 work orchestrator 提問沒附存在的決策 id → block | 任何錯誤回 `below`（不擋）；mod hook 沒有結束碼，不會有 rc=2 |
@@ -33,14 +35,14 @@ python3 <chill-work>/mods/settings_hooks.py status   # 看 settings.json 現在�
   - `engine-*.test.ts`：經由 `$` 跑完整條鏈。每個 guard 涵蓋 7 種情況：block、allow、讀檔失敗、process 失敗、逾時、stop_hook_active、下層已擋；
   - `tests/fixtures/stop-cases.ts`：從線上真實回合整理的 golden 案例。
 - 型別檢查：`tsc -p`（tsconfig 的寫法在 plugin-authoring types 檔的開頭）。
-- CI（`.github/workflows/ci.yml` 的 `mod-tests`）：釘死 Claude Code 版本，並把版本印在 log 裡。不然 CC 升級造成的紅燈，會被誤判成 mod 的回歸。
+- CI（`.github/workflows/ci.yml` 的 `mod-tests`）：釘死 Claude Code 版本，跑 mod 與 marketplace validate，再跑行為測試。Validate 的相容性警告會留在 log；strict 會把 personal-install 等建議也升成錯誤，而行為測試才是阻擋 gate。版本會印在 log，避免 CC 升級造成的紅燈被誤判成 mod 回歸。
 
 ## 改動前後的回歸流程（Leon 的「改前改後跑 regression」）
 
 1. 改動前，在主分支跑 `claude plugin test mods/chill-guards`，記下通過數。
 2. 改動。
 3. 再跑同一組測試，比對通過數和 golden 結果。有差異就寫進 `chill-guards/CHANGELOG.md`（寫「行為差異＋對應的測試」）。
-4. 跑 `claude plugin validate mods/chill-guards --strict` 和 `claude plugin validate mods`。
+4. 跑 `claude plugin validate mods/chill-guards` 和 `claude plugin validate mods`，檢查並記錄相容性警告。
 5. 行為有變就升 `version`，並打 tag `chill-guards--vX.Y.Z`（之後要回滾：`git checkout <tag> -- mods/chill-guards`）。
 
 線上誤擋或漏擋時，把那個回合的最後一則 assistant 文字去識別化，加進 `stop-cases.ts`，**先讓測試變紅**再修。

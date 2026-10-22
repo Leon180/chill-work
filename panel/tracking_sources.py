@@ -11,6 +11,8 @@ import time
 import urllib.error
 import urllib.request
 
+import tracking_pace
+
 CLICKUP_API = "https://api.clickup.com/api/v2"
 SNIPPET = 280            # 事件內文只留這麼多，面板是提示不是閱讀器
 RETRY_GAP_S = 2          # 暫時性錯誤同一輪重試 1 次，間隔 2 秒（PANEL-NEXT.md §1.2 C）
@@ -28,9 +30,10 @@ class SourceError(Exception):
     （401/403、token 失效、404 等重試不會好的）。**不確定的一律當 needs_human**：
     分錯的代價是「該紅的沒紅」，比「多紅一次」糟。"""
 
-    def __init__(self, message, kind=NEEDS_HUMAN):
+    def __init__(self, message, kind=NEEDS_HUMAN, retry_at=None):
         super().__init__(message)
         self.kind = kind
+        self.retry_at = retry_at      # 429：到這個時間（epoch 秒）之前不要再打
 
 
 def _retry_once(call, sleeper, allowed=lambda: True):
@@ -38,7 +41,7 @@ def _retry_once(call, sleeper, allowed=lambda: True):
     try:
         return call()
     except SourceError as exc:
-        if exc.kind != TRANSIENT or not allowed():
+        if exc.kind != TRANSIENT or exc.retry_at or not allowed():   # 429 不立刻重試：等重設時間
             raise
     sleeper(RETRY_GAP_S)
     return call()
@@ -77,8 +80,12 @@ class ClickUpREST:
         self._sleep = sleeper or time.sleep
         self.cap = cap           # 本輪呼叫上限；重試也算一次，所以到上限就不重試
         self.meter = []
+        self.blocked_until = 0   # 回過 429 → 重設之前這個 client 一律不打
 
     def get(self, path):
+        if self.blocked_until and time.time() < self.blocked_until:
+            raise SourceError(f"ClickUp 達到速率上限，{int(self.blocked_until - time.time())} 秒後重設；{path} 這輪不抓",
+                              TRANSIENT, self.blocked_until)
         return _retry_once(lambda: self._get_once(path), self._sleep,
                            lambda: self.cap is None or len(self.meter) < self.cap)
 
@@ -98,6 +105,10 @@ class ClickUpREST:
             except OSError:
                 pass
             retry = exc.headers.get("Retry-After") if exc.headers else None
+            if exc.code == 429:
+                self.blocked_until = tracking_pace.retry_at(exc.headers, time.time())
+                raise SourceError(f"ClickUp HTTP 429 {path}：速率上限，{int(self.blocked_until - time.time())} 秒後重設",
+                                  TRANSIENT, self.blocked_until) from None
             raise SourceError(f"ClickUp HTTP {exc.code} {path}"
                               + (f"（Retry-After {retry}）" if retry else "")
                               + (f"：{body}" if body else ""),

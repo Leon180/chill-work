@@ -1,0 +1,9 @@
+{
+  "_comment": "DESIGN-release-deploy §7：只改到這些路徑的 release 算 ui（設定 auto_ui=true 時可以自動更新該實例的面板）；其他一律 control（只提示、要 Leon 按）。只放純前端檔：任何 .py、API、寫入路徑都不在這裡；release/test_release.py 守著這份不會混進 .py 或 .sh。注意 fnmatch 的 * 也吃 /。",
+  "ui": [
+    "panel/js/*.js",
+    "panel/*.html",
+    "panel/vendor/*",
+    "panel/worlds/*"
+  ]
+}

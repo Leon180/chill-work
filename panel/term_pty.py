@@ -381,7 +381,7 @@ def _popen_pty(mode, cols, rows, env, cwd):
     fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     try:
         proc = subprocess.Popen(
-            [sys.executable, os.path.abspath(__file__), *mode],
+            [sys.executable, os.path.realpath(__file__), *mode],      # R3：子程序跟面板同一版 release
             stdin=slave, stdout=slave, stderr=slave,
             start_new_session=True, close_fds=True, cwd=cwd, env=env)
     except OSError:

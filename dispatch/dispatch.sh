@@ -22,9 +22,11 @@ SKILL_DIR="$HOME/.claude/skills/dispatch"
 cd "$SKILL_DIR" || exit 1
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
-SETTINGS="$SKILL_DIR/worker-settings.json"
 CONTRACT="$SKILL_DIR/worker-contract.md"
-python3 -c "import config; config.render_worker_settings()" 2>/dev/null
+# 渲染結果的位置由 config 決定（release 裡是 ~/.chill-work/shared/dispatch/，checkout 是程式碼旁邊；DESIGN-release-deploy R1）。
+# 渲染失敗 → 退回舊位置；那裡沒有檔（release）就會在下面的驗證被拒派——寧可不派也不要拿舊設定裸奔。
+SETTINGS="$(python3 -c "import config; print(config.render_worker_settings())" 2>/dev/null)"
+[ -n "$SETTINGS" ] && [ -f "$SETTINGS" ] || SETTINGS="$SKILL_DIR/worker-settings.json"
 
 # settings 壞掉不能派：JSON 無效時 worker 可能整份設定失效，deny 規則
 # （rm / curl / git push / 寫 ~/.claude）就不生效了。寧可不派也不要裸奔。
@@ -38,7 +40,8 @@ home = os.path.expanduser("~")
 need = {"Bash(rm:*)", "Bash(curl:*)",
         f"Write({home}/.claude/settings.json)",
         f"Write({home}/.claude/hooks/**)",
-        f"Write({home}/.claude/skills/**)"}
+        f"Write({home}/.claude/skills/**)",
+        f"Write({home}/.chill-work/**)"}        # release 與 shared 設定（DESIGN-release-deploy R5）
 missing = need - set(p.get("deny", []))
 if missing:
     print("deny 規則缺少:", ", ".join(sorted(missing)), file=sys.stderr)
@@ -71,8 +74,11 @@ _set_repo() {
   REPO="$p"
 }
 
-_admit() { python3 capacity.py >/tmp/dispatch-capacity.json 2>&1; }
-_reason() { python3 -c "import json;print(json.load(open('/tmp/dispatch-capacity.json'))['reason'])" 2>/dev/null; }
+# 每次派工各自一份（隔離稽核 #8：兩個實例同時派工時，共用的 /tmp/dispatch-capacity.json 會互相蓋掉判定）
+CAPACITY_JSON="${TMPDIR:-/tmp}/dispatch-capacity.$$.json"
+trap 'rm -f "$CAPACITY_JSON"' EXIT
+_admit() { python3 capacity.py >"$CAPACITY_JSON" 2>&1; }
+_reason() { python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['reason'])" "$CAPACITY_JSON" 2>/dev/null; }
 
 # --add-dir 的路徑守門：目錄必須存在（打錯字要當場失敗，不要派出去才發現），
 # 且不得涵蓋工具自己——把 ~/.claude 加進工作區等於讓 worker 取得改 skills / hooks /
@@ -172,12 +178,13 @@ inbox.record_intent(sys.argv[1], json.loads(sys.argv[2]))" "$sid" "$INTENT_JSON"
 import sys; sys.path.insert(0,'$SKILL_DIR')
 import relabel; relabel.label(sys.argv[1])" "$sid" >/dev/null 2>&1
   fi
-  # 多實例：標記這支 worker 屬於哪個 orchestrator 實例（jobs/<id>/orch-instance）。
-  # 實例＝ORCH_INSTANCE，否則看呼叫者自己（$CLAUDE_JOB_DIR）登記在哪個實例，都沒有就 work。
-  # 失敗不擋派發（worker 已經起來了），但要看得見：沒標記的會被歸到 work 的面板。
+  # 歸屬（2026-10-15，Leon：「屬於 work 的 orchestrator assign 出去的 worker 應該只出現在那個對應的 panel」）：
+  # 寫 jobs/<id>/orch-owner.json {instance, orchestrator, parent} 與 orch-instance 標記。
+  # 實例＝派它的 session 的實例：父 session 有歸屬就繼承；父 session 是登記的 orchestrator 就是它的實例；否則 ORCH_INSTANCE／work。
+  # 失敗不擋派發（worker 已經起來了），但要看得見：沒歸屬的會列成未歸屬。
   if [ -n "$sid" ]; then
-    python3 instances.py tag "$sid" >/dev/null \
-      || echo "⚠️ 實例標記失敗：${sid}（面板會把它歸到 work）。補標：python3 $SKILL_DIR/instances.py tag ${sid} <實例>" >&2
+    python3 instances.py own "$sid" >/dev/null \
+      || echo "⚠️ 歸屬沒寫成：${sid}（面板會把它列成未歸屬）。補寫：python3 $SKILL_DIR/instances.py own ${sid}" >&2
   fi
   # 保證 orchestrator 有資源：把漏在 nice 0 的 bg 行程補到 nice 5。
   # runtime 本來就把多數 bg 行程起在 nice 5，這只是補漏網的。
@@ -277,7 +284,7 @@ _wake_relaunch() {
 }
 
 case "${1:-}" in
-  --status) _admit; cat /tmp/dispatch-capacity.json; exit 0 ;;
+  --status) _admit; cat "$CAPACITY_JSON"; exit 0 ;;
   --inbox)
     # orchestrator 每輪該跑的：誰卡著、卡在什麼、手上有什麼會遺失。
     # R-3 失效過至少兩次，不是規則錯是沒人輪詢——把它變成一個指令才有機會被執行。

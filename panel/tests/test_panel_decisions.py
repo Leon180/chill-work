@@ -248,7 +248,7 @@ class AnswerTest(Base):
         code, payload = pd.answer(did, {"choice": "no", "text": "理由是 X"}, rec, orch_ok, frozenset(), path=self.path)
         self.assertEqual(code, 200, payload)
         [(sid, text, tag)] = rec.calls
-        self.assertEqual((sid, tag), (ORCH, f"dec-{did}"))
+        self.assertEqual((sid, tag), (ORCH, f"dec-{did}-int"))          # Leon 回答決策＝interrupt（§5.7）
         self.assertTrue(text.startswith(f"[決策 {did}] 要不要把 #7486 同步回 develop？"))
         self.assertIn("選擇：no — 不用（你建議的是 yes）", text)
         self.assertIn("理由是 X", text)
@@ -489,7 +489,7 @@ class HttpTest(unittest.TestCase):
                                   {"Origin": self.base, "Sec-Fetch-Site": "same-origin"})
         self.assertEqual(code, 200, payload)
         [name] = self.inbox(ORCH)
-        self.assertTrue(name.endswith(f"-dec-{self.did}-panel.md"), name)
+        self.assertTrue(name.endswith(f"-dec-{self.did}-int-panel.md"), name)
         with open(os.path.join(self.jobs, ORCH, "inbox", name), encoding="utf-8") as fh:
             self.assertTrue(fh.read().startswith(f"[決策 {self.did}] "))
         self.assertEqual(self.inbox(WORKER), [], "預設不送來源 session")

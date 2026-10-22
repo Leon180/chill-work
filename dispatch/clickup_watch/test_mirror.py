@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import os
 import subprocess
 import sys
 import tempfile
@@ -62,6 +63,12 @@ def write_raw(raw: Path, name: str, payload: dict) -> None:
     raw.mkdir(parents=True, exist_ok=True)
     (raw / f"{name}.json").write_text(
         json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+
+# CI runner 沒有 git 身分（2026-10-15 PR #3：Author identity unknown → 鏡像的 commit 失敗）。只補在沒設的時候，不蓋本機的。
+for _key, _val in (("GIT_AUTHOR_NAME", "mirror-test"), ("GIT_AUTHOR_EMAIL", "mirror-test@example.invalid"),
+                   ("GIT_COMMITTER_NAME", "mirror-test"), ("GIT_COMMITTER_EMAIL", "mirror-test@example.invalid")):
+    os.environ.setdefault(_key, _val)
 
 
 def run(root: Path, raw: Path, message: str) -> None:

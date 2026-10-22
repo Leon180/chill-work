@@ -156,9 +156,8 @@ class PrimaryStatusTest(unittest.TestCase):
                                  jobs_dir=panel_orch.JOBS_DIR)
         self.assertEqual(set(got) & {"items", "allowed", "forbidden"}, set())
         self.assertEqual(set(got),
-                         {"path", "error", "agents_error", "primary", "label", "state", "why", "inbox",
+                         {"error", "agents_error", "primary", "label", "state", "why", "inbox",
                           "current", "presence", "attachable"})
-        self.assertTrue(got["path"].startswith("~") or _TMP in got["path"])
 
     def test_agents_unreadable_is_unknown_not_missing(self):
         """`claude agents` 讀不到時把 state 留空會被讀成「這支不存在」。
@@ -430,7 +429,8 @@ class LocalLayerTest(unittest.TestCase):
         """清單本身是規格的一部分，所以寫下來並斷言。改了要同時改 README 的分層表。"""
         self.assertEqual(panel.LOCAL_ONLY_POSTS, frozenset({
             "/api/attach", "/api/stop", "/api/rm", "/api/respawn", "/api/wake",
-            "/api/restore/run", "/api/board/refresh", "/api/tracking/pin", "/api/tracking/unpin"}))
+            "/api/restore/run", "/api/board/refresh", "/api/tracking/pin", "/api/tracking/unpin",
+            "/api/releases/switch"}))                     # 2026-10-15：切 release 會開行程、重啟面板與 hwmon
 
 
 class RightTermLayerTest(unittest.TestCase):
@@ -729,7 +729,8 @@ class HttpTest(unittest.TestCase):
             code, j = self.get("/api/orch/primary")
         self.assertEqual(code, 200)
         self.assertEqual((j["primary"], j["label"]), (ORCH_A, "orch v2"))
-        self.assertTrue(j["path"].startswith("~") or _TMP in j["path"])
+        self.assertNotIn("path", j)
+        self.assertNotIn(_TMP, json.dumps(j, ensure_ascii=False))
         # 舊端點不留著沒人用；整份狀態也不再交給面板 origin
         self.assertEqual(set(j) & {"items", "allowed", "forbidden"}, set())
         with self.assertRaises(urllib.error.HTTPError) as cm:

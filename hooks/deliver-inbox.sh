@@ -32,6 +32,8 @@
 #   - 本來就是一行、≤ 280 字元的訊息，或已經是 `[mail <id>] …` 指標行 → 原樣投遞；
 #   - 其餘 → `orch_mail.py put` 存進指標倉，只投遞一行指標（收件方用 get --tldr／--section 按需讀）。
 # fail-open：找不到 orch_mail.py、或 put 失敗 → 退回原本的整份投遞。訊息絕不因為指標倉而遺失。
+# 存到哪個實例的倉：依**收件 session**（--recipient；2026-10-14 起一個實例一個倉，hwmon／panel 的長訊息
+# 不再全部堆進 work 的倉）。
 # orch_mail.py 的位置：ORCH_MAIL_PY → 本檔 realpath 的 ../orchestrator/（chill-work）→ ~/orchestrator/（live）。
 
 HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || echo "${BASH_SOURCE[0]}")")" && pwd)"
@@ -69,7 +71,8 @@ deliver_one() {  # file to_id
   esac
   summary=$(printf '%s\n' "$body" | grep -m1 -v '^[[:space:]]*$' | sed 's/^[#>*[:space:]-]*//' | cut -c1-100)
   if [ -n "$MAIL_PY" ] && pointer=$(printf '%s' "$body" | python3 "$MAIL_PY" put --kind "$kind" --from "$from" \
-       --to "$to" --summary "${summary:-$name}" --ref "$name" --no-inline 2>/dev/null) && [ -n "$pointer" ]; then
+       --to "$to" --recipient "$to" --summary "${summary:-$name}" --ref "$name" --no-inline 2>/dev/null) \
+       && [ -n "$pointer" ]; then
     printf '%s\n' "$pointer"
   else
     printf '%s\n' "$body"     # fail-open：指標倉不能用就整份投遞

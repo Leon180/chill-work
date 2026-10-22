@@ -34,6 +34,7 @@ real `~/.claude`. To see your real fleet, `export PANEL_SESSIONS_DIR=~/.claude/s
 - `eval/` — append-only event stream + metrics (success-rate / latency).
 - `radar/` — weekly external tech radar (first-party sources → candidate proposals).
 - `skills/` — 17 agent skills, versioned in `skills/VERSIONS.json` (evals where present).
+- `mods/` — reusable extensions with their own install lifecycle and version tags; machine- and project-specific values stay in local config.
 - `tools/` — `scrub_scan.py`: company-identifier scan (private rules live outside the repo).
 - `docs/` — design, ADRs, status.
 

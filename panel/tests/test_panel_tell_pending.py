@@ -297,7 +297,10 @@ class HttpTest(unittest.TestCase):
                 mock.patch.object(panel, "_mark_dispatcher", return_value=None),
                 mock.patch.object(panel.panel_liveness, "probe", return_value=({}, "")),
                 mock.patch.object(panel.capacity, "admit", return_value=(True, "", {})),
-                mock.patch.object(panel_inbox, "JOBS_DIR", self.jobs)]
+                mock.patch.object(panel_inbox, "JOBS_DIR", self.jobs),
+                # 這組測的是 tell pending，不是實例過濾：不吃 live 的 orch-instances.json（2026-10-15 嚴格歸屬後，
+                # 沒標記的假 session 會被放進「未歸屬」而不在 cats 裡）
+                mock.patch.object(panel.panel_instance, "name", return_value=None)]
 
     def test_tell_then_state_shows_pending_without_content(self):
         patches = self.board()

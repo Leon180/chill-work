@@ -14,3 +14,10 @@ panel/tests/test_tracking.py	^10\.0\.0\.2$
 panel/tests/test_panel_resources.py	^/Users/someone$
 # mod 測試以 mock.env 給的假 HOME
 mods/chill-guards/tests/*.test.ts	^/home/test$
+# 鏡像單元測試使用保留的 .invalid 網域 email，讓 git commit 不需要真實身分
+dispatch/clickup_watch/test_mirror.py	^mirror-test@example\.invalid$
+# UI fixture 裡的合成 ClickUp id，供狀態/留言畫面測試
+panel/tests/test_tracking_bus.py	^CU-86eyuzf78$
+panel/tests/open-items-browser.cjs	^CU-86eyuzf78$
+# URL 安全測試用 RFC1918 私有 IP 作為被拒絕的輸入值
+pets/ChillPets/Tests/ChillPetsCoreTests/CoreTests.swift	^10\.0\.0\.1$

@@ -151,12 +151,27 @@ def replay(path=None):
     return done
 
 
+def _owner(intent):
+    """intent 已帶 owner 就用它；否則照呼叫者算。算不出來回 None（歸屬不是派工的閘門，不擋）。"""
+    if isinstance(intent, dict) and isinstance(intent.get("owner"), dict):
+        return intent["owner"]
+    try:
+        import instances
+        return instances.owner_for_caller()
+    except (ImportError, ValueError, KeyError, OSError):
+        return None
+
+
 def create(intent, writer="dispatch.sh", path=None, now=None):
     """派工前：寫 task.created。**fail-closed**（寫不進去就丟例外，dispatch.sh 據此拒派）。回 task id。"""
     task = intent.get("task") if isinstance(intent, dict) and TASK_RE.match(str(intent.get("task") or "")) \
         else new_task_id(now)
     contract = contract_from_intent(task, intent)
-    emit(task, "task.created", {"contract": contract}, writer, path, spool=False, now=now)
+    payload = {"contract": contract}
+    owner = _owner(intent)
+    if owner:
+        payload["owner"] = owner                       # 歸屬（instances.owner_for_caller；2026-10-15）
+    emit(task, "task.created", payload, writer, path, spool=False, now=now)
     return task
 
 

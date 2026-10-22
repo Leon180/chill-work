@@ -188,6 +188,7 @@ ORCH_ENTRY_ENABLED = os.environ.get("PANEL_ORCH_ENTRY", "1") != "0"
 
 _cache = {"at": 0.0, "data": None}
 _lock = threading.Lock()
+_snap_flight = threading.Lock()      # state() 的 single-flight；與 _lock 分開，算的時候不擋快取讀寫
 CACHE_TTL = 3.0          # `claude agents --json` 要 1–3 秒，別讓輪詢疊起來
 
 
@@ -717,6 +718,31 @@ def _remove_session(body):
                                _orchestrator_ids(), job, signals, still_listed)
 
 
+def _own_risk_reader(agents, reader):
+    """`reader(worktree)`，但別的實例（與歸不到實例）的 worktree 直接回 None（＝未知）。
+
+    `claude agents --all` 是全機的；實例過濾（split_groups）在 _snap 很後面才做，
+    先前每個實例的面板都替全機每個 done／closed session 排一次 `git status`
+    （2026-10-23 實測：app 實例的一次請求掃了 56 個不屬於它的 worktree）。
+    那些列最後會被 split_groups 丟掉或只剩 id／name，risk 用不到；列本身照建，
+    hidden／missing／unattributed 的數字不變。同一個 worktree 若也有本實例的 session 用，照讀。
+    """
+    rows = [a for a in (agents or []) if a.get("id")]
+    mine, _unknown, _err = panel_instance.split_rows(rows)
+    mine_ids = {str(a["id"]) for a in mine}
+
+    def worktree_of(agent):
+        return (inbox._job(str(agent["id"])) or {}).get("worktreePath") or ""
+
+    own = {worktree_of(a) for a in rows if str(a["id"]) in mine_ids}
+    foreign = {worktree_of(a) for a in rows if str(a["id"]) not in mine_ids} - own - {""}
+
+    def read(worktree):
+        return None if worktree in foreign else reader(worktree)
+
+    return read
+
+
 def _snap():
     """組出整張板子。**每一欄都要說得出來源**，說不出來的就不要放。"""
     closed = inbox.closed()
@@ -724,6 +750,7 @@ def _snap():
     # Every board section needs the same `claude agents --all` data.  Taking it once
     # bounds `/api/state` to one short CLI wait; worker pets poll this endpoint too.
     agents = inbox._agents_all()
+    risk_reader = _own_risk_reader(agents, inbox._at_risk_background)
 
     for r in (inbox.working(agents) or []):
         if r["id"] in closed:
@@ -734,7 +761,7 @@ def _snap():
                      "says": _says(r["id"]),
                      "note": "", "stale_h": None, "risk": None})
 
-    for r in (inbox.collect(agents, risk_reader=inbox._at_risk_background) or []):
+    for r in (inbox.collect(agents, risk_reader=risk_reader) or []):
         if r["id"] in closed:
             continue
         gate = "permission" in (r.get("waiting_for") or "").lower()
@@ -752,7 +779,7 @@ def _snap():
                               "要核可（進去那支答，或用手機）") if gate else "有問題要問",
                      "stale_h": r["stale_h"], "risk": r.get("risk")})
 
-    for r in (inbox.stopped(agents, risk_reader=inbox._at_risk_background) or []):
+    for r in (inbox.stopped(agents, risk_reader=risk_reader) or []):
         if r["id"] in closed:
             continue
         # registry 說 stopped。它是不是其實正被 --wake 喚起中，由下面的 _liveness() 判定。
@@ -764,7 +791,7 @@ def _snap():
 
     # The single snapshot above is also shared by settled rows and liveness checks.
     agent_rows = agents or []
-    delivered, archive, hidden, missing = _settled(closed, agent_rows, inbox._at_risk_background)
+    delivered, archive, hidden, missing = _settled(closed, agent_rows, risk_reader)
     rows += delivered + archive
     rows, liveness_error = _liveness(rows, agent_rows)
 
@@ -900,14 +927,27 @@ def open_items_view():
     return {**view, **({"replies_error": rerr} if rerr else {})}
 
 
-def state():
+def _fresh():
     with _lock:
         if _cache["data"] and time.time() - _cache["at"] < CACHE_TTL:
             return _cache["data"]
-    data = _snap()
-    with _lock:
-        _cache.update(at=time.time(), data=data)
-    return data
+    return None
+
+
+def state():
+    """single-flight：快取未命中時只讓一個請求跑 _snap()，其餘等它算完直接用結果。
+    否則 _snap 超過 CACHE_TTL 時輪詢會疊加，每個請求各自再算一次。"""
+    hit = _fresh()
+    if hit is not None:
+        return hit
+    with _snap_flight:
+        hit = _fresh()          # 排隊期間前一個請求可能已經算好
+        if hit is not None:
+            return hit
+        data = _snap()
+        with _lock:
+            _cache.update(at=time.time(), data=data)
+        return data
 
 
 def attach(sid):

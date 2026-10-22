@@ -1565,10 +1565,15 @@ PanelRelease.init({token: TOKEN, onDone: () => PanelOpenItems.reload()});   // �
 // ?view=<focus|list|decisions|open> 可以直接指定檢視（書籤、桌面寵物的深連結、以及只測舞台的瀏覽器測試）。
 // 放進 rAF：setView 會碰到下面才宣告的 let（statusStripPreference），同步呼叫會 TDZ。
 requestAnimationFrame(() => {
-  const want = new URLSearchParams(location.search).get('view');
+  const params = new URLSearchParams(location.search);
+  const want = params.get('view');
   // 報告已併進決策收件匣（Leon 2026-10-14）：舊的 ?view=mail 書籤導到決策，&mail=<id> 直接打開那份報告。
   if (want === 'mail') { setView('decisions'); PanelDecisions.selectMail(new URLSearchParams(location.search).get('mail')); }
-  else if (['focus', 'list', 'decisions', 'open'].includes(want)) setView(want);
+  else if (['focus', 'list', 'decisions', 'open'].includes(want)) {
+    setView(want);
+    const decision = params.get('decision');
+    if (want === 'decisions' && /^[0-9a-f]{12}$/.test(decision || '')) PanelDecisions.select(decision);
+  }
   else if (!readDeepLink()) setView('open');
 });
 document.getElementById('rterm-toggle').onclick = () => setRightOpen(document.body.dataset.rterm === 'closed');

@@ -4,35 +4,75 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chill Pets</title>
-<!-- 桌面寵物（PROPOSAL-desktop-pets-v2）：給 macOS 殼的透明覆蓋視窗載入；在一般瀏覽器開也看得到（方便測）。
-     背景必須透明：殼的 WKWebView 不畫底色，這頁的空白處就是桌面。 -->
+<!-- Transparent WebView hosted by the macOS floating panel. Only the fleet rail and bubble are hit areas. -->
 <style>
-  :root{--danger:#d93a3a;--warn:#e08a1e;--warn-soft:#f3d27a;--line:#c9c9c9;--ink:#222;--tag-bg:rgba(255,255,255,.92)}
-  @media (prefers-color-scheme: dark){:root{--ink:#eee;--tag-bg:rgba(30,30,30,.9);--line:#666}}
-  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font:12px -apple-system,system-ui,sans-serif}
-  #pets{position:fixed;inset:0}
-  .pet{position:absolute;width:84px;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
-  .pet-art{width:72px;height:72px;margin:0 auto;border-radius:50%;box-shadow:0 0 0 3px var(--ring);background:rgba(255,255,255,.6)}
-  .pet-art svg{width:100%;height:100%}
-  .pet-tag{margin-top:4px;padding:1px 6px;border-radius:8px;background:var(--tag-bg);color:var(--ink);
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:11px}
-  .pet.dragging{cursor:grabbing;opacity:.85}
-  .pet.bob .pet-art{animation:pet-bob 2.4s ease-in-out infinite}
-  .pet.sweat .pet-art{animation:pet-shake 1.2s ease-in-out infinite}
-  .pet.alarm .pet-art{animation:pet-pulse .9s ease-in-out infinite}
-  @keyframes pet-bob{50%{transform:translateY(-4px)}}
-  @keyframes pet-shake{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
-  @keyframes pet-pulse{50%{box-shadow:0 0 0 7px var(--ring)}}
-  @media (prefers-reduced-motion: reduce){.pet .pet-art{animation:none!important}}
+  :root{--ink:#252920;--muted:#687064;--line:#d8ded3;--paper:rgba(255,255,255,.97);--soft:#f1f4eb;--green:#71934a;--amber:#c28d2d;--red:#c7574d;--blue:#7192a8}
+  @media(prefers-color-scheme:dark){:root{--ink:#f2f4ee;--muted:#b4bbae;--line:#4c5548;--paper:rgba(35,40,34,.97);--soft:#30382d}}
+  *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;background:transparent;overflow:hidden;font:12px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC",sans-serif;color:var(--ink)}
+  button,select{font:inherit;color:inherit}button:focus-visible,select:focus-visible{outline:2px solid #9bbe56;outline-offset:2px}
+  #pets{position:fixed;z-index:2147483000;isolation:isolate;inset:0;pointer-events:none}
+  .fleet-shell{position:fixed;z-index:0;left:0;top:0;width:100vw;height:100vh;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;pointer-events:none}
+  .fleet-shell.dragging{opacity:.9;box-shadow:0 12px 32px rgba(22,30,19,.32)}
+  .fleet-controls{position:fixed;z-index:1200;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;min-height:27px;margin:0;padding:5px 7px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:0 4px 16px rgba(22,30,19,.2);backdrop-filter:blur(14px);color:var(--muted);font-size:10px;pointer-events:auto}
+  #fleet-summary{margin-right:auto;white-space:nowrap;font-weight:650;color:var(--ink)}
+  .drag-handle{padding:2px 5px;border-radius:5px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+  .drag-handle:active{cursor:grabbing}
+  .fleet-controls button,.cadence-label select{height:25px;padding:2px 7px;border:1px solid var(--line);border-radius:7px;background:var(--paper);cursor:pointer;font-size:10px;white-space:nowrap}
+  .fleet-controls button[aria-pressed="true"]{background:var(--soft);border-color:var(--green)}
+  .cadence-label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.cadence-label select{padding-right:3px}
+  .pets-list{position:fixed;inset:0;display:block;max-width:none;overflow:hidden;pointer-events:none;padding:0}
+  .pet{position:fixed;z-index:1001;width:78px;height:92px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;padding:3px;border:1px solid transparent;border-radius:14px;background:transparent;cursor:pointer;user-select:none;-webkit-user-select:none;pointer-events:auto;transition:left 1s cubic-bezier(.2,.72,.2,1),top 1s cubic-bezier(.2,.72,.2,1),transform .18s}
+  .pet.position-restored{transition:none!important}
+  .pet.role-pet{z-index:1100;width:116px;height:110px;padding:19px 4px 4px;border:1px solid rgba(105,122,93,.46);border-radius:18px;background:rgba(248,250,244,.68);backdrop-filter:blur(8px);box-shadow:0 5px 16px rgba(22,30,19,.16)}
+  .pet.role-orchestrator{border-color:#7793bd;background:rgba(235,242,252,.76)}.pet.role-decision-inbox{border-color:#d0a34c;background:rgba(255,247,225,.78)}
+  .role-mark{position:absolute;top:4px;left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:9px;background:#526b91;color:white;font-size:9px;font-weight:750;white-space:nowrap;letter-spacing:.02em}
+  .role-decision-inbox .role-mark{background:#94701e}.role-pet .pet-tag{max-width:108px;font-size:10px}.role-pet .pet-state{font-size:9px}
+  .pet:hover{background:var(--soft)}.pet[aria-pressed="true"]{background:var(--soft);border-color:var(--green)}
+  .pet.dragging{z-index:2147483500!important;cursor:grabbing!important;transition:none!important;filter:drop-shadow(0 9px 10px rgba(22,30,19,.28))}
+  .pet.position-restored{transition:none!important}
+  .pet-art{width:58px;height:59px;display:grid;place-items:center;border-radius:20px;background:transparent;box-shadow:none;overflow:hidden;filter:drop-shadow(0 3px 3px rgba(22,30,19,.24))}
+  .pet-art svg{display:block;width:100%;height:100%;object-fit:contain}.pet-art img{display:block;max-width:100%;max-height:100%}
+  .pet-tag{max-width:72px;padding:1px 5px;border-radius:7px;background:var(--paper);box-shadow:0 2px 8px rgba(22,30,19,.14);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px;font-weight:650}
+  .pet-state{display:flex;align-items:center;gap:3px;padding:1px 5px;border-radius:7px;background:var(--paper);color:var(--muted);white-space:nowrap;font-size:8px;box-shadow:0 2px 8px rgba(22,30,19,.14)}
+  .pet-state i{width:6px;height:6px;border-radius:50%;background:var(--green)}.pet[data-state="waiting"] .pet-state i{background:var(--amber)}.pet[data-state="blocked"] .pet-state i{background:var(--red)}.pet[data-state="delivered"] .pet-state i{background:#80a546}.pet[data-state="stopped"] .pet-state i,.pet[data-state="unknown"] .pet-state i{background:#92998e}
+  .pet-art.walk{animation:pet-bob 2.5s ease-in-out infinite}.pet-art.perk{animation:pet-perk 1.8s ease-in-out infinite}.pet-art.sleepy{animation:pet-breathe 4s ease-in-out infinite}.pet-art.present{animation:pet-present 3s ease-in-out infinite}
+  @keyframes pet-bob{50%{transform:translateY(-3px)}}@keyframes pet-perk{40%{transform:translateY(-3px) rotate(-3deg)}70%{transform:translateY(0) rotate(0)}}@keyframes pet-breathe{50%{transform:scale(.97)}}@keyframes pet-present{20%{transform:translateY(-3px) rotate(-2deg)}45%{transform:translateY(0)}}
+  #bubble{position:fixed;z-index:2147483647!important;isolation:isolate;left:10px;top:0;width:min(310px,calc(100vw - 20px));pointer-events:auto}
+  #pet-chat{position:fixed;z-index:2147483646!important;isolation:isolate;left:10px;top:0;width:min(330px,calc(100vw - 20px));padding:11px;border:1px solid var(--line);border-radius:14px;background:var(--paper);box-shadow:0 9px 28px rgba(22,30,19,.26);backdrop-filter:blur(18px) saturate(1.2);pointer-events:auto}
+  #pet-chat[hidden]{display:none}.pet-chat-head{display:flex;align-items:center;gap:8px}.pet-chat-avatar{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:var(--soft);font-size:19px}.pet-chat-title{min-width:0;flex:1}.pet-chat-title strong,.pet-chat-title small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pet-chat-title strong{font-size:11px}.pet-chat-title small{color:var(--muted);font-size:9px}.pet-chat-close{width:25px;height:25px;border:1px solid var(--line);border-radius:7px;background:var(--paper);cursor:pointer}.pet-chat-context{margin:8px 0;padding:7px 8px;border-radius:8px;background:var(--soft);color:var(--muted);font-size:10px;line-height:1.4}.pet-chat-form{display:flex;align-items:flex-end;gap:5px}.pet-chat-form textarea{min-width:0;min-height:36px;max-height:100px;flex:1;resize:vertical;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit;font-size:11px}.pet-chat-form button,.pet-chat-open{min-height:31px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--soft);cursor:pointer;font-size:10px}.pet-chat-form button[type=submit]{border-color:var(--green);background:var(--green);color:white}.pet-chat-form button:disabled{opacity:.55;cursor:wait}.pet-chat-feedback{min-height:14px;margin-top:4px;color:var(--muted);font-size:9px}.pet-chat-open{margin-top:7px}
+  #bubble[hidden]{display:none}.bubble{--bubble-bg:rgba(255,255,255,.76);position:relative;padding:10px 12px;border:1px solid rgba(120,132,112,.48);border-radius:13px;background:var(--bubble-bg);box-shadow:0 7px 22px rgba(22,30,19,.18);color:var(--ink);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25)}
+  .bubble:after{content:"";position:absolute;left:var(--tail-x,50%);width:0;height:0;filter:drop-shadow(0 2px 1px rgba(22,30,19,.12))}
+  .bubble.tail-down:after{bottom:-11px;left:var(--tail-x,50%);transform:translateX(-50%);border-top:12px solid var(--bubble-bg);border-left:9px solid transparent;border-right:9px solid transparent}
+  .bubble.tail-up:after{top:-11px;left:var(--tail-x,50%);transform:translateX(-50%);border-bottom:12px solid var(--bubble-bg);border-left:9px solid transparent;border-right:9px solid transparent}
+  .bubble.tail-left:after{left:-11px;top:var(--tail-y,50%);transform:translateY(-50%);border-right:12px solid var(--bubble-bg);border-top:9px solid transparent;border-bottom:9px solid transparent}
+  .bubble.tail-right:after{right:-11px;top:var(--tail-y,50%);transform:translateY(-50%);border-left:12px solid var(--bubble-bg);border-top:9px solid transparent;border-bottom:9px solid transparent}
+  .bubble.thought{--bubble-bg:rgba(255,255,255,.68);border-style:dashed;border-radius:17px}.bubble-head{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px}.bubble-head strong{color:var(--ink)}.bubble-text{margin-top:5px;font-size:12px;font-weight:550}.bubble-foot{margin-top:4px;color:var(--muted);font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media(prefers-color-scheme:dark){.bubble{--bubble-bg:rgba(35,40,34,.78);border-color:rgba(190,202,180,.32)}.bubble.thought{--bubble-bg:rgba(35,40,34,.68)}}
+  .bubble-actions{display:flex;gap:5px;margin-top:8px}.bubble-actions button{min-height:26px;padding:3px 7px;border:1px solid var(--line);border-radius:7px;background:var(--paper);cursor:pointer;font-size:10px}.bubble-actions button:hover{background:var(--soft)}
+  .bubble.needs-human{border-color:var(--amber);box-shadow:0 8px 28px rgba(22,30,19,.3)}.bubble.needs-human .bubble-text{max-height:min(34vh,260px);overflow:auto;white-space:pre-wrap}.bubble-error{margin:6px 0;color:var(--red);font-weight:650}.decision-options{flex-wrap:wrap;max-height:22vh;overflow:auto}
+  .quiet-empty{color:var(--muted)}.quiet-empty small{display:block;margin-top:4px}
+  #missing-summary{position:fixed;z-index:1199;right:8px;bottom:8px;max-width:50vw;padding:4px 7px;border-radius:6px;background:var(--paper);color:var(--muted);font-size:9px;pointer-events:none}
+  @media(prefers-reduced-motion:reduce){.pet-art{animation:none!important;scroll-behavior:auto!important}}
+  @media(max-width:500px){.fleet-controls{left:5px;bottom:5px;flex-wrap:wrap;gap:3px;padding:4px}#fleet-summary{max-width:28vw;overflow:hidden;text-overflow:ellipsis}.fleet-controls button,.cadence-label select{padding:2px 5px;font-size:9px}.drag-handle{display:none}.pet{width:65px;height:78px}.pet-art{width:45px;height:46px}.pet.role-pet{width:94px;height:100px}.role-pet .pet-tag{max-width:88px}}
 </style>
 </head>
 <body>
-<div id="pets" aria-label="未結案的寵物"></div>
+<div id="pets" aria-label="Worker 桌寵狀態列">
+  <section class="fleet-shell" id="fleet-shell" aria-label="所有 worker 桌寵">
+    <div class="fleet-controls" id="fleet-controls"><span id="fleet-summary" role="status">載入 worker…</span></div>
+    <div class="pets-list" id="pets-list" role="list" aria-label="所有目前追蹤中的 worker"></div>
+  </section>
+  <div id="bubble" aria-live="polite"></div>
+  <section id="pet-chat" aria-label="桌寵對話" hidden></section>
+  <div id="missing-summary" hidden></div>
+</div>
 <script src="/js/escape.js"></script>
 <script src="/js/actions.js"></script>
 <script src="/js/actors-vector.js"></script>
 <script src="/js/appearance.js"></script>
-<!-- 不加內嵌 script：CSP 之後要拿掉 script-src 'unsafe-inline'（panel.py 的 _csp），所以由 data-autostart 啟動 -->
+<script src="/js/props-vector.js"></script>
+<script src="/js/world.js"></script>
+<script src="/js/stage.js"></script>
 <script src="/js/pets.js" data-autostart="1"></script>
 </body>
 </html>

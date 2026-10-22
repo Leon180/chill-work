@@ -34,6 +34,26 @@
   .tp-compact{border:1px solid var(--line-soft);border-radius:4px;padding:8px;margin:6px 0;font-size:12px}
   .tp-compact .tp-line{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
   .tp-more{font-size:12px;color:var(--warn);margin:6px 0}
+  .tp-tree{display:grid;gap:5px;margin:8px 0}
+  .tp-node,.tp-leaf{border-left:2px solid var(--line-soft);padding:4px 0 4px 9px}
+  .tp-node>summary,.tp-leaf-head{display:flex;align-items:center;gap:7px;min-height:28px;cursor:pointer;list-style:none}
+  .tp-node>summary::-webkit-details-marker{display:none}
+  .tp-node>summary:before{content:'›';display:inline-block;width:12px;color:var(--subtle);font-size:16px;transition:transform .12s}
+  .tp-node[open]>summary:before{transform:rotate(90deg)}
+  .tp-task-id{flex:0 0 auto;color:var(--subtle);font-size:10px}
+  .tp-task-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:600}
+  .tp-task-status{flex:0 0 auto;margin-left:auto;color:var(--subtle);font-size:10px}
+  .tp-task-state{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:2px 0 6px 19px;color:var(--subtle);font-size:10px}
+  .tp-task-stages{display:flex;gap:5px;flex-wrap:wrap;margin:5px 0 6px 19px}
+  .tp-task-stages span{padding:2px 5px;border-radius:5px;background:var(--surface);font-size:10px}
+  .tp-task-prs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px 19px;font-size:11px}
+  .tp-children{display:grid;gap:3px;margin:5px 0 2px 12px;padding-left:9px;border-left:1px solid var(--line-soft)}
+  .tp-tree .tp-node .tp-node,.tp-tree .tp-node .tp-leaf{border-left:0;padding-left:0}
+  .tp-hierarchy-note,.tp-unlinked{margin:6px 0;padding:7px 9px;border-radius:6px;background:var(--surface);color:var(--subtle);font-size:11px}
+  .tp-worker-pets{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 6px 19px}
+  .tp-worker-pet{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 3px;border-radius:9px;background:var(--surface);color:var(--ink);font-size:10px;vertical-align:middle}
+  .tp-worker-pet svg{width:20px;height:19px}
+  .tp-unlinked-row{display:flex;align-items:center;gap:5px;margin:4px 0}
   .tp-table tr.tp-hl td{background:var(--warn-soft)}`;
 
   function injectStyle(){
@@ -95,16 +115,73 @@
       .map(k => '<p class="trk-note bad">' + esc(names[k] || k) + '：' + esc(d.sources[k].error) + '</p>').join('');
   }
 
+  function parentId(t){
+    const p = t && (t.parent_id || t.parentId || t.parent);
+    return String(p && typeof p === 'object' ? p.id || '' : p || '');
+  }
+  function workerPet(id){
+    const sid = String(id || ''), cat = ((window.__last && window.__last.cats) || []).find(k => k && String(k.id) === sid);
+    let art = '';
+    try{
+      const actor = typeof actorForTask === 'function' ? actorForTask({id:sid}) : null;
+      if (cat && window.Appearance && actor) art = Appearance.drawActor(actor, Actions.actionForSession(cat), sid).html;
+    }catch(e){ /* missing optional world/actor: keep a labeled pet marker */ }
+    const label = cat ? (cat.name || sid) : ('Worker ' + sid.slice(0,8));
+    return '<span class="tp-worker-pet" title="' + esc(label) + '">' + (art || '🐾') + '<span>' + esc(label) + '</span></span>';
+  }
+  function stageSummary(t){
+    return STAGES.map(s => '<span title="' + esc(s[1]) + '：' + esc(STATE_TEXT[((t.stages || {})[s[0]] || {}).state] || '判定不出') + '">' + esc(s[1]) + ' ' + badge((t.stages || {})[s[0]]) + '</span>').join('');
+  }
+  function nodeHead(t){
+    return '<span class="tp-task-id">CU-' + esc(t.id) + '</span>'
+      + '<span class="tp-task-name" title="' + esc(t.name) + '">' + esc(t.name || '（無標題）') + '</span>'
+      + '<span class="tp-task-status">' + esc(t.status || '狀態未知') + '</span>';
+  }
+  function nodeBody(t){
+    const cats = Array.isArray(t.cats) ? t.cats : [];
+    return '<div class="tp-task-state"><button type="button" class="trk-linkbtn" data-trk-task-filter="' + esc(t.id) + '">看動態</button>'
+      + (cats.length ? '<span>Worker</span><span class="tp-worker-pets">' + cats.map(workerPet).join('') + '</span>' : '<span>尚無已確認的 worker 關聯</span>')
+      + '</div><div class="tp-task-stages">' + stageSummary(t) + '</div>'
+      + '<div class="tp-task-prs">' + ((t.prs || []).length ? t.prs.map(prLink).join('') : '<span class="trk-meta">還沒發 PR</span>') + '</div>';
+  }
+  function renderNode(t, children, depth, visited){
+    if (visited.has(String(t.id))) return '';
+    visited.add(String(t.id));
+    const kids = children[String(t.id)] || [];
+    if (!kids.length) return '<div class="tp-leaf" data-tp-ticket="' + esc(t.id) + '"><div class="tp-leaf-head">' + nodeHead(t) + '</div>' + nodeBody(t) + '</div>';
+    return '<details class="tp-node" data-tp-ticket="' + esc(t.id) + '"' + (depth === 0 ? ' open' : '') + '><summary>' + nodeHead(t)
+      + '<span class="tp-task-status">' + kids.length + ' 子任務</span></summary>' + nodeBody(t)
+      + '<div class="tp-children">' + kids.map(k => renderNode(k, children, depth + 1, visited)).join('') + '</div></details>';
+  }
   function rows(d){
-    const list = (d.tickets || []).filter(t => !ONLY_NOT_PROD || ((t.stages || {}).prod || {}).state !== 'done');
-    if (!list.length) return '<div class="trk-empty">' + ((d.tickets || []).length ? '全部都已上 prod。' : '還沒有資料（第一輪跑完才有）。') + '</div>';
-    return '<div class="tp-scroll"><table class="tp-table"><thead><tr><th>單</th><th>PR</th>'
-      + STAGES.map(s => '<th>' + s[1] + '</th>').join('') + '</tr></thead><tbody>'
-      + list.map(t => '<tr data-tp-ticket="' + esc(t.id) + '"><td>' + ticketLink(t) + '<span class="tp-name" title="' + esc(t.name) + '">' + esc(t.name) + '</span>'
-        + '<span class="trk-meta">' + esc(t.status) + '</span> <button type="button" class="trk-linkbtn" data-trk-task-filter="' + esc(t.id) + '">看動態</button></td><td><div class="tp-prs">'
-        + ((t.prs || []).length ? t.prs.map(prLink).join('') : '<span class="trk-meta">還沒發 PR</span>') + '</div></td>'
-        + STAGES.map(s => '<td class="tp-stage" data-tp-stage="' + s[0] + '">' + badge((t.stages || {})[s[0]]) + '</td>').join('') + '</tr>').join('')
-      + '</tbody></table></div>';
+    const all = d.tickets || [], list = all.filter(t => !ONLY_NOT_PROD || ((t.stages || {}).prod || {}).state !== 'done');
+    if (!list.length) return '<div class="trk-empty">' + (all.length ? '全部都已上 prod。' : '還沒有資料（第一輪跑完才有）。') + '</div>';
+    const byId = new Map(list.map(t => [String(t.id), t])), children = Object.create(null), roots = [];
+    list.forEach(t => { children[String(t.id)] = []; });
+    list.forEach(t => {
+      const pid = parentId(t), parent = byId.get(pid);
+      if (parent && pid !== String(t.id)) children[pid].push(t);
+      else roots.push(t);
+    });
+    /* A parent can expose child IDs even if a child row omits its own parent field. */
+    list.forEach(t => (Array.isArray(t.subtask_ids) ? t.subtask_ids : []).forEach(id => {
+      const child = byId.get(String(id));
+      if (child && child !== t && !parentId(child) && !children[String(t.id)].includes(child)) {
+        children[String(t.id)].push(child);
+        const at = roots.indexOf(child); if (at >= 0) roots.splice(at, 1);
+      }
+    }));
+    const visited = new Set(), tree = roots.map(t => renderNode(t, children, 0, visited)).join('');
+    const cycles = list.filter(t => !visited.has(String(t.id))).map(t => renderNode(t, children, 0, visited)).join('');
+    const hasTree = list.some(t => parentId(t) || (Array.isArray(t.subtask_ids) && t.subtask_ids.length));
+    const linked = new Set(all.flatMap(t => Array.isArray(t.cats) ? t.cats.map(String) : []));
+    const unlinked = ((window.__last && window.__last.cats) || []).filter(c => c && c.group !== 'closed' && !linked.has(String(c.id)));
+    const missingParents = list.filter(t => parentId(t) && !byId.has(parentId(t))).length;
+    const hint = !hasTree ? '<p class="tp-hierarchy-note">目前資料尚未提供父／子任務關係，以下各單先獨立列出；不推測任務階層。</p>'
+      : missingParents ? '<p class="tp-hierarchy-note">有 ' + missingParents + ' 張單的父任務不在目前載入／篩選範圍，先以獨立節點呈現。</p>' : '';
+    const unlinkedHtml = unlinked.length ? '<details class="tp-unlinked"><summary>尚未連到任務的 worker（' + unlinked.length + '）</summary><div class="tp-unlinked-row">'
+      + unlinked.map(c => workerPet(c.id)).join('') + '</div></details>' : '';
+    return hint + '<div class="tp-tree" aria-label="ClickUp 任務樹">' + tree + cycles + '</div>' + unlinkedHtml;
   }
 
   /* 動態清單的「任務進度」分頁內容 */

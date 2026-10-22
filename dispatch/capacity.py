@@ -15,6 +15,7 @@ QUEUE = os.path.expanduser("~/.claude/dispatch-queue")
 
 # 閒置中的 worker 只吃記憶體不吃 CPU，不算在上限內
 _BUSY = {"working", "busy"}
+_UNSET = object()
 
 # orchestrator 不計入：orchestrator 自己也是一支 background session（v2 由 bg 起），
 # 在 `claude agents` 眼裡跟 worker 一模一樣，於是佔掉一個 worker 名額。R-2 本來就說
@@ -66,10 +67,10 @@ def _agent_rows():
     return data if isinstance(data, list) else data.get("agents") or data.get("sessions") or []
 
 
-def _active_workers(rows=None):
+def _active_workers(rows=_UNSET):
     """數正在跑的 background worker。只信 CLI，不讀 ~/.claude/jobs/*/state.json
     （實測兩者矛盾：CLI 說 blocked、檔案說 working）。"""
-    rows = _agent_rows() if rows is None else rows
+    rows = _agent_rows() if rows is _UNSET else rows
     if rows is None:
         return None, []      # 數不到就不要假裝知道
     # 人工標記結案的不算佔用。
@@ -98,7 +99,7 @@ def _active_workers(rows=None):
     return busy, excluded
 
 
-def _awaiting_human(instance=None, specs=None):
+def _awaiting_human(instance=None, specs=None, agents=_UNSET):
     """等人回答的 session 數 —— 也就是**評審頻寬**的占用量。
 
     這一項與上面的 CPU 上限是兩個不同的瓶頸，而且實務上是這個先滿：
@@ -113,7 +114,7 @@ def _awaiting_human(instance=None, specs=None):
     """
     try:
         import inbox
-        rows = inbox.collect()
+        rows = inbox.collect() if agents is _UNSET else inbox.collect(agents, risk_reader=lambda _path: None)
         if rows is None:
             return None
         closed_ids = inbox.closed()
@@ -188,7 +189,7 @@ def awaiting_ci():
                   if rec.get("status") == auto_verify.AWAITING_CI and jid not in _closed_ids())
 
 
-def _instance_view(instance, busy, quar):
+def _instance_view(instance, busy, quar, agents=_UNSET):
     """實例配額要看的那一份：自己實例的 busy ∪ quarantined。instance=None 回空。"""
     if instance is None:
         return {}
@@ -205,7 +206,7 @@ def _instance_view(instance, busy, quar):
         "instance_quota": instances.quota(instance, specs),
         "instance_busy": own_busy,
         "instance_occupied": None if busy is None else len({w["id"] for w in own_busy} | {q["id"] for q in own_quar}),
-        "instance_awaiting_human": _awaiting_human(instance, specs),
+        "instance_awaiting_human": _awaiting_human(instance, specs, agents),
         "instance_max_awaiting_human": instances.get(instance, specs).get("max_awaiting_human"),
     }
 
@@ -234,10 +235,10 @@ def _hw_gate():
     return {"admit": ok, "reason": why, "metrics": metrics}
 
 
-def snapshot(instance=None):
+def snapshot(instance=None, agents=_UNSET):
     cores = os.cpu_count() or 1
     load1 = os.getloadavg()[0]
-    rows = _agent_rows()
+    rows = _agent_rows() if agents is _UNSET else agents
     busy, excluded = _active_workers(rows)
     # orchestrator 不計入（見 _orchestrator_ids）；剔除的要看得見，所以另開一欄
     orch = _orchestrator_ids()
@@ -247,7 +248,7 @@ def snapshot(instance=None):
     quar = [q for q in quarantined(rows) if q["id"] not in orch]
     occupied = None if busy is None else len({w["id"] for w in busy} | {q["id"] for q in quar})
     return {
-        "awaiting_human": _awaiting_human(),
+        "awaiting_human": _awaiting_human(agents=rows),
         "load1": round(load1, 2),
         "cores": cores,
         "load_ratio": round(load1 / cores, 2),
@@ -260,7 +261,7 @@ def snapshot(instance=None):
         "occupied_count": occupied,           # busy ∪ quarantined，入場管制看這個
         "budget": budget_ok()[1],
         "hw": _hw_gate(),                     # 硬體閘門：swap／memory pressure
-        **_instance_view(instance, busy, quar),  # 多實例：自己實例的佔用與配額
+        **_instance_view(instance, busy, quar, rows),  # 多實例：自己實例的佔用與配額
     }
 
 
@@ -335,7 +336,7 @@ def _instance_gate(snap):
             f"　※配額疊加在全機上限之上；其他實例的 worker 不算在這裡")
 
 
-def admit(snap=None, instance=None):
+def admit(snap=None, instance=None, agents=_UNSET):
     """回 (可不可以派, 原因, snapshot)。
 
     **只擋 worker 派發，不擋 orchestrator。** orchestrator 是決策者，
@@ -343,7 +344,7 @@ def admit(snap=None, instance=None):
 
     instance=None 與 2026-10-03 以前完全相同；給了實例名才多一道實例配額。
     """
-    snap = snap or snapshot(instance)
+    snap = snap or snapshot(instance, agents)
     gate = _instance_gate(snap)
     if gate:
         return False, gate, snap

@@ -184,7 +184,7 @@ class SnapTest(_Base):
         self.assertEqual([c["id"] for c in out["cats"]], ["aaaaaaa1"])
         self.assertEqual(sum(out["groups"]["counts"].values()), 1)
         self.assertEqual(out["instance"], {"name": "personal", "filtering": True, "error": ""})
-        admit.assert_called_with(instance="personal")
+        admit.assert_called_with(instance="personal", agents=[])
 
     def test_work_board_keeps_work_untagged_goes_to_unattributed(self):
         """2026-10-15 起：沒標記的不再畫在 work 的主清單（personal 早期的 worker 就是這樣混進來的），另列 unattributed。"""

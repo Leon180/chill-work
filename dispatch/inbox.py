@@ -22,10 +22,18 @@ import os
 import re
 import subprocess
 import sys
+import threading
+import time
 
 import config
 
 JOBS = os.path.expanduser("~/.claude/jobs")
+AGENTS_TIMEOUT_S = 5
+_UNSET = object()
+_RISK_CACHE_TTL_S = 30
+_risk_lock = threading.Lock()
+_risk_cache = {}
+_risk_pending = set()
 
 
 def _sh(*args, timeout=15):
@@ -37,7 +45,7 @@ def _sh(*args, timeout=15):
 
 def _agents():
     """只信 CLI。數不到就回 None，不要假裝知道。"""
-    raw = _sh("claude", "agents", "--json", "--all", timeout=30)
+    raw = _sh("claude", "agents", "--json", "--all", timeout=AGENTS_TIMEOUT_S)
     try:
         data = json.loads(raw)
     except ValueError:
@@ -76,6 +84,39 @@ def _at_risk(worktree):
     # 而高估的方向是「叫人去備份其實已經備份過的東西」。
     ahead = _sh("/usr/bin/git", "-C", worktree, "log", "--oneline", "HEAD", "--not", "--remotes")
     return len(dirty.splitlines()), len(ahead.splitlines())
+
+
+def _at_risk_background(worktree):
+    """Return the last risk result immediately and refresh it off the request path.
+
+    A stuck filesystem or Git lock must not hold `/api/state`, because that endpoint drives
+    the main board and the desktop worker pets.  `None` means the risk scan is still pending
+    or unavailable; callers already render that as unknown.
+    """
+    if not worktree or not os.path.isdir(worktree):
+        return None
+    key = os.path.realpath(worktree)
+    now = time.time()
+    with _risk_lock:
+        hit = _risk_cache.get(key)
+        value = hit[1] if hit else None
+        if hit and now - hit[0] < _RISK_CACHE_TTL_S:
+            return value
+        if key in _risk_pending:
+            return value
+        _risk_pending.add(key)
+
+    def refresh():
+        try:
+            value = _at_risk(key)
+            with _risk_lock:
+                _risk_cache[key] = (time.time(), value)
+        finally:
+            with _risk_lock:
+                _risk_pending.discard(key)
+
+    threading.Thread(target=refresh, daemon=True, name="panel-risk-scan").start()
+    return value
 
 
 ERR = re.compile(r"API Error|Connection lost|went to sleep|unavailable|Try again|timed out", re.I)
@@ -157,8 +198,14 @@ def no_live_process(row, live=None):
     return str(row.get("id") or "")[:8] not in live
 
 
-def collect():
-    rows = _agents()
+def collect(agents=_UNSET, risk_reader=_at_risk):
+    """Blocked worker rows.  A caller with one fresh agent snapshot can pass it in.
+
+    The panel builds working, waiting, stopped, and settled sections together.  Reusing
+    that one snapshot prevents four serial `claude agents` invocations from freezing the
+    UI when the CLI is slow or unavailable.
+    """
+    rows = _agents() if agents is _UNSET else agents
     if rows is None:
         return None
     out = []
@@ -173,7 +220,7 @@ def collect():
             "needs": (job.get("needs") or "").strip(),
             "stale_h": _stale_hours(job.get("updatedAt")),
             "tokens": job.get("tokens") or 0,
-            "risk": _at_risk(job.get("worktreePath") or ""),
+            "risk": risk_reader(job.get("worktreePath") or ""),
             # `waitingFor` 是唯一分得出「權限提示」與「提問」的欄位（2026-09-05 實測）。
             # 差別很實際：提問可以在 agent view 按 Space 用 peek panel 打字回；
             # **權限提示 peek 接不了**，只能 Enter 進去那支答，或用手機
@@ -210,7 +257,7 @@ def _last_event(jid):
     return None if age is None else age * 3600
 
 
-def working():
+def working(agents=_UNSET):
     """正在跑的 session 與它們的進度訊號。
 
     ⚠️ **`fan` 裡的 todo 不是進度分母。** 2026-09-05 實測：全機 63 個 todo 項，
@@ -220,7 +267,7 @@ def working():
     真正客觀的訊號只有兩個：**token 增量**（單調遞增，騙不了）與 **timeline 心跳**。
     `detail` 是自報，參考用——今天已經證明過自報會錯（`state:done` 但零產出）。
     """
-    rows = _agents()
+    rows = _agents() if agents is _UNSET else agents
     if rows is None:
         return None
     out = []
@@ -244,7 +291,7 @@ def working():
     return out
 
 
-def stopped():
+def stopped(agents=_UNSET, risk_reader=_at_risk):
     """被 `--wake` 停下的 session。**它們在任何預設檢視裡都看不到。**
 
     2026-09-07 踩到：`--wake` 用 `claude stop` 換取「可以帶脈絡送訊息進去」，
@@ -264,7 +311,7 @@ def stopped():
     這一段仍然要留——`--wake` 之後到 `attach` 之前，它在 agent view 就是看不到，
     而那段時間可能很長（目前最久的一支 62 小時）。
     """
-    rows = _agents_all()
+    rows = _agents_all() if agents is _UNSET else agents
     if rows is None:
         return None
     out = []
@@ -279,7 +326,7 @@ def stopped():
             "tokens": job.get("tokens") or 0,
             "detail": (job.get("detail") or "").strip(),
             "stale_h": _stale_hours(job.get("updatedAt")),
-            "risk": _at_risk(job.get("worktreePath") or ""),
+            "risk": risk_reader(job.get("worktreePath") or ""),
         })
     out.sort(key=lambda r: (r["stale_h"] or 0))
     return out
@@ -287,7 +334,7 @@ def stopped():
 
 def _agents_all():
     """含已停止／已完成的完整清單。`_agents()` 只給 active，看不到 stopped。"""
-    raw = _sh("claude", "agents", "--json", "--all", timeout=30)
+    raw = _sh("claude", "agents", "--json", "--all", timeout=AGENTS_TIMEOUT_S)
     try:
         data = json.loads(raw)
     except ValueError:

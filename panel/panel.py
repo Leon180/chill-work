@@ -535,7 +535,7 @@ def _is_loopback(addr):
         return False
 
 
-def _settled_row(jid, agent, job):
+def _settled_row(jid, agent, job, risk_reader=inbox._at_risk):
     """交件與結案兩群共用的一列。兩邊的來源都不是 `inbox.<桶>()`——那三個桶
     只認 working / blocked / stopped，`done` 與「已結案」在它們之外，所以這裡
     直接從 `claude agents --json --all` 那一份加上 job state 自己組。"""
@@ -545,11 +545,11 @@ def _settled_row(jid, agent, job):
         "tokens": job.get("tokens") or 0,
         "detail": (job.get("detail") or "").strip(),
         "stale_h": inbox._stale_hours(job.get("updatedAt")),
-        "risk": inbox._at_risk(job.get("worktreePath") or ""),
+        "risk": risk_reader(job.get("worktreePath") or ""),
     }
 
 
-def _settled(closed, agents):
+def _settled(closed, agents, risk_reader=inbox._at_risk):
     """把 `done` 與「已結案」這兩群組出來。回 (交件待看, 已結案, 被窗擋掉的, 查無此貓的)。
 
     分界只有一條、而且是**人做的決定**：在 `inbox.closed()` 帳本裡的就是已結案，
@@ -573,7 +573,7 @@ def _settled(closed, agents):
             # 畫不出來，但**數得出來**，所以往上報而不是靜靜跳過。
             missing.append(jid)
             continue
-        row = _settled_row(jid, agent, inbox._job(jid) or {})
+        row = _settled_row(jid, agent, inbox._job(jid) or {}, risk_reader)
         row.update(pose="archive", group=GROUP_CLOSED, says=[],
                    closed_at=(rec or {}).get("at") or "",
                    closed_reason=(rec or {}).get("reason") or "",
@@ -584,7 +584,7 @@ def _settled(closed, agents):
         jid = str(agent.get("id") or "")
         if str(agent.get("state")) != "done" or jid in (closed or {}):
             continue
-        row = _settled_row(jid, agent, inbox._job(jid) or {})
+        row = _settled_row(jid, agent, inbox._job(jid) or {}, risk_reader)
         age = row["stale_h"]
         if age is None or age > DELIVERED_WINDOW_H:
             hidden.append({"id": jid, "name": row["name"], "stale_h": age})
@@ -721,8 +721,11 @@ def _snap():
     """組出整張板子。**每一欄都要說得出來源**，說不出來的就不要放。"""
     closed = inbox.closed()
     rows = []
+    # Every board section needs the same `claude agents --all` data.  Taking it once
+    # bounds `/api/state` to one short CLI wait; worker pets poll this endpoint too.
+    agents = inbox._agents_all()
 
-    for r in (inbox.working() or []):
+    for r in (inbox.working(agents) or []):
         if r["id"] in closed:
             continue
         rows.append({"id": r["id"], "name": r["name"], "pose": "typing",
@@ -731,7 +734,7 @@ def _snap():
                      "says": _says(r["id"]),
                      "note": "", "stale_h": None, "risk": None})
 
-    for r in (inbox.collect() or []):
+    for r in (inbox.collect(agents, risk_reader=inbox._at_risk_background) or []):
         if r["id"] in closed:
             continue
         gate = "permission" in (r.get("waiting_for") or "").lower()
@@ -749,7 +752,7 @@ def _snap():
                               "要核可（進去那支答，或用手機）") if gate else "有問題要問",
                      "stale_h": r["stale_h"], "risk": r.get("risk")})
 
-    for r in (inbox.stopped() or []):
+    for r in (inbox.stopped(agents, risk_reader=inbox._at_risk_background) or []):
         if r["id"] in closed:
             continue
         # registry 說 stopped。它是不是其實正被 --wake 喚起中，由下面的 _liveness() 判定。
@@ -759,12 +762,11 @@ def _snap():
                      "note": "被 --wake 停下；desktop agent view 看不到，手機仍看得到",
                      "stale_h": r["stale_h"], "risk": r.get("risk")})
 
-    # `--all` 這一份只打一次，交件與已結案兩群、以及下面的活體訊號共用。
-    # 三個桶各自也會打 `claude agents`，那是它們自己的事，這裡不多打第二次。
-    agents = inbox._agents_all() or []
-    delivered, archive, hidden, missing = _settled(closed, agents)
+    # The single snapshot above is also shared by settled rows and liveness checks.
+    agent_rows = agents or []
+    delivered, archive, hidden, missing = _settled(closed, agent_rows, inbox._at_risk_background)
     rows += delivered + archive
-    rows, liveness_error = _liveness(rows, agents)
+    rows, liveness_error = _liveness(rows, agent_rows)
 
     # 近 48 小時失敗過的，頭上加 X。來源是 timeline.jsonl——
     # state.json 的失敗一旦自我恢復就被覆蓋，看不到。
@@ -790,7 +792,7 @@ def _snap():
 
     _mark_dispatcher(rows)
 
-    ok, reason, snap = _admit()
+    ok, reason, snap = _admit(agents)
     counts = {g: 0 for g in GROUPS}
     for r in rows:
         counts[r["group"]] = counts.get(r["group"], 0) + 1
@@ -850,13 +852,13 @@ def _capacity_view(ok, reason, snap):
             **layers}
 
 
-def _admit():
+def _admit(agents=None):
     """容量閘門。實例面板問自己實例的配額；dispatch 還沒套多實例 patch（admit 不收 instance）時退回舊呼叫。"""
     current = panel_instance.name()
     if current is None:
         return capacity.admit()
     try:
-        return capacity.admit(instance=current)
+        return capacity.admit(instance=current, agents=agents)
     except TypeError:
         return capacity.admit()
 

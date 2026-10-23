@@ -6,7 +6,7 @@
 每一列 {area, instance, item, status, detail}：
   ok        符合
   drift     不符，而且在這一期範圍內 → exit 1
-  deferred  已知、刻意留到下一期（引擎切換 B3、8787 切換 B5、marketplace）→ 列出，不算失敗
+  deferred  已知、刻意留到下一期（marketplace；work 實例沒寫 panel_port 時的 8787 面板）→ 列出，不算失敗
 
 期望值一律是「裝在 release 上時」該有的樣子（current-<實例>/panel、current/orchestrator），不管這支從哪裡跑。
 根目錄 CHILL_HOME；plist 目錄 ORCH_PLIST_DIR；實例 ORCH_INSTANCES_FILE；launchctl 可換（CHILL_LAUNCHCTL）。
@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import plistlib
+import shlex
 import subprocess
 import sys
 
@@ -44,7 +45,7 @@ REQUIRED = {
     "orchestrator": ("state.prefix", "default_project"),
 }
 PLACEHOLDERS = ("example-org", "example-repo", "00000000", "example-server")
-DEFER_ENGINE = "引擎切換（CUTOVER-PLAN B3）"
+HWMON_LABEL = "com.leon.hwmon"
 DEFER_WORK_PANEL = "8787 切換（CUTOVER-PLAN B5）"
 
 
@@ -56,9 +57,28 @@ def _home():
     return os.path.expanduser("~")
 
 
+def _inside(path, root):
+    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def _in_release(path):
+    return _inside(os.path.realpath(path), os.path.realpath(rel_layout.releases_dir()))
+
+
+def _work_ports_set():
+    """orch-instances.json 的 work 有沒有明寫 panel_port（B5 之後才寫；沒寫＝8787 還是舊面板，先 deferred）。"""
+    try:
+        with open(rel_layout.instances_file(), encoding="utf-8") as handle:
+            rows = json.load(handle).get("instances") or []
+    except (OSError, ValueError, AttributeError):
+        return False
+    return any(isinstance(r, dict) and r.get("name") == "work" and r.get("panel_port") for r in rows)
+
+
 def expected_plists():
     """[{instance, kind, path, plist, defer}]：每個實例的面板（含 extra_panels）與 watchdog。"""
     chill = rel_layout.home()
+    work_ports = _work_ports_set()
     out = []
     for name in rel_layout.instance_names():
         spec = orch_instance._instances().get(name)
@@ -66,11 +86,11 @@ def expected_plists():
         panels = [(None, None)] + [(p["port"], p["label"]) for p in spec.get("extra_panels") or []]
         for port, label in panels:
             plist = orch_instance.panel_plist(spec, port=port, label=label, panel_dir=panel_dir)
-            defer = DEFER_WORK_PANEL if name == "work" and port is None else None
+            defer = DEFER_WORK_PANEL if name == "work" and port is None and not work_ports else None
             out.append({"instance": name, "kind": "panel", "plist": plist, "defer": defer})
         script = os.path.join(chill, "current", "orchestrator", "watchdog.sh")
         out.append({"instance": name, "kind": "watchdog", "plist": orch_instance.watchdog_plist(spec, script=script),
-                    "defer": DEFER_ENGINE})
+                    "defer": None})
     for want in out:
         want["path"] = os.path.join(orch_instance.plist_dir(), want["plist"]["Label"] + ".plist")
     return out
@@ -120,6 +140,30 @@ def check_plists():
         rows.append(_row("plist", label, status, detail, inst))
         loaded = _loaded(label)
         rows.append(_row("launchd", label, "ok" if loaded else "drift", "" if loaded else "沒有載入", inst))
+    return rows
+
+
+def _load_plist(path):
+    with open(path, "rb") as handle:
+        return plistlib.load(handle)
+
+
+def check_hwmon():
+    """hwmon 的 plist 不由 orch_instance 產生（install-hwmon.sh 的範本），只看它跑的 hwmon.py 是不是 release 裡那份。
+    state 與 log 留在 ~/orchestrator/state/hwmon（workspace），不比。"""
+    path = os.path.join(orch_instance.plist_dir(), HWMON_LABEL + ".plist")
+    try:
+        args = _load_plist(path).get("ProgramArguments") or []
+    except FileNotFoundError:
+        return [_row("plist", HWMON_LABEL, "drift", f"沒有 {path}")]
+    except (OSError, plistlib.InvalidFileException) as exc:
+        return [_row("plist", HWMON_LABEL, "drift", f"讀不了：{exc}")]
+    script = args[1] if len(args) > 1 else ""
+    ok = bool(script) and _in_release(script) and os.path.isfile(script)
+    rows = [_row("plist", HWMON_LABEL, "ok" if ok else "drift",
+                 "" if ok else f"ProgramArguments 跑的是 {script or '（空）'}，不在 {rel_layout.releases_dir()} 裡")]
+    loaded = _loaded(HWMON_LABEL)
+    rows.append(_row("launchd", HWMON_LABEL, "ok" if loaded else "drift", "" if loaded else "沒有載入"))
     return rows
 
 
@@ -193,20 +237,80 @@ def check_user_settings():
     return rows
 
 
-def check_engine_paths():
-    """~/.claude/skills/dispatch、~/orchestrator 還是 live 的實體目錄＝引擎還沒切到 release（B3）。"""
-    rows = []
-    for path in (os.path.join(_home(), ".claude", "skills", "dispatch"), os.path.join(_home(), "orchestrator")):
-        if not os.path.lexists(path):
+def _path_tokens(text):
+    """指令字串裡的絕對路徑（~ 與 $HOME 展開）。"""
+    try:
+        parts = shlex.split(text)
+    except ValueError:
+        parts = text.split()
+    home = _home()
+    tokens = (os.path.expanduser(p.replace("${HOME}", home).replace("$HOME", home)) for p in parts)
+    return [t for t in tokens if os.path.isabs(t)]
+
+
+def _engine_sources():
+    """[(出處, 路徑)]：LaunchAgents 的 ProgramArguments、使用者 settings 的 hook 指令、~/.claude/hooks 的 symlink 目標。"""
+    out = []
+    plists = orch_instance.plist_dir()
+    for name in sorted(os.listdir(plists)) if os.path.isdir(plists) else []:
+        if not name.endswith(".plist"):
             continue
-        in_release = os.path.realpath(path).startswith(os.path.realpath(rel_layout.home()) + os.sep)
-        rows.append(_row("engine", path.replace(_home(), "~"), "ok" if in_release else "deferred",
-                         "" if in_release else f"還是 live 的實體目錄（{DEFER_ENGINE}）"))
+        try:
+            args = _load_plist(os.path.join(plists, name)).get("ProgramArguments") or []
+        except (OSError, plistlib.InvalidFileException, ValueError):
+            continue
+        out += [(name, t) for arg in args if isinstance(arg, str) for t in _path_tokens(arg)]
+    try:
+        with open(os.path.join(_home(), ".claude", "settings.json"), encoding="utf-8") as handle:
+            settings = json.load(handle)
+    except (OSError, ValueError):
+        settings = {}
+    out += [("settings.json", t) for c in _hook_commands(settings) for t in _path_tokens(c)]
+    hooks = os.path.join(_home(), ".claude", "hooks")
+    for name in sorted(os.listdir(hooks)) if os.path.isdir(hooks) else []:
+        link = os.path.join(hooks, name)
+        if os.path.islink(link):
+            out.append((f"hooks/{name}", os.path.join(hooks, os.readlink(link))))
+    return out
+
+
+def _has_skills_dispatch(path):
+    parts = path.split(os.sep)
+    return any(a == "skills" and b == "dispatch" for a, b in zip(parts, parts[1:]))
+
+
+def _engine_ref(path):
+    """這個路徑是不是引用了「不在 release 裡」的引擎程式碼：~/orchestrator 底下，或非 release 的 skills/dispatch。"""
+    orch = os.path.join(_home(), "orchestrator")
+    real = os.path.realpath(path)
+    if _inside(os.path.normpath(path), orch) or _inside(real, os.path.realpath(orch)):
+        return "~/orchestrator"
+    if (_has_skills_dispatch(path) or _has_skills_dispatch(real)) and not _in_release(path):
+        return "非 release 的 skills/dispatch"
+    return None
+
+
+def check_engine_paths():
+    """B3 之後：~/.claude/skills/dispatch 指進 ~/.chill-work；~/orchestrator 只是 workspace（orch-work 的 cwd、hwmon 的 state），
+    不能再有任何常駐程序、hook 跑它底下的程式碼。"""
+    rows = []
+    dispatch = os.path.join(_home(), ".claude", "skills", "dispatch")
+    if not os.path.lexists(dispatch):
+        rows.append(_row("engine", "~/.claude/skills/dispatch", "drift", "不存在"))
+    else:
+        inside = _inside(os.path.realpath(dispatch), os.path.realpath(rel_layout.home()))
+        rows.append(_row("engine", "~/.claude/skills/dispatch", "ok" if inside else "drift",
+                         "" if inside else f"解析到 {os.path.realpath(dispatch)}，應指向 {rel_layout.home()}/current/dispatch"))
+    refs = [f"{where} → {path.replace(_home(), '~')}（{kind}）"
+            for where, path in _engine_sources() for kind in [_engine_ref(path)] if kind]
+    rows.append(_row("engine", "~/orchestrator", "drift" if refs else "ok",
+                     "；".join(refs[:6]) + (f"（還有 {len(refs) - 6} 處）" if len(refs) > 6 else "") if refs
+                     else "workspace（沒有程式碼引用它）"))
     return rows
 
 
 def check(instance=None):
-    rows = check_links() + check_plists() + check_private_config() + check_user_settings() + check_engine_paths()
+    rows = check_links() + check_plists() + check_hwmon() + check_private_config() + check_user_settings() + check_engine_paths()
     if instance:
         rows = [r for r in rows if r["instance"] in (instance, None)]
     return rows

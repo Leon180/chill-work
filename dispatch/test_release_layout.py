@@ -105,6 +105,44 @@ class Layout(unittest.TestCase):
         got = self.run_py(os.path.join(self.rel, "dispatch"), "print(config.state_path('board-events.jsonl'))")
         self.assertEqual(got, os.path.join(self.home, ".claude", "commeet-board-events.jsonl"))
 
+    def add_files(self, comp, *names):
+        _rw(self.rel)
+        for name in names:
+            shutil.copy(os.path.join(ROOT, comp, name), os.path.join(self.rel, comp, name))
+        _ro(self.rel)
+
+    def test_v1_lib_through_symlinked_engine_dir(self):
+        """~/orchestrator 換成指向 release 的連結、又沒設 v1.lib_dir 時，V1_LIB 要是 release 裡真的 dispatch，不是 ~/dispatch。"""
+        link = os.path.join(self.home, "orchestrator")
+        os.symlink(os.path.join(self.rel, "orchestrator"), link)
+        got = self.run_py(link, "print(config.V1_LIB)", {"ORCH_V1_LIB": ""})
+        self.assertEqual(got, os.path.join(self.rel, "dispatch"))
+
+    def test_handoff_read_from_private_dir(self):
+        """HANDOFF-static.md 不進 repo：release 裡要讀 shared/<component>/ 那份。"""
+        self.add_files("dispatch", "inbox.py")
+        self.add_files("orchestrator", "_run.py")
+        for comp in ("dispatch", "orchestrator"):
+            shared = os.path.join(self.chill, "shared", comp)
+            _rw(shared)
+            with open(os.path.join(shared, "HANDOFF-static.md"), "w", encoding="utf-8") as handle:
+                handle.write("{{BOARD}}\n")
+        got = self.run_py(os.path.join(self.rel, "dispatch"), "import inbox; print(inbox.static_handoff())")
+        self.assertEqual(got, os.path.join(self.chill, "shared", "dispatch", "HANDOFF-static.md"))
+        got = self.run_py(os.path.join(self.rel, "orchestrator"), "import _run; print(_run._handoff_path())")
+        self.assertEqual(got, os.path.join(self.chill, "shared", "orchestrator", "HANDOFF-static.md"))
+
+    def test_handoff_falls_back_to_code_dir(self):
+        """checkout（不在 release 裡）：跟以前一樣讀程式碼旁邊那份。"""
+        co = os.path.join(self.t, "checkout", "dispatch")
+        shutil.copytree(os.path.join(self.rel, "dispatch"), co)
+        _rw(co)
+        for name in ("config.example.json", "inbox.py"):
+            shutil.copy(os.path.join(ROOT, "dispatch", name), os.path.join(co, "config.json" if name.endswith(".json") else name))
+        with open(os.path.join(co, "HANDOFF-static.md"), "w", encoding="utf-8") as handle:
+            handle.write("x\n")
+        self.assertEqual(self.run_py(co, "import inbox; print(inbox.static_handoff())"), os.path.join(co, "HANDOFF-static.md"))
+
 
 class DenyTest(unittest.TestCase):
     """R5：worker 不准寫 ~/.chill-work（release 與 shared 設定）。兩份樣板都要有，dispatch.sh／orch.sh 的驗證也要求。"""

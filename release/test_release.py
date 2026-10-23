@@ -148,6 +148,17 @@ class Rehearsal(unittest.TestCase):
             handle.write("{}")
         self.assertEqual(rel_build.verify(v), [])                                      # 寫進 shared 不影響 MANIFEST
 
+    def test_linked_worker_settings_point_to_shared(self):
+        """舊 worker 的 respawnFlags 釘著 <引擎目錄>/worker-settings.json：release 裡要是指向 shared 那份的連結。"""
+        self.commit({"dispatch/dispatch.sh": "true\n", "orchestrator/orch.sh": "true\n"}, "two engines")
+        v = rel_build.build(self.repo, "HEAD", "0.5.1")
+        for comp in ("dispatch", "orchestrator"):
+            with self.subTest(comp=comp):
+                link = os.path.join(rel_layout.release_path(v), comp, "worker-settings.json")
+                self.assertTrue(os.path.islink(link))
+                self.assertEqual(os.readlink(link), os.path.join(self.home, "shared", comp, "worker-settings.json"))
+        self.assertEqual(rel_build.verify(v), [])
+
     def test_tampered_release_refused(self):
         v1 = rel_build.build(self.repo, "HEAD", "0.1.0")
         path = os.path.join(rel_layout.release_path(v1), "dispatch", "x.py")

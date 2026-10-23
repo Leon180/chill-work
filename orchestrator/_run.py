@@ -65,7 +65,12 @@ def _handoff_path():
     v1 的 `inbox.py` 裡 `STATIC_HANDOFF` 是用 `__file__` 算的，借用時它會指到
     **v1 的**那一份。不覆寫的話，`orch.sh --handoff` 會印出 v1 的交接文件，
     而那份沒有一個字提到 v2、也沒提到 memory namespace 是空的。
+    release 唯讀、HANDOFF 是私有檔：先找 config.private_dir()（shared/orchestrator），再找程式碼旁邊。
     """
+    for base in (config.private_dir(), HERE):
+        path = os.path.join(base, "HANDOFF-static.md")
+        if os.path.isfile(path):
+            return path
     return os.path.join(HERE, "HANDOFF-static.md")
 
 

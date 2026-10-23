@@ -1042,7 +1042,18 @@ if __name__ == "__main__":
     sys.exit(main())
 
 
-STATIC_HANDOFF = os.path.join(os.path.dirname(os.path.abspath(__file__)), "HANDOFF-static.md")
+def static_handoff():
+    """HANDOFF-static.md 是私有檔（.gitignore），唯讀的 release 裡沒有：先找 config.private_dir()，再找程式碼旁邊。"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for base in (config.private_dir(), here):
+        path = os.path.join(base, "HANDOFF-static.md")
+        if os.path.isfile(path):
+            return path
+    return os.path.join(here, "HANDOFF-static.md")
+
+
+# None＝用到時才找（import 時不碰 config，測試的替身 config 沒有 private_dir）；orchestrator/_run.py 會覆寫成 v2 那份。
+STATIC_HANDOFF = None
 
 
 def _pr_lines():
@@ -1168,7 +1179,7 @@ def handoff():
         lines.append("")
 
     try:
-        with open(STATIC_HANDOFF) as fh:
+        with open(STATIC_HANDOFF or static_handoff()) as fh:
             tpl = fh.read()
     except OSError:
         return "\n".join(lines) + "\n\n（找不到 HANDOFF-static.md，只輸出板子）"

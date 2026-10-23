@@ -60,6 +60,10 @@ def classify(changed, patterns=None):
 # Capistrano 的 linked_dirs：release 唯讀，但有些程式會寫「程式旁邊」的目錄。建置時把它們換成指向 shared 的連結，
 # 原本的寫入路徑（例：hwmon 的 ~/orchestrator/state/hwmon、chill-guards 狀態列讀的 state.json）照舊能用。
 LINKED_DIRS = ("orchestrator/state",)
+# 單檔版：worker-settings.json 是渲染到 shared 的產物（.gitignore），但舊 worker 的 respawnFlags 釘著
+# `--settings <引擎目錄>/worker-settings.json`。引擎目錄換成指向 release 的連結後，這條路徑要能解析到 shared。
+# 目標檔不預先建立：第一次渲染前連結是懸空的，渲染（config.render_worker_settings）寫的是 shared 那份。
+LINKED_FILES = ("dispatch/worker-settings.json", "orchestrator/worker-settings.json")
 
 
 def link_shared(tree, root):
@@ -71,6 +75,13 @@ def link_shared(tree, root):
         target = os.path.join(root, "shared", rel)
         os.makedirs(target, exist_ok=True)
         os.symlink(target, path)
+    for rel in LINKED_FILES:
+        path = os.path.join(tree, rel)
+        if not os.path.isdir(os.path.dirname(path)):
+            continue                                   # 這個元件不在這份 tree 裡（測試用的小 repo）
+        if os.path.lexists(path):
+            os.remove(path)
+        os.symlink(os.path.join(root, "shared", rel), path)
 
 
 def manifest(tree):

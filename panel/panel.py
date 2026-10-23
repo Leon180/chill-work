@@ -900,14 +900,40 @@ def open_items_view():
     return {**view, **({"replies_error": rerr} if rerr else {})}
 
 
+# 過期但不太舊的快取可以先回，背景補算一份（stale-while-revalidate）；`_cache["at"] = 0`
+# （寫入動作後的失效）不算「過期」，一律等新的。
+STALE_OK_S = 30.0
+_flight = {"event": None}      # 正在算的那一份；有就等它，不再開第二份
+
+
 def state():
-    with _lock:
-        if _cache["data"] and time.time() - _cache["at"] < CACHE_TTL:
-            return _cache["data"]
-    data = _snap()
-    with _lock:
-        _cache.update(at=time.time(), data=data)
-    return data
+    """單飛：同一時間只算一份 `_snap()`。以前每個過期後的請求（桌寵、主面板、/api/resources、
+    open-items 同時輪詢）各自重算，機器忙時 N 份疊起來互相拖慢。"""
+    while True:
+        with _lock:
+            age = time.time() - _cache["at"]
+            if _cache["data"] and age < CACHE_TTL:
+                return _cache["data"]
+            running = _flight["event"]
+            if running is None:
+                running = _flight["event"] = threading.Event()
+                leader = True
+            else:
+                leader = False
+                if _cache["data"] and _cache["at"] and age < STALE_OK_S:
+                    return _cache["data"]
+        if leader:
+            break
+        running.wait()
+    try:
+        data = _snap()
+        with _lock:
+            _cache.update(at=time.time(), data=data)
+        return data
+    finally:
+        with _lock:
+            _flight["event"] = None
+        running.set()
 
 
 def attach(sid):

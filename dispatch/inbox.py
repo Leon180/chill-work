@@ -15,6 +15,7 @@
 `pid 17048` → `claude bg-spare --bg-spare /tmp/cc-daemon-501/…`）。
 所以 `pid=None` 只能讀成「目前沒有 spare 掛在它上面」，**不能讀成「它死了」**。本工具不用 pid 判死。
 """
+import concurrent.futures
 import datetime
 import glob
 import json
@@ -34,6 +35,11 @@ _RISK_CACHE_TTL_S = 30
 _risk_lock = threading.Lock()
 _risk_cache = {}
 _risk_pending = set()
+# 背景掃描的並行上限。以前每個 worktree 各起一條 thread、各跑 2 個 git 子程序，
+# 板子 160+ 個 worktree 時快取一過期就同時湧出 ~330 個 git 行程（實測 2026-10-22），
+# 把 `/api/state` 與整台機器一起拖慢。
+RISK_WORKERS = 4
+_risk_pool = None
 
 
 def _sh(*args, timeout=15):
@@ -115,8 +121,17 @@ def _at_risk_background(worktree):
             with _risk_lock:
                 _risk_pending.discard(key)
 
-    threading.Thread(target=refresh, daemon=True, name="panel-risk-scan").start()
+    _risk_executor().submit(refresh)
     return value
+
+
+def _risk_executor():
+    global _risk_pool
+    with _risk_lock:
+        if _risk_pool is None:
+            _risk_pool = concurrent.futures.ThreadPoolExecutor(
+                max_workers=RISK_WORKERS, thread_name_prefix="panel-risk-scan")
+        return _risk_pool
 
 
 ERR = re.compile(r"API Error|Connection lost|went to sleep|unavailable|Try again|timed out", re.I)

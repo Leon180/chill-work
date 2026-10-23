@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.5.0](https://github.com/Leon180/chill-work/compare/v0.4.0...v0.5.0) (2026-10-23)
+
+
+### Features
+
+* **release:** converge check reports machine drift against the release layout ([d270947](https://github.com/Leon180/chill-work/commit/d27094709ee4435fc73ce1b16bd03f3f39baae1f))
+* **release:** converge check reports machine drift against the release layout ([79a627f](https://github.com/Leon180/chill-work/commit/79a627f3594da3405849d0592d6a4b3c8ec94b43))
+* **release:** switch any registered instance; scripts run from their own dir ([a23d839](https://github.com/Leon180/chill-work/commit/a23d839bccfff96bd35c45d2850bb762390cd586))
+* **release:** switch any registered instance; scripts run from their own dir ([2b7bc93](https://github.com/Leon180/chill-work/commit/2b7bc93dfa991c86f9ac0d48555a79e5d880ef10))
+
+
+### Bug Fixes
+
+* **config:** one source of defaults, matching live tuning ([4fb9f25](https://github.com/Leon180/chill-work/commit/4fb9f2551ac25878761d3c8dd56385759efeaa92))
+* **config:** one source of defaults, matching live tuning ([806c9b1](https://github.com/Leon180/chill-work/commit/806c9b1fb77b9118c47c5ffe9b02148b927516cd))
+* **panel:** bound worker-pets state refresh ([f3c053c](https://github.com/Leon180/chill-work/commit/f3c053c1cadf5a3066e986aa9b1000b97210e932))
+* **panel:** keep worker-pets state refresh responsive ([50f48f4](https://github.com/Leon180/chill-work/commit/50f48f424fb0f785a4d11e5f2e7c04ad3d377a9e))
+
+
+### Performance Improvements
+
+* **panel:** cut /api/state cost — transcript mtime index, bounded risk scans, single-flight state() ([3a31a21](https://github.com/Leon180/chill-work/commit/3a31a213504a5c084b181f7d4825540ef673b1f3))
+* **panel:** cut /api/state cost — transcript mtime index, bounded risk scans, single-flight state() ([7eb0570](https://github.com/Leon180/chill-work/commit/7eb0570d551c3b0792d713191953717bfb5a1007))
+
 ## [0.4.0](https://github.com/Leon180/chill-work/compare/v0.3.0...v0.4.0) (2026-10-22)
 
 

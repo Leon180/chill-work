@@ -45,12 +45,14 @@
     "prefix": "chill"
   },
   "capacity": {
+    "_comment": "= config.DEFAULTS（test_example_matches_defaults.py 擋分岔）。數值是 live 實測調過的：max_active_workers 4 見 ~/lab/experiments/2026-09-05-worker-capacity；load 上限 1.2 倍核心數。",
     "max_active_workers": 4,
     "max_awaiting_human": 8,
-    "load_ratio_ceiling": 2.0,
+    "load_ratio_ceiling": 1.2,
     "reserved_cores_for_orchestrator": 2,
     "worker_gomaxprocs": 2
   },
+  "deploy": { "approval_envs": ["stg", "prod"] },
   "append_points": { "files": [] },
   "hooks": { "watched_roots": ["~/example-repo"] },
   "regression": {}

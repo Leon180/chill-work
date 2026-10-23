@@ -278,9 +278,9 @@ def budget_ok():
     不會阻止 worker 把核心數佔滿。兩者要一起用。
     """
     cores = os.cpu_count() or 1
-    reserved = config.get("capacity.reserved_cores_for_orchestrator", 2)
-    per_worker = config.get("capacity.worker_gomaxprocs", 2)
-    max_active = config.get("capacity.max_active_workers", 3)
+    reserved = config.setting("capacity.reserved_cores_for_orchestrator")
+    per_worker = config.setting("capacity.worker_gomaxprocs")
+    max_active = config.setting("capacity.max_active_workers")
     used = max_active * per_worker
     available = cores - reserved
     return used <= available, (f"{max_active} worker × GOMAXPROCS {per_worker} = {used} 核，"
@@ -348,8 +348,8 @@ def admit(snap=None, instance=None, agents=_UNSET):
     gate = _instance_gate(snap)
     if gate:
         return False, gate, snap
-    max_active = config.get("capacity.max_active_workers", 3)
-    load_ceiling = config.get("capacity.load_ratio_ceiling", 1.2)
+    max_active = config.setting("capacity.max_active_workers")
+    load_ceiling = config.setting("capacity.load_ratio_ceiling")
 
     ok, detail = budget_ok()
     if not ok:
@@ -382,7 +382,7 @@ def admit(snap=None, instance=None, agents=_UNSET):
     # 而且現況（11 支）遠高於任何合理值，直接啟用等於當場凍結所有派工。
     # 先讓數字每次派工都出現在眼前，要不要變成硬閘門由他決定。
     awaiting = snap.get("awaiting_human")
-    max_awaiting = config.get("capacity.max_awaiting_human", 0)
+    max_awaiting = config.setting("capacity.max_awaiting_human")
     if "instance" in snap and "instance_awaiting_human" in snap:      # 有實例：只數自己的，上限可以各實例自訂
         awaiting = snap["instance_awaiting_human"]
         if snap.get("instance_max_awaiting_human") is not None:

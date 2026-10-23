@@ -839,8 +839,8 @@ class _SweepSources(panel_close_sweep.Sources):
 def _capacity_view(ok, reason, snap):
     """工作狀態只數本實例（Leon 2026-10-15）；系統負載分「整台電腦」與「目前 orchestrator」兩層（panel_load）。
     單實例的舊安裝（snapshot 沒有 instance 欄）：數字與以前相同。"""
-    max_awaiting = capacity.config.get("capacity.max_awaiting_human", 0)
-    max_active = capacity.config.get("capacity.max_active_workers", 3)
+    max_awaiting = capacity.config.setting("capacity.max_awaiting_human")
+    max_active = capacity.config.setting("capacity.max_active_workers")
     layers = panel_load.view(snap, panel_instance.name(), max_active, max_awaiting,
                              resolve=lambda sid: panel_instance._module().instance_of_strict(sid))
     inst = layers["instance"]

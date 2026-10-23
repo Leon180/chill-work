@@ -44,7 +44,7 @@ _APPROVAL_TITLE = re.compile(
 _APPROVE_WORDS = re.compile(r"^\s*(approved|approve|lgtm|yes|ok)\s*$", re.I | re.M)
 _DENY_WORDS = re.compile(r"^\s*(denied|deny|no|reject)\s*$", re.I | re.M)
 
-APPROVAL_ENVS = tuple(config.get("deploy.approval_envs", ("stg", "prod")))
+APPROVAL_ENVS = tuple(config.setting("deploy.approval_envs"))
 
 # ⚠️ **v1 相容 shim，v2 自己一行都不用它。**
 #

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0](https://github.com/Leon180/chill-work/compare/v0.5.0...v0.6.0) (2026-10-23)
+
+
+### Features
+
+* **dispatch:** permission-mode switch for workers, default auto ([0cd91a8](https://github.com/Leon180/chill-work/commit/0cd91a8bc9fce9da79140d7dc6e722fcef25ec93))
+* **dispatch:** permission-mode switch for workers, default auto ([30e8a02](https://github.com/Leon180/chill-work/commit/30e8a02ecd9eb8619bf337019a48025c8040d9fb))
+* **release:** selftest and converge cover the B3/B5 end state ([42c6a8d](https://github.com/Leon180/chill-work/commit/42c6a8dfa57f68f133b5e705360f8d9bc7ca4b20))
+* **release:** selftest and converge cover the B3/B5 end state ([db825e6](https://github.com/Leon180/chill-work/commit/db825e6c57e73032f3156f4f30c9febb618684ae))
+
+
+### Bug Fixes
+
+* **engine:** find private files when running from a read-only release ([3b7dde9](https://github.com/Leon180/chill-work/commit/3b7dde94895eedca6afad38c27cfba099fb86ec5))
+* **engine:** find private files when running from a read-only release ([70e383f](https://github.com/Leon180/chill-work/commit/70e383f608cf7af5ce29cfc61607aebd854824c6))
+* **orchestrator:** point engine tools at the release, add --review-common ([1fc1a03](https://github.com/Leon180/chill-work/commit/1fc1a03f0a1e62817ea9be5769dc14fc5b180399))
+* **orchestrator:** point engine tools at the release, add --review-common ([307e02b](https://github.com/Leon180/chill-work/commit/307e02b118a982aa8fd6d3c1ea2661ea898e8ef2))
+
 ## [0.5.0](https://github.com/Leon180/chill-work/compare/v0.4.0...v0.5.0) (2026-10-23)
 
 

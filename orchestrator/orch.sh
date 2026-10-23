@@ -154,6 +154,17 @@ import config; sys.path.insert(1, config.V1_LIB)
 import capacity; capacity.protect()" >/dev/null 2>&1
 }
 
+# review 任務共用的清單：派 review 時接在個別 prompt 後面。專案專屬段落在私有層（gitignore；release 唯讀，
+# 所以先找 config.private_dir()/prompts/，再找程式碼旁邊），存在就接在通用清單後面。
+_review_common() {
+  local base="$V2_DIR/prompts/review-common.md" priv
+  [ -f "$base" ] || { echo "找不到 $base" >&2; return 1; }
+  cat "$base"
+  priv="$(python3 -c "import sys;sys.path.insert(0,'$V2_DIR');import config;print(config.private_dir())" 2>/dev/null)/prompts/review-common.local.md"
+  [ -f "$priv" ] || priv="$V2_DIR/prompts/review-common.local.md"
+  if [ -f "$priv" ]; then printf '\n'; cat "$priv"; fi
+}
+
 case "${1:-}" in
   --doctor)   PY --doctor; exit 0 ;;
   --projects) shift; python3 "$V2_DIR/projects.py" "$@"; exit $? ;;
@@ -167,6 +178,7 @@ case "${1:-}" in
   --sync)     PY --sync; exit $? ;;
   --links)    PY --links; exit $? ;;
   --handoff)  PY --handoff; exit $? ;;
+  --review-common) _review_common; exit $? ;;
   --report)   PY --report "${2:?用法: --report <session-id>}"; exit $? ;;
   --verify)   PY --verify "${2:?用法: --verify <session-id>}"; exit $? ;;
   --close)    _require_active --close || exit 4; PY --close "${2:?用法: --close <id> [理由]}" "${3:-}"; _rc=$?; if [ "$_rc" = 0 ]; then python3 "$HOME/lab/orch-tools/eval/events.py" "${2}" close --actor orchestrator >/dev/null 2>&1 || true; fi; exit "$_rc" ;;

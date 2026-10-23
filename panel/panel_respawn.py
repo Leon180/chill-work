@@ -26,7 +26,14 @@ import signal
 import subprocess
 import threading
 
-ORCH_SH = os.path.expanduser(os.environ.get("PANEL_ORCH_SH") or "~/orchestrator/orch.sh")
+def _default_orch_sh():
+    """面板旁邊的 ../orchestrator/orch.sh（release 與 checkout 的佈局都是這樣；用邏輯路徑，經由 current-<實例> 進來就留在那個連結）。
+    舊佈局（面板單獨一個 repo）旁邊沒有 → 退回 ~/orchestrator/orch.sh。"""
+    sibling = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "orchestrator", "orch.sh")
+    return sibling if os.path.isfile(sibling) else os.path.expanduser("~/orchestrator/orch.sh")
+
+
+ORCH_SH = os.path.expanduser(os.environ.get("PANEL_ORCH_SH") or _default_orch_sh())
 # respawn.py 的驗證迴圈最多 60 秒，加上數次 `claude agents`（每次 1–3 秒）與
 # `claude respawn` 本身。240 秒是「一定出事了」的界線，不是預期時間。
 TIMEOUT_S = float(os.environ.get("PANEL_RESPAWN_TIMEOUT_S") or 240)

@@ -419,18 +419,24 @@ def _current_instance():
 
 
 def enqueue(slug, name, prompt, cwd=None, priority=0, reason="", add_dirs=None, intent=None,
-            instance=None):
+            instance=None, prompt_file=None):
     """priority 越小越先跑，預設 0。用它插隊，不要去改 queued_at——
     偽造時間戳會讓「什麼時候排進來的」這個事實跟著壞掉。
 
     add_dirs 是這筆派工的 capability boundary（--add-dir）。它必須跟著佇列走：
     派發當下滿載而排隊的 worker，如果 drain 時掉了 add_dirs，就會少掉寫入權限而
-    卡在權限提示——而 blocked 不算進 busy_count，從容量看它像是不存在。"""
+    卡在權限提示——而 blocked 不算進 busy_count，從容量看它像是不存在。
+
+    repo：只有呼叫端明示 cwd 時才寫。cwd 欄位沒給時會被補成預設 repo，於是「排隊時
+    帶了 --repo」與「沒帶」在舊佇列項裡長得一樣（2026-10-14 drain 開到預設 repo 的根因）。
+    drain 以 repo 欄位為準，沒有這欄＝修正前排進來的，拒派並列出。"""
     os.makedirs(QUEUE, exist_ok=True)
     path = os.path.join(QUEUE, f"{slug}.json")
     with open(path, "w") as handle:
         json.dump({"slug": slug, "name": name, "prompt": prompt,
                    "cwd": cwd or config.get("repo.root", ""),
+                   "repo": cwd or None,
+                   "prompt_file": prompt_file,
                    "add_dirs": list(add_dirs or []),
                    # K-2：派工意向（含 expect）跟著佇列走，drain 時照樣記進 intent 帳
                    "intent": dict(intent or {}),

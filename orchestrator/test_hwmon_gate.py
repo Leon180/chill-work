@@ -3,6 +3,7 @@
 
 capacity.py 只複製到暫存目錄、不改原檔；它 import 的 config 換成暫存目錄裡的 stub（全部回預設值）。
 """
+import ast
 import importlib
 import importlib.util
 import json
@@ -16,7 +17,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SOURCE = os.path.expanduser(os.environ.get("HWGATE_CAPACITY_SRC") or
                             os.path.join(HERE, os.pardir, "dispatch", "capacity.py"))
 
-STUB_CONFIG = "def get(path, default=None):\n    return default\n"
+
+
+def _real_defaults():
+    """dispatch/config.py 的 DEFAULTS（只解析、不執行）：替身的「預設值」要跟真的一模一樣。"""
+    path = os.path.join(os.path.dirname(SOURCE), "config.py")
+    with open(path, encoding="utf-8") as handle:
+        tree = ast.parse(handle.read())
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(getattr(t, "id", "") == "DEFAULTS" for t in node.targets):
+            return ast.literal_eval(node.value)
+    raise AssertionError(f"{path} 沒有 DEFAULTS")
+
+
+STUB_CONFIG = ("def get(path, default=None):\n    return default\n"
+               f"DEFAULTS = {_real_defaults()!r}\n"
+               "def setting(path):\n    return DEFAULTS[path]\n")
 
 
 def normal_snap(**over):

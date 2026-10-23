@@ -66,7 +66,7 @@ class Machine(unittest.TestCase):
             os.symlink(os.path.join("releases", RELEASE), os.path.join(self.chill, link))
         self.write_shared("dispatch", {"state": {"prefix": "commeet"}, "repo": {"slug": "o/r", "root": "~/r", "gh_account": "me"},
                                        "next_action": {"repo_owners": ["o"], "pr_author": "me"},
-                                       "panel": {"repo": "o/chill", "local_git_dir": "~/chill/.git"},
+                                       "panel": {"repo": "o/chill"},           # local_git_dir 不設＝沒有本機合併豁免（R2）
                                        "scope": {"me_clickup_id": "1"}})
         self.write_shared("orchestrator", {"state": {"prefix": "commeet"}, "default_project": "r", "projects": {"r": {}}})
         os.makedirs(self.plists)
@@ -225,6 +225,10 @@ class Machine(unittest.TestCase):
         details = " ".join(f["detail"] for f in self.drift() if f["area"] == "private-config")
         self.assertIn("example-org", details)
         self.assertIn("panel.repo", details)                           # 必填 key 也一起報
+
+    def test_unset_local_git_dir_is_not_drift(self):
+        """R2：豁免登記表維持空的是刻意的，converge 不能把它當成漏設。"""
+        self.assertFalse([f for f in self.drift() if f["area"] == "private-config"])
 
     def test_v1_lib_dir_in_release_config_is_drift(self):
         self.write_shared("orchestrator", {"state": {"prefix": "commeet"}, "default_project": "r",

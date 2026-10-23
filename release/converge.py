@@ -39,9 +39,11 @@ USER_SETTINGS_HOOKS = (
     "{home}/.claude/skills/dispatch/hooks/user_prompt.py",
 )
 # 私有設定的必填 key（REPORT-cutover-prereqs §3）。沒寫的話對應的規則會擋下或腳本拒跑。
+# panel.local_git_dir 不在裡面：沒設＝本機合併豁免登記表是空的（verify_rules._local_merge_repos），
+# 這是刻意的狀態（Leon 決策 R2，2026-10-24 再確認：chill-work 一律走 PR），不是漏設。
 REQUIRED = {
     "dispatch": ("state.prefix", "repo.slug", "repo.root", "repo.gh_account", "next_action.repo_owners",
-                 "next_action.pr_author", "panel.repo", "panel.local_git_dir", "scope.me_clickup_id"),
+                 "next_action.pr_author", "panel.repo", "scope.me_clickup_id"),
     "orchestrator": ("state.prefix", "default_project"),
 }
 PLACEHOLDERS = ("example-org", "example-repo", "00000000", "example-server")

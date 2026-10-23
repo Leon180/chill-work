@@ -110,5 +110,48 @@ class WorkerSettingsTemplate(unittest.TestCase):
         self.assertTrue(all("{home}/" in c for c in cmds), cmds)
 
 
+def _component_config(component):
+    import importlib.util
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    spec = importlib.util.spec_from_file_location(f"{component}_config_pm", os.path.join(root, component, "config.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class PermissionMode(unittest.TestCase):
+    """auto 權限模式開關（DESIGN-stage-dag §5.1 第 6 項）：兩份 config 同一個 key、同一組環境變數，預設 auto。"""
+    CLEAN = {"CHILL_PERMISSION_MODE": "", "DISPATCH_PERMISSION_MODE": ""}
+
+    def each(self, values=None, env=None):
+        for component in ("dispatch", "orchestrator"):
+            module = _component_config(component)
+            module._cache = values if values is not None else {}
+            with mock.patch.dict(os.environ, {**self.CLEAN, **(env or {})}):
+                yield component, module
+
+    def test_default_is_auto(self):
+        for component, module in self.each():
+            self.assertEqual(module.permission_mode(), "auto", component)
+
+    def test_config_then_env_override(self):
+        cfg = {"worker": {"permission_mode": "acceptEdits"}}
+        for component, module in self.each(cfg):
+            self.assertEqual(module.permission_mode(), "acceptEdits", component)
+        for component, module in self.each(cfg, {"DISPATCH_PERMISSION_MODE": "auto"}):
+            self.assertEqual(module.permission_mode(), "auto", component)          # 舊的環境變數仍有效
+        for component, module in self.each(cfg, {"CHILL_PERMISSION_MODE": "auto", "DISPATCH_PERMISSION_MODE": "acceptEdits"}):
+            self.assertEqual(module.permission_mode(), "auto", component)          # 新的優先
+
+    def test_rejects_other_modes(self):
+        for bad in ({"worker": {"permission_mode": "bypassPermissions"}}, {"worker": {"permission_mode": "plan"}}):
+            for component, module in self.each(bad):
+                with self.assertRaises(ValueError, msg=component):
+                    module.permission_mode()
+        for component, module in self.each(env={"CHILL_PERMISSION_MODE": "bypassPermissions"}):
+            with self.assertRaises(ValueError, msg=component):
+                module.permission_mode()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

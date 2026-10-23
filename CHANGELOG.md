@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/Leon180/chill-work/compare/v0.6.0...v0.6.1) (2026-10-23)
+
+
+### Bug Fixes
+
+* **release:** converge no longer requires panel.local_git_dir ([444b939](https://github.com/Leon180/chill-work/commit/444b9397c9824ef55ca049f38084b449d1650a0e))
+* **release:** converge R2 key optional; T6 waits one hwmon interval ([3680abe](https://github.com/Leon180/chill-work/commit/3680abe31d0ab1795b9ff22b35347343785be753))
+* **release:** T6 waits one hwmon sample interval, not a fixed 30s ([f134b50](https://github.com/Leon180/chill-work/commit/f134b500fcfe535ab55a053b7955a9c40ce84d5f))
+
 ## [0.6.0](https://github.com/Leon180/chill-work/compare/v0.5.0...v0.6.0) (2026-10-23)
 
 

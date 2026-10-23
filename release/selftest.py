@@ -12,7 +12,7 @@
   T4 郵件             每個實例 orch_mail.py list exit 0（唯讀）
   T5 面板             shared/release.json 的 selftest.ports（每個實例一個埠或一串埠）：20 秒內 /api/version 回這一版的 sha
   T6 hwmon            restart 清單有 com.*.hwmon 時，launchctl print 看得到 pid、plist 跑的 hwmon.py 在 releases/ 裡、
-                      state.json（hwmon 設定的 state_dir）30 秒內有更新
+                      state.json（hwmon 設定的 state_dir）在一個取樣週期（interval_s＋15 秒）內有更新
   T7 引擎連結         ~/.claude/hooks/*.sh 的 symlink、settings.json 裡 skills/dispatch/hooks/ 的 hook 都解析進 releases/；
                       orch.sh --doctor 沒有「不存在」
 """
@@ -200,6 +200,17 @@ def hwmon_state_file(rel=REL):
     return os.path.join(out.splitlines()[-1], "state.json")
 
 
+def hwmon_wait_s(rel=REL, margin=15):
+    """等多久才算 hwmon 沒在寫：一個取樣週期（hwmon 設定的 interval_s）加餘裕。
+    固定等 30 秒時，selftest 剛好在一次寫入後開始就一定等不到下一次（interval 60 秒），是假失敗（2026-10-24 B3 實測）。"""
+    code = "import hwmon; print(hwmon.load_config().get('interval_s', 60))"
+    rc, out = _run([PY, "-c", code], cwd=os.path.join(rel, "orchestrator"), env={"PYTHONDONTWRITEBYTECODE": "1"})
+    try:
+        return int(float(out.splitlines()[-1])) + margin if rc == 0 else 60 + margin
+    except (ValueError, IndexError):
+        return 60 + margin
+
+
 def _mtime(path):
     try:
         return os.path.getmtime(path)
@@ -221,7 +232,7 @@ def _hwmon_fresh(state, wait_s, started):
         time.sleep(1)
 
 
-def t6_hwmon(labels, rel=REL, chill=None, plists=None, state=None, wait_s=30, started=None):
+def t6_hwmon(labels, rel=REL, chill=None, plists=None, state=None, wait_s=None, started=None):
     labels = [l for l in labels if l.endswith(".hwmon")]
     if not labels:
         return None, "這個 target 不重啟 hwmon"
@@ -244,6 +255,7 @@ def t6_hwmon(labels, rel=REL, chill=None, plists=None, state=None, wait_s=30, st
         state = state or hwmon_state_file(rel)
     except ValueError as exc:
         return False, str(exc)
+    wait_s = hwmon_wait_s(rel) if wait_s is None else wait_s
     if not _hwmon_fresh(state, wait_s, STARTED if started is None else started):
         return False, f"{wait_s} 秒內 {state} 沒有更新（最後 {time.ctime(_mtime(state)) if _mtime(state) else '不存在'}）"
     return True, f"hwmon 在跑、跑的是 release 裡的 hwmon.py、{os.path.basename(state)} 有更新"

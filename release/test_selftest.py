@@ -174,6 +174,11 @@ class Hwmon(Base):
         ok, msg = self.t6(wait_s=3)
         self.assertTrue(ok, msg)
 
+    def test_default_wait_covers_one_sample_interval(self):
+        """固定 30 秒會漏掉 60 秒一次的寫入（B3 實測假失敗）：預設等 interval_s＋15。"""
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertEqual(selftest.hwmon_wait_s(repo), 75)
+
     def test_stale_state_fails(self):
         ok, msg = self.t6(wait_s=1)
         self.assertFalse(ok)

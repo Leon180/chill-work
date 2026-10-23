@@ -179,8 +179,10 @@ REPO = os.path.expanduser(get("repo.root", ""))
 APPEND_POINTS = frozenset(get("append_points.files", []))
 WATCHED_ROOTS = tuple(get("hooks.watched_roots", []))
 
+# 相鄰目錄用 realpath 推：經由 symlink 執行（例 ~/orchestrator → release/orchestrator）時，
+# abspath 會算成 symlink 旁邊不存在的 ~/dispatch，orch.sh 就拒絕派工。
 V1_LIB = os.path.expanduser(os.environ.get("ORCH_V1_LIB") or get("v1.lib_dir", "")) or \
-    os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "dispatch"))
+    os.path.normpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir, "dispatch"))
 
 
 def shared_path(key, default=""):

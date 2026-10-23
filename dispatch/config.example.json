@@ -52,6 +52,7 @@
     "reserved_cores_for_orchestrator": 2,
     "worker_gomaxprocs": 2
   },
+  "worker": { "_comment": "= config.DEFAULTS。worker 的 --permission-mode：auto 或 acceptEdits；env CHILL_PERMISSION_MODE 可覆寫。", "permission_mode": "auto" },
   "deploy": { "approval_envs": ["stg", "prod"] },
   "append_points": { "files": [] },
   "hooks": { "watched_roots": ["~/example-repo"] },

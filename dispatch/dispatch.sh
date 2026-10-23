@@ -134,6 +134,12 @@ _tasks_on() {
   [ -e "$HOME/.claude/dispatch-tasks.on" ] && echo 1 || echo 0
 }
 
+PERMISSION_MODE_PY='import config, sys
+try:
+    print(config.permission_mode())
+except ValueError as error:
+    sys.exit(str(error))'
+
 # LAUNCH_CWD 有值時（--wake 分岔後的改派）：在**既有** worktree 裡起，不帶 -w（-w 會另開新 worktree）。
 # 其餘旗標與一般派發完全相同——改派的意義就是讓它跟一般派發同一套 settings／權限模式。
 _launch() {   # slug name prompt_file [add_dir...]
@@ -142,8 +148,11 @@ _launch() {   # slug name prompt_file [add_dir...]
   for d in "$@"; do args+=(--add-dir "$d"); done
   if [ -n "${LAUNCH_CWD:-}" ]; then where="$LAUNCH_CWD"; wt=(); fi
   body="$(_compose_prompt "$prompt_file")" || return 1
+  # 權限模式開關（config.permission_mode：預設 auto，CHILL_PERMISSION_MODE 可覆寫）。值不合法就不派。
+  local mode
+  mode="$(python3 -c "$PERMISSION_MODE_PY")" || { echo "權限模式設定無效，拒絕派發。" >&2; return 1; }
   local out sid
-  out=$( ( cd "$where" && claude --bg --permission-mode acceptEdits --remote-control "$slug" \
+  out=$( ( cd "$where" && claude --bg --permission-mode "$mode" --remote-control "$slug" \
       --settings "$SETTINGS" ${args[@]+"${args[@]}"} \
       ${wt[@]+"${wt[@]}"} -n "$name" "$body" ) 2>&1 \
     | grep -E "backgrounded" | head -1 )

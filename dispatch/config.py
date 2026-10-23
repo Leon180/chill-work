@@ -66,12 +66,28 @@ DEFAULTS = {
     "capacity.reserved_cores_for_orchestrator": 2,
     "capacity.worker_gomaxprocs": 2,
     "deploy.approval_envs": ("stg", "prod"),
+    "worker.permission_mode": "auto",
 }
 
 
 def setting(path):
     """有登記預設值的設定：config 有寫用 config，沒寫用 DEFAULTS。沒登記的 key 直接 KeyError（用 get）。"""
     return get(path, DEFAULTS[path])
+
+
+# worker 的 --permission-mode（DESIGN-stage-dag §5.1 第 6 項：做成開關、預設 auto，Leon 2026-10-24）。
+# dispatch 與 orchestrator 兩份 config 同一個 key、同一組環境變數。auto 下 worker-settings 的 deny 規則照樣生效。
+PERMISSION_MODES = ("acceptEdits", "auto")
+
+
+def permission_mode():
+    """順序：env CHILL_PERMISSION_MODE → 舊的 DISPATCH_PERMISSION_MODE → config worker.permission_mode → DEFAULTS。
+    只接受 PERMISSION_MODES；其他值丟 ValueError，呼叫端（dispatch.sh／orch.sh）拒派。"""
+    mode = os.environ.get("CHILL_PERMISSION_MODE") or os.environ.get("DISPATCH_PERMISSION_MODE") \
+        or setting("worker.permission_mode")
+    if mode not in PERMISSION_MODES:
+        raise ValueError(f"permission_mode 只能是 {' 或 '.join(PERMISSION_MODES)}：{mode!r}")
+    return mode
 
 
 def state_path(name):

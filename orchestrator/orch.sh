@@ -110,13 +110,22 @@ _compose_prompt() {   # prompt_file -> stdout
   if [ -f "$LOCAL_CONTRACT" ]; then printf '\n\n'; cat "$LOCAL_CONTRACT"; fi
 }
 
+PERMISSION_MODE_PY='import config, sys
+try:
+    print(config.permission_mode())
+except ValueError as error:
+    sys.exit(str(error))'
+
 _launch() {   # cwd slug name prompt_file [add_dir...]
   local cwd="$1" slug="$2" name="$3" prompt_file="$4"; shift 4
   local args=() d body
   for d in "$@"; do args+=(--add-dir "$d"); done
   body="$(_compose_prompt "$prompt_file")" || return 1
+  # 權限模式開關：與 dispatch.sh 同一個 config key／環境變數（config.permission_mode）。值不合法就不派。
+  local mode
+  mode="$(env -C "$V2_DIR" python3 -c "$PERMISSION_MODE_PY")" || { echo "權限模式設定無效，拒絕派發。" >&2; return 1; }
   local out sid
-  out=$( env -C "$cwd" claude --bg --permission-mode acceptEdits --remote-control "$slug" \
+  out=$( env -C "$cwd" claude --bg --permission-mode "$mode" --remote-control "$slug" \
       --settings "$SETTINGS" ${args[@]+"${args[@]}"} \
       -w "$slug" -n "$name" "$body" 2>&1 \
     | grep -E "backgrounded" | head -1 )

@@ -50,9 +50,16 @@ class Machine(unittest.TestCase):
 
     # ── 一台完全收斂的機器 ──
     def converged(self):
-        os.makedirs(os.path.join(self.chill, "releases", RELEASE))
-        with open(os.path.join(self.chill, "releases", RELEASE, "BUILD.json"), "w") as handle:
+        rel = os.path.join(self.chill, "releases", RELEASE)
+        for sub in ("dispatch/hooks", "orchestrator"):
+            os.makedirs(os.path.join(rel, sub))
+        with open(os.path.join(rel, "BUILD.json"), "w") as handle:
             json.dump({"name": RELEASE}, handle)
+        for script in ("hwmon.py", "watchdog.sh"):
+            open(os.path.join(rel, "orchestrator", script), "w").close()
+        os.makedirs(os.path.join(self.home, ".claude", "skills"))
+        os.symlink(os.path.join(self.chill, "current", "dispatch"), os.path.join(self.home, ".claude", "skills", "dispatch"))
+        os.makedirs(os.path.join(self.home, "orchestrator", "state", "hwmon"))           # workspace：留著、但沒人跑它的程式碼
         self.write_instances([{"name": "work", "extra_panels": [{"port": 8799, "label": "com.leon.cat-panel.work-chill"}]},
                               {"name": "app", "root_cwd": self.home, "panel_port": 8802, "term_port": 8803}])
         for link in ("current", "current-work", "current-app"):
@@ -67,7 +74,8 @@ class Machine(unittest.TestCase):
         for want in converge.expected_plists():
             self.write_plist(want["path"], want["plist"])
             labels.append(want["plist"]["Label"])
-        os.environ["LOADED"] = " ".join(labels)
+        self.write_hwmon(os.path.join(self.chill, "current", "orchestrator", "hwmon.py"))
+        os.environ["LOADED"] = " ".join(labels + [converge.HWMON_LABEL])
         self.write_settings(converge.USER_SETTINGS_HOOKS)
 
     def write_instances(self, rows):
@@ -84,16 +92,30 @@ class Machine(unittest.TestCase):
         with open(path, "wb") as handle:
             plistlib.dump(data, handle)
 
-    def write_settings(self, hooks):
-        commands = [{"type": "command", "command": h.replace("{home}", self.home)} for h in hooks]
-        os.makedirs(os.path.join(self.home, ".claude"), exist_ok=True)
+    def write_hwmon(self, script):
+        self.write_plist(os.path.join(self.plists, converge.HWMON_LABEL + ".plist"),
+                         {"Label": converge.HWMON_LABEL, "ProgramArguments": ["/usr/bin/python3", script, "run"],
+                          "StandardOutPath": os.path.join(self.home, "orchestrator", "state", "hwmon", "hwmon.out.log")})
+
+    def write_settings(self, hooks, extra=()):
+        """~/.claude/hooks/*.sh 照 live 的形狀：symlink 到 ~/.claude/skills/dispatch/hooks/（B3 後解析進 release）。"""
+        paths = [h.replace("{home}", self.home) for h in hooks]
+        commands = [{"type": "command", "command": c} for c in paths + list(extra)]
+        os.makedirs(os.path.join(self.home, ".claude", "hooks"), exist_ok=True)
         with open(os.path.join(self.home, ".claude", "settings.json"), "w") as handle:
             json.dump({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": commands}]}}, handle)
-        for h in hooks:
-            path = h.replace("{home}", self.home)
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w") as handle:
+        user_hooks = os.path.join(self.home, ".claude", "hooks")
+        dispatch_hooks = os.path.join(self.home, ".claude", "skills", "dispatch", "hooks")
+        for path in paths:
+            real = os.path.join(dispatch_hooks, os.path.basename(path)) if os.path.dirname(path) == user_hooks else path
+            os.makedirs(os.path.dirname(real), exist_ok=True)
+            with open(real, "w") as handle:
                 handle.write("#!/bin/bash\n")
+            if real != path and not os.path.lexists(path):
+                os.symlink(real, path)
+
+    def engine_row(self, item):
+        return next(r for r in converge.check() if r["area"] == "engine" and r["item"] == item)
 
     def run_check(self):
         with mock.patch("sys.stdout", io.StringIO()):
@@ -127,13 +149,76 @@ class Machine(unittest.TestCase):
         os.environ["LOADED"] = os.environ["LOADED"].replace("com.leon.cat-panel.app", "")
         self.assertTrue(any("launchd" in f["area"] and f["item"] == "com.leon.cat-panel.app" for f in self.drift()))
 
-    def test_legacy_work_panel_is_deferred_not_drift(self):
+    def test_legacy_work_panel_without_ports_is_deferred_not_drift(self):
         legacy = {"Label": "com.leon.cat-panel.work", "ProgramArguments": ["/usr/bin/python3",
                   os.path.join(self.home, "cat-cafe-panel", "panel.py")]}
         self.write_plist(os.path.join(self.plists, "com.leon.cat-panel.work.plist"), legacy)
         rows = [f for f in converge.check() if f["item"] == "com.leon.cat-panel.work"]
         self.assertEqual([f["status"] for f in rows if f["area"] == "plist"], ["deferred"])
         self.assertNotIn("drift", {f["status"] for f in rows})                        # 有載入：launchd 那列是 ok
+
+    def test_legacy_work_panel_with_ports_set_is_drift(self):
+        self.write_instances([{"name": "work", "panel_port": 8787, "term_port": 8788,
+                               "extra_panels": [{"port": 8799, "label": "com.leon.cat-panel.work-chill"}]},
+                              {"name": "app", "root_cwd": self.home, "panel_port": 8802, "term_port": 8803}])
+        self.assertEqual(self.drift(), [])                                             # 期望值本來就是 release 的 8787
+        legacy = {"Label": "com.leon.cat-panel.work", "ProgramArguments": ["/usr/bin/python3",
+                  os.path.join(self.home, "cat-cafe-panel", "panel.py")]}
+        self.write_plist(os.path.join(self.plists, "com.leon.cat-panel.work.plist"), legacy)
+        self.assertIn("com.leon.cat-panel.work", [f["item"] for f in self.drift() if f["area"] == "plist"])
+
+    def test_watchdog_on_live_orchestrator_is_drift(self):
+        want = next(w for w in converge.expected_plists() if w["kind"] == "watchdog" and w["instance"] == "app")
+        live = {**want["plist"], "ProgramArguments": ["/bin/bash", os.path.join(self.home, "orchestrator", "watchdog.sh")]}
+        self.write_plist(want["path"], live)
+        items = [(f["area"], f["item"]) for f in self.drift()]
+        self.assertIn(("plist", want["plist"]["Label"]), items)
+        self.assertIn(("engine", "~/orchestrator"), items)
+
+    def test_hwmon_on_live_orchestrator_is_drift(self):
+        self.write_hwmon(os.path.join(self.home, "orchestrator", "hwmon.py"))
+        found = [f for f in self.drift() if f["item"] == converge.HWMON_LABEL]
+        self.assertTrue(found and "ProgramArguments" in found[0]["detail"], found)
+        self.assertIn("com.leon.hwmon.plist", self.engine_row("~/orchestrator")["detail"])
+
+    def test_missing_hwmon_plist_is_drift(self):
+        os.unlink(os.path.join(self.plists, converge.HWMON_LABEL + ".plist"))
+        self.assertIn(converge.HWMON_LABEL, [f["item"] for f in self.drift()])
+
+    def test_orchestrator_workspace_without_references_is_ok(self):
+        row = self.engine_row("~/orchestrator")
+        self.assertEqual(row["status"], "ok")
+        self.assertIn("workspace", row["detail"])
+
+    def test_live_skills_dispatch_directory_is_drift(self):
+        link = os.path.join(self.home, ".claude", "skills", "dispatch")
+        os.unlink(link)
+        shutil.copytree(os.path.join(self.chill, "releases", RELEASE, "dispatch"), link)
+        self.assertEqual(self.engine_row("~/.claude/skills/dispatch")["status"], "drift")
+        # ~/.claude/hooks/*.sh 的 symlink 與 settings 的 hook 現在都解析到 live 的 skills/dispatch
+        detail = self.engine_row("~/orchestrator")["detail"]
+        self.assertIn("hooks/block-cd.sh", detail)
+        self.assertIn("settings.json", detail)
+        self.assertIn("非 release 的 skills/dispatch", detail)
+
+    def test_settings_hook_running_orchestrator_code_is_drift(self):
+        self.write_settings(converge.USER_SETTINGS_HOOKS, extra=["python3 $HOME/orchestrator/askguard.py"])
+        row = self.engine_row("~/orchestrator")
+        self.assertEqual(row["status"], "drift")
+        self.assertIn("askguard.py", row["detail"])
+
+    def test_hook_symlink_into_other_skills_dispatch_is_drift(self):
+        other = os.path.join(self.home, "project", "x", ".claude", "skills", "dispatch", "hooks")
+        os.makedirs(other)
+        open(os.path.join(other, "extra.sh"), "w").close()
+        os.symlink(os.path.join(other, "extra.sh"), os.path.join(self.home, ".claude", "hooks", "extra.sh"))
+        self.assertIn("hooks/extra.sh", self.engine_row("~/orchestrator")["detail"])
+
+    def test_unrelated_launch_agent_running_orchestrator_code_is_drift(self):
+        self.write_plist(os.path.join(self.plists, "com.leon.tech-radar.plist"),
+                         {"Label": "com.leon.tech-radar",
+                          "ProgramArguments": ["/bin/bash", "-c", f"python3 {self.home}/orchestrator/radar.py --once"]})
+        self.assertIn("com.leon.tech-radar.plist", self.engine_row("~/orchestrator")["detail"])
 
     def test_placeholder_in_shared_config_is_drift(self):
         self.write_shared("dispatch", {"state": {"prefix": "commeet"}, "repo": {"slug": "example-org/example-repo"}})

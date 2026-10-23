@@ -23,7 +23,7 @@ _APPROVE_WORDS = re.compile(r"^\s*(approved|approve|lgtm|yes|ok)\s*$", re.I | re
 _DENY_WORDS = re.compile(r"^\s*(denied|deny|no|reject)\s*$", re.I | re.M)
 
 # 只有 stg / prod 需要人工核准；dev / test 不開核准 issue（實測 dev/test 各 0 張）
-APPROVAL_ENVS = tuple(config.get("deploy.approval_envs", ("stg", "prod")))
+APPROVAL_ENVS = tuple(config.setting("deploy.approval_envs"))
 
 
 def _gh(args):

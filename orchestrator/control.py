@@ -66,7 +66,7 @@ def _cooled_down(jid, rule, now=None):
     沒有冷卻的話，每次跑 --control 就投一則，worker 的 inbox 會被控制訊息淹掉，
     而那正好會**增加**它的負擔——一個把自己的問題變嚴重的控制器。
     """
-    minutes = config.get("control.steer.cooldown_minutes", 60)
+    minutes = config.setting("control.steer.cooldown_minutes")
     now = now or time.time()
     last = (_state().get(jid) or {}).get(rule)
     return last is None or (now - last) >= minutes * 60
@@ -84,7 +84,7 @@ def _mark_sent(jid, rule, now=None):
 
 def _rule_load(snap):
     """CPU 面：load 超過上限。對還在跑的 worker 說「先別開重活」。"""
-    ceiling = config.get("capacity.load_ratio_ceiling", 1.2)
+    ceiling = config.setting("capacity.load_ratio_ceiling")
     if snap.get("load_ratio") is None or snap["load_ratio"] < ceiling:
         return None
     targets = [w["id"] for w in (snap.get("busy_workers") or [])]
@@ -109,7 +109,7 @@ def _rule_awaiting(snap):
     這條的 target **不是** busy worker，是**卡住的那些**——瓶頸在人，
     對還在跑的 worker 喊話沒有用。對卡住的說「這個問題你能不能自己決定」才有用。
     """
-    limit = config.get("capacity.max_awaiting_human", 0)
+    limit = config.setting("capacity.max_awaiting_human")
     awaiting = snap.get("awaiting_human")
     if not limit or awaiting is None or awaiting < limit:
         return None
@@ -164,13 +164,13 @@ def evaluate(snap=None):
             elif not os.path.isdir(os.path.join(JOBS, short)):
                 reason_skip = f"查無 job 目錄 {JOBS}/{short}"
             elif not _cooled_down(short, fired["rule"]):
-                reason_skip = f"冷卻中（{config.get('control.steer.cooldown_minutes', 60)} 分鐘內已投過）"
+                reason_skip = f"冷卻中（{config.setting('control.steer.cooldown_minutes')} 分鐘內已投過）"
             plan.append({"id": short, "rule": fired["rule"], "why": fired["why"],
                          "body": fired["body"], "skip": reason_skip})
     return {"snapshot": snap, "plan": plan,
-            "steer_enabled": bool(config.get("control.steer.enabled", False)),
-            "constrain_enabled": bool(config.get("control.constrain.enabled", False)),
-            "stop_enabled": bool(config.get("control.stop.enabled", False))}
+            "steer_enabled": bool(config.setting("control.steer.enabled")),
+            "constrain_enabled": bool(config.setting("control.constrain.enabled")),
+            "stop_enabled": bool(config.setting("control.stop.enabled"))}
 
 
 def apply(result=None):
@@ -200,9 +200,9 @@ def print_report(result=None, applied=None):
     print(f"  sensor    load {snap.get('load1')} / {snap.get('cores')} 核 "
           f"= {snap.get('load_ratio')}×　busy={snap.get('busy_count')}　"
           f"awaiting_human={snap.get('awaiting_human')}")
-    print(f"  set point max_active={config.get('capacity.max_active_workers')}　"
-          f"load_ceiling={config.get('capacity.load_ratio_ceiling')}×　"
-          f"max_awaiting={config.get('capacity.max_awaiting_human')}")
+    print(f"  set point max_active={config.setting('capacity.max_active_workers')}　"
+          f"load_ceiling={config.setting('capacity.load_ratio_ceiling')}×　"
+          f"max_awaiting={config.setting('capacity.max_awaiting_human')}")
     print(f"  階梯      steer={'on' if result['steer_enabled'] else 'off'}　"
           f"constrain={'on' if result['constrain_enabled'] else 'off'}（未實作，見 config 註解）　"
           f"stop={'on' if result['stop_enabled'] else 'off'}（未實作）")

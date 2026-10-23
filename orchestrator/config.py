@@ -88,6 +88,28 @@ def get(path, default=None):
     return default
 
 
+# 設定沒寫時的預設值，唯一出處。config.example.json 必須與它相同、與 dispatch/config.py 共用的 key 也必須相同
+# （dispatch/test_example_matches_defaults.py）。Leon 2026-10-24：以 live 為準。
+# control 階梯：steer 開（冷卻 60 分鐘）；constrain／stop 沒實作，誠實標成關。
+DEFAULTS = {
+    "capacity.max_active_workers": 4,
+    "capacity.max_awaiting_human": 8,
+    "capacity.load_ratio_ceiling": 1.2,
+    "capacity.reserved_cores_for_orchestrator": 2,
+    "capacity.worker_gomaxprocs": 2,
+    "deploy.approval_envs": ("stg", "prod"),
+    "control.steer.enabled": True,
+    "control.steer.cooldown_minutes": 60,
+    "control.constrain.enabled": False,
+    "control.stop.enabled": False,
+}
+
+
+def setting(path):
+    """有登記預設值的設定：config 有寫用 config，沒寫用 DEFAULTS。沒登記的 key 直接 KeyError（用 get）。"""
+    return get(path, DEFAULTS[path])
+
+
 # --------------------------------------------------------------------------
 # projects 登記表
 # --------------------------------------------------------------------------

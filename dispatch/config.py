@@ -56,6 +56,24 @@ def get(path, default=None):
     return node
 
 
+# 設定沒寫時的預設值，唯一出處。config.example.json 必須與它相同（test_example_matches_defaults.py），
+# 與 orchestrator/config.py 共用的 key 也必須相同。數值是 live 實測調過的（Leon 2026-10-24：以 live 為準）：
+# max_active_workers 4 來自 ~/lab/experiments/2026-09-05-worker-capacity；load 上限 1.2、stg／prod 要核准沿用 live。
+DEFAULTS = {
+    "capacity.max_active_workers": 4,
+    "capacity.max_awaiting_human": 8,
+    "capacity.load_ratio_ceiling": 1.2,
+    "capacity.reserved_cores_for_orchestrator": 2,
+    "capacity.worker_gomaxprocs": 2,
+    "deploy.approval_envs": ("stg", "prod"),
+}
+
+
+def setting(path):
+    """有登記預設值的設定：config 有寫用 config，沒寫用 DEFAULTS。沒登記的 key 直接 KeyError（用 get）。"""
+    return get(path, DEFAULTS[path])
+
+
 def state_path(name):
     """~/.claude 底下的狀態檔路徑：`<prefix>-<name>`。
 

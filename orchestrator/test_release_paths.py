@@ -90,5 +90,46 @@ class HwmonOverlayTest(_Base):
         self.assertNotEqual(base.get("state_dir"), "/elsewhere")
 
 
+class ReviewCommonTest(_Base):
+    """orch.sh --review-common：通用清單＋私有層（release 裡讀 shared/orchestrator/prompts/，checkout 讀程式碼旁邊）。"""
+
+    def make_engine(self, root):
+        import shutil
+        os.makedirs(os.path.join(root, "prompts"))
+        for name in ("orch.sh", "config.py", "config.example.json", os.path.join("prompts", "review-common.md")):
+            shutil.copy(os.path.join(HERE, name), os.path.join(root, name))
+        return os.path.join(root, "orch.sh")
+
+    def run_review(self, script):
+        import subprocess
+        out = subprocess.run(["bash", script, "--review-common"], capture_output=True, text=True, timeout=60,
+                             env={**os.environ, "CHILL_HOME": self.chill, "ORCH_V2_DIR": ""})
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return out.stdout
+
+    def write(self, path, text):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_release_appends_shared_local_layer(self):
+        script = self.make_engine(os.path.join(self.chill, "releases", "0.5.1+abc", "orchestrator"))
+        shared = os.path.join(self.chill, "shared", "orchestrator")
+        self.write(os.path.join(shared, "config.json"), "{}")
+        out = self.run_review(script)
+        self.assertIn("共通規矩", out)
+        self.assertNotIn("PRIVATE-RULE", out)                       # 沒有私有層 → 只有通用清單
+        self.write(os.path.join(shared, "prompts", "review-common.local.md"), "PRIVATE-RULE\n")
+        out = self.run_review(script)
+        self.assertLess(out.index("共通規矩"), out.index("PRIVATE-RULE"))
+
+    def test_checkout_reads_next_to_code(self):
+        root = os.path.join(self.t, "checkout", "orchestrator")
+        script = self.make_engine(root)
+        self.write(os.path.join(root, "config.json"), "{}")
+        self.write(os.path.join(root, "prompts", "review-common.local.md"), "CHECKOUT-RULE\n")
+        self.assertIn("CHECKOUT-RULE", self.run_review(script))
+
+
 if __name__ == "__main__":
     unittest.main()

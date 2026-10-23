@@ -106,7 +106,17 @@ class OrchInstance(unittest.TestCase):
         text = orch_instance.render_prompt(self.inst.get("personal"))
         self.assertIn("personal", text)
         self.assertIn("8790", text)
-        self.assertNotRegex(text, r"\{(name|root_cwd|panel_port|registry|decisions_path)\}")
+        self.assertNotRegex(text, r"\{(name|root_cwd|panel_port|registry|decisions_path|orch_dir)\}")
+        self.assertNotIn("~/orchestrator/", text)                    # 引擎工具不再指向舊的 ~/orchestrator
+        self.assertIn(os.path.join(orch_instance.V2_DIR, "orch_mail.py"), text)
+
+    def test_prompt_orch_dir_in_release_uses_instance_link(self):
+        chill = tempfile.mkdtemp(prefix="orchinst-chill-")
+        self.addCleanup(shutil.rmtree, chill, ignore_errors=True)
+        fake = os.path.join(chill, "releases", "0.5.1+abc", "orchestrator", "orch_instance.py")
+        with mock.patch.object(orch_instance, "__file__", fake), mock.patch.dict(os.environ, {"CHILL_HOME": chill}):
+            os.makedirs(os.path.dirname(fake))
+            self.assertEqual(orch_instance.orch_dir_for("work"), os.path.join(chill, "current-work", "orchestrator"))
 
 
 class SymlinkedInstall(unittest.TestCase):

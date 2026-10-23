@@ -53,6 +53,13 @@ def watchdog_script():
     return os.path.join(chill, "current", "orchestrator", "watchdog.sh") if inside else os.path.join(V2_DIR, "watchdog.sh")
 
 
+def orch_dir_for(name):
+    """orchestrator prompt 裡的引擎工具目錄（orch.sh／orch_mail.py／wake_queue.py）。release 裡 → ~/.chill-work/current-<實例>/orchestrator；
+    否則本檔所在目錄。以前寫死 ~/orchestrator：引擎切到 release 後那裡只剩工作區，裡面的舊程式碼不該再被呼叫。"""
+    chill, inside = _release_rel()
+    return os.path.join(chill, f"current-{name}", "orchestrator") if inside else V2_DIR
+
+
 def panel_dir_for(name):
     """plist 裡的面板目錄。release 裡 → ~/.chill-work/current-<實例>/panel（DESIGN-release-deploy §5 選項 C 的 canary 連結）。
     ORCH_PANEL_DIR 明示時照用。"""
@@ -377,7 +384,7 @@ def render_prompt(spec, template=None):
         text = handle.read()
     for key in ("name", "root_cwd", "panel_port", "registry", "decisions_path"):
         text = text.replace("{" + key + "}", str(spec[key]))
-    return text
+    return text.replace("{orch_dir}", orch_dir_for(spec["name"]))
 
 
 def orchestrator_settings(spec):

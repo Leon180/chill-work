@@ -3,6 +3,7 @@
 
 跑法：python3 -m unittest discover -s . -p test_orch_instance.py
 """
+import io
 import json
 import os
 import plistlib
@@ -68,6 +69,26 @@ class OrchInstance(unittest.TestCase):
         self.assertEqual(panel["EnvironmentVariables"]["PANEL_HEADLESS"], "1")
         self.assertTrue(panel["ProgramArguments"][1].endswith(os.path.join("panel", "panel.py")))
         self.assertEqual(plistlib.loads(plistlib.dumps(panel)), panel)
+
+    def test_extra_panel_gets_own_ports_label_log_and_tracking(self):
+        spec = self.inst.get("work")
+        panel = orch_instance.panel_plist(spec, python="/usr/bin/python3", port=8799,
+                                          label="com.leon.cat-panel.work-chill")
+        env = panel["EnvironmentVariables"]
+        self.assertEqual((env["PANEL_PORT"], env["PANEL_TERM_PORT"]), ("8799", "8800"))
+        self.assertEqual(panel["Label"], "com.leon.cat-panel.work-chill")
+        self.assertEqual(env["PANEL_ORCH_INSTANCE"], "work")
+        self.assertTrue(panel["StandardOutPath"].endswith("panel-8799.log"))           # 不跟 8787 搶同一份 log
+        self.assertTrue(env["PANEL_TRACKING_DIR"].endswith("tracking-8799"))           # 不跟 8787 搶追蹤鎖
+        self.assertNotIn("DISPATCH_DIR", env)        # R4：面板用 realpath 找相鄰 dispatch，把行程釘在啟動那一版
+
+    def test_plist_cli_prints_extra_panel(self):
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            rc = orch_instance.main(["plist", "work", "panel", "--port", "8799", "--label", "com.x.work-chill"])
+        self.assertEqual(rc, 0)
+        data = plistlib.loads(out.getvalue().encode())
+        self.assertEqual((data["Label"], data["EnvironmentVariables"]["PANEL_PORT"]), ("com.x.work-chill", "8799"))
 
     def test_default_pick_is_chiikawa_and_never_overwritten(self):
         self.assertEqual(orch_instance.ensure_default_pick(), "created")

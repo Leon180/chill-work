@@ -23,7 +23,8 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.t = os.path.realpath(tempfile.mkdtemp(prefix="panel-rel-"))
         self.home = os.path.join(self.t, ".chill-work")
-        patcher = mock.patch.dict(os.environ, {"CHILL_HOME": self.home, "PANEL_ORCH_INSTANCE": "personal"})
+        patcher = mock.patch.dict(os.environ, {"CHILL_HOME": self.home, "PANEL_ORCH_INSTANCE": "personal",
+                                                  "ORCH_INSTANCES_FILE": os.path.join(self.home, "no-instances.json")})
         patcher.start()
         self.addCleanup(patcher.stop)
         for name, at, kind in ((V1, "2026-10-15T10:00:00", "control"), (V2, "2026-10-15T11:00:00", "ui"),
@@ -93,6 +94,16 @@ class SwitchTest(Base):
             code, _ = pr.request_switch({"release": V2, "target": "personal", "confirm_token": plan["confirm_token"]}, now=at)
         self.assertEqual(code, 429)
         self.assertEqual(len(self.spawned), 1)
+
+    def test_registry_instance_is_a_target(self):
+        path = os.path.join(self.home, "orch-instances.json")
+        with open(path, "w") as handle:
+            json.dump({"instances": [{"name": "work"}, {"name": "app"}]}, handle)
+        with mock.patch.dict(os.environ, {"ORCH_INSTANCES_FILE": path}):
+            code, plan = pr.request_switch({"release": V2, "target": "app"}, now=1000.0)
+            self.assertEqual(code, 200)
+            self.assertEqual(plan["plan"]["changes"], [{"link": "current-app", "from": "", "to": V2}])
+            self.assertEqual(pr.request_switch({"release": V2, "target": "personal"}, now=1000.0)[0], 400)
 
     def test_bad_input_and_problems(self):
         for body in ({"release": "../x", "target": "all"}, {"release": V2, "target": "prod"}, [], None):

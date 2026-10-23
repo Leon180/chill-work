@@ -66,7 +66,7 @@ class Rehearsal(unittest.TestCase):
             handle.write(STUB_LAUNCHCTL)
         os.chmod(lc, 0o755)
         env = {"CHILL_HOME": self.home, "CHILL_SELFTEST": stub, "CHILL_LAUNCHCTL": lc, "STUB_LOG": self.log,
-               "STUB_FAIL": ""}
+               "STUB_FAIL": "", "ORCH_INSTANCES_FILE": os.path.join(self.t, "no-instances.json")}
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -160,6 +160,40 @@ class Rehearsal(unittest.TestCase):
         self.assertTrue(any("dispatch/x.py" in p for p in r["problems"]))
         self.assertEqual(rel_layout.links()["current"], "")                              # 什麼都沒換
         self.assertEqual(self.stub_log(), [])
+
+    def write_instances(self, *names):
+        path = os.path.join(self.t, "orch-instances.json")
+        with open(path, "w") as handle:
+            json.dump({"instances": [{"name": n} for n in names]}, handle)
+        os.environ["ORCH_INSTANCES_FILE"] = path
+
+    def test_missing_registry_keeps_work_and_personal(self):
+        self.assertEqual(sorted(rel_layout.target_links()), ["all", "personal", "work"])
+        self.assertEqual(rel_layout.target_links()["work"], ("current-work", "current"))
+
+    def test_targets_follow_instance_registry(self):
+        self.write_instances("personal", "app")                                          # work 沒列也一定在
+        targets = rel_layout.target_links()
+        self.assertEqual(targets["app"], ("current-app",))
+        self.assertEqual(set(targets["all"]), {"current", "current-work", "current-personal", "current-app"})
+        self.assertEqual(set(rel_layout.links()), {"current", "current-work", "current-personal", "current-app"})
+
+    def test_bad_registry_fails_closed(self):
+        path = os.path.join(self.t, "orch-instances.json")
+        with open(path, "w") as handle:
+            json.dump({"instances": [{"name": "../evil"}]}, handle)
+        os.environ["ORCH_INSTANCES_FILE"] = path
+        with self.assertRaises(ValueError):
+            rel_layout.target_links()
+
+    def test_switch_app_moves_only_its_link(self):
+        self.write_instances("work", "personal", "app")
+        v1 = rel_build.build(self.repo, "HEAD", "0.1.0")
+        self.assertTrue(rel_switch.switch(v1, "app")["ok"])
+        self.assertEqual(rel_layout.link_target("current-app"), v1)
+        self.assertEqual(rel_layout.link_target("current-personal"), "")
+        self.assertEqual(rel_layout.link_target("current"), "")
+        self.assertFalse(rel_switch.rollback("app")["ok"])                                # 第一次切換：沒有上一版
 
     def test_dry_run_changes_nothing(self):
         v1 = rel_build.build(self.repo, "HEAD", "0.1.0")

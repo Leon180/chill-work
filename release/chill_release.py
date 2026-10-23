@@ -4,8 +4,8 @@
   chill_release.py build <commit> --repo <chill-work> --version 0.3.0 [--allow-any-commit]
   chill_release.py verify <release>
   chill_release.py diff <release> --sub dispatch --against ~/.claude/skills/dispatch [--map scrub-map.json] [--expected expected.txt]
-  chill_release.py switch <release> --target personal|work|all [--dry-run] [--force-retry]
-  chill_release.py rollback --target personal|work|all
+  chill_release.py switch <release> --target <實例>|all [--dry-run] [--force-retry]
+  chill_release.py rollback --target <實例>|all
   chill_release.py prune [--keep 5] [--apply]
   chill_release.py status [--json]
 
@@ -113,12 +113,12 @@ def parser():
     d.add_argument("--expected")
     s = sub.add_parser("switch")
     s.add_argument("release")
-    s.add_argument("--target", required=True, choices=sorted(rel_layout.TARGET_LINKS))
+    s.add_argument("--target", required=True, help="實例名（orch-instances.json）或 all")
     s.add_argument("--dry-run", action="store_true")
     s.add_argument("--force-retry", action="store_true")
     s.add_argument("--json", action="store_true")
     r = sub.add_parser("rollback")
-    r.add_argument("--target", required=True, choices=sorted(rel_layout.TARGET_LINKS))
+    r.add_argument("--target", required=True, help="實例名（orch-instances.json）或 all")
     r.add_argument("--json", action="store_true")
     p = sub.add_parser("prune")
     p.add_argument("--keep", type=int)

@@ -157,6 +157,18 @@ def _(w):
     assert got.get("expect") == ["/abs/REPORT.md"] and got.get("dispatched_by") == "v2", got
 
 
+@case("O7 orch.sh 搬離 ~/orchestrator 也照跑：用自己所在的目錄（不是寫死的 ~/orchestrator）；私有契約層附進 prompt")
+def _(w):
+    moved = os.path.join(w.home, "elsewhere", "orchestrator")
+    os.makedirs(os.path.dirname(moved))
+    shutil.move(w.v2, moved)                                    # ~/orchestrator 從此不存在
+    w.v2 = moved
+    _write(os.path.join(w.v1, "worker-contract.local.md"), "PRIVATE-LAYER-MARKER\n")
+    rc, out = w.orch("k2-moved", "貓", w.prompt, "--expect", "/abs/REPORT.md")
+    assert rc == 0 and w.bg_calls(), (rc, out[-400:])
+    assert "PRIVATE-LAYER-MARKER" in open(os.path.join(w.fix, "claude.log")).read(), "私有契約層沒有附進 prompt"
+
+
 @case("O4 orch.sh：滿載排隊帶 intent → drain 時記進 intent 帳；沒有 expect 的舊佇列項被跳過、不刪")
 def _(w):
     _write(os.path.join(w.queue_dir(), "legacy.json"),

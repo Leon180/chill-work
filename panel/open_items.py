@@ -217,8 +217,9 @@ def from_releases(rel, now, thresholds=None):
     控制平面的版本只提示、要 Leon 按兩次；純 UI 的也一樣要按（auto_ui 預設關）。"""
     rel = rel or {}
     mine = rel.get("version") or {}
-    target = mine.get("instance") if mine.get("instance") in ("personal", "work") else "work"
-    linked = (rel.get("links") or {}).get(f"current-{target}", "")
+    links = rel.get("links") or {}
+    target = mine.get("instance") if f"current-{mine.get('instance')}" in links else "work"
+    linked = links.get(f"current-{target}", "")
     newer = [r for r in rel.get("releases") or [] if r.get("newer") and not r.get("bad")
              and _NAME_RE.match(str(r.get("name") or "")) and r.get("name") != linked and r.get("name") != mine.get("release")]
     if not newer:

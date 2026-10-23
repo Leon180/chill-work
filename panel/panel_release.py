@@ -32,7 +32,6 @@ except ImportError as exc:                           # 舊 checkout 沒有 relea
 TOKEN_TTL_S = 300
 MIN_GAP_S = 60
 STARTED_AT = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-TARGETS = ("personal", "work", "all")
 _lock = threading.Lock()
 _pending = {}                                        # token → (release, target, expires_at)
 _last_switch = {"at": 0.0, "log": "", "release": "", "target": ""}
@@ -76,7 +75,7 @@ def releases():
     rows = []
     all_rows = rel_layout.all_releases()
     # 「比較新」的基準：面板自己跑在 release 裡 → 自己那版；從 checkout 跑 → 本實例連結（current-<實例>）指的那版
-    target = mine["instance"] if mine["instance"] in ("personal", "work") else "work"
+    target = mine["instance"] if mine["instance"] in _targets() else "work"
     linked = rel_layout.link_target(f"current-{target}")
     base_at = mine.get("built_at") if mine["in_release"] else dict(all_rows).get(linked, {}).get("built_at", "")
     for name, info in all_rows:
@@ -91,6 +90,16 @@ def releases():
 
 
 NAME_RE = re.compile(r"^\d+\.\d+\.\d+\+[0-9a-f]{12}$")
+
+
+def _targets():
+    """可切換的 target：orch-instances.json 的實例名＋all。設定壞掉就回空（切換關閉），不猜。"""
+    if rel_layout is None:
+        return ()
+    try:
+        return tuple(sorted(rel_layout.target_links()))
+    except ValueError:
+        return ()
 
 
 def _spawn(name, target):
@@ -111,8 +120,9 @@ def request_switch(body, now=None):
         return 503, {"ok": False, "message": IMPORT_ERROR}
     body = body if isinstance(body, dict) else {}
     name, target, token = body.get("release", ""), body.get("target", ""), body.get("confirm_token", "")
-    if not isinstance(name, str) or not NAME_RE.match(name) or target not in TARGETS:
-        return 400, {"ok": False, "message": f"release 要是 <semver>+<sha12>、target 要是 {TARGETS} 之一"}
+    targets = _targets()
+    if not isinstance(name, str) or not NAME_RE.match(name) or target not in targets:
+        return 400, {"ok": False, "message": f"release 要是 <semver>+<sha12>、target 要是 {targets} 之一"}
     with _lock:
         for t in [t for t, v in _pending.items() if v[2] < now]:
             _pending.pop(t)
@@ -142,7 +152,7 @@ def auto_ui_candidate():
     mine = version()
     if not mine["in_release"]:
         return None
-    target = mine["instance"] if mine["instance"] in ("personal", "work") else None
+    target = mine["instance"] if mine["instance"] in _targets() else None
     if target is None:
         return None
     bad = rel_layout.bad()

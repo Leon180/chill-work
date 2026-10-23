@@ -17,13 +17,20 @@
 #
 # ⚠️ 這支腳本從不寫入 ~/.claude/skills/dispatch/。v1 是**正在服役**的控制平面。
 set -uo pipefail
-V2_DIR="$HOME/orchestrator"
+# 跑腳本自己所在的那一份：release 裡就是 release、checkout 就是 checkout。
+# 以前寫死 ~/orchestrator，release 裡的 orch.sh 實際上跑的是 live 那份。
+# 用邏輯路徑（abspath，不解析 symlink），理由同 dispatch.sh：保留呼叫者給的路徑，不改變既有 job 記下的路徑字串。
+V2_DIR="${ORCH_V2_DIR:-$(python3 -c 'import os,sys;print(os.path.dirname(os.path.abspath(sys.argv[1])))' "$0")}"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 # 不用 cd：gvm 的 shell function 覆寫過 cd，而且一次 cd 會把整支 script 搬離目錄。
 # 一律絕對路徑 + `env -C` / `git -C`。
 PY() { python3 "$V2_DIR/_run.py" "$@"; }
 
-CONTRACT="$(python3 -c "import sys;sys.path.insert(0,'$V2_DIR');import config;print(config.V1_LIB)")/worker-contract.md"
+V1_DIR="$(python3 -c "import sys;sys.path.insert(0,'$V2_DIR');import config;print(config.V1_LIB)")"
+CONTRACT="$V1_DIR/worker-contract.md"
+# 私有契約層（gitignore）：與 dispatch.sh 同一份。release 是唯讀的，先找 dispatch 的 config.private_dir()，沒有再找契約旁邊。
+LOCAL_CONTRACT="$(python3 -c "import sys;sys.path.insert(0,'$V1_DIR');import config;print(config.private_dir())" 2>/dev/null)/worker-contract.local.md"
+[ -f "$LOCAL_CONTRACT" ] || LOCAL_CONTRACT="${CONTRACT%.md}.local.md"
 # 渲染位置由 config 決定（release 裡在 ~/.chill-work/shared/orchestrator/；DESIGN-release-deploy R1）。失敗退回舊位置，驗證不過就拒派。
 SETTINGS="$(python3 -c "import sys;sys.path.insert(0,'$V2_DIR');import config;print(config.render_worker_settings())" 2>/dev/null)"
 [ -n "$SETTINGS" ] && [ -f "$SETTINGS" ] || SETTINGS="$V2_DIR/worker-settings.json"
@@ -100,7 +107,7 @@ _compose_prompt() {   # prompt_file -> stdout
   [ -f "$CONTRACT" ] || { echo "worker-contract.md 不存在（${CONTRACT}），拒絕派發。" >&2; return 1; }
   cat "$1"; printf '\n\n'; cat "$CONTRACT"
   # 私有設定層（gitignore）：與 dispatch.sh 同一份 worker-contract.local.md。
-  if [ -f "${CONTRACT%.md}.local.md" ]; then printf '\n\n'; cat "${CONTRACT%.md}.local.md"; fi
+  if [ -f "$LOCAL_CONTRACT" ]; then printf '\n\n'; cat "$LOCAL_CONTRACT"; fi
 }
 
 _launch() {   # cwd slug name prompt_file [add_dir...]

@@ -526,6 +526,26 @@ def _(w):
     assert rc == 0 and "任務 t-" in out and os.path.exists(_bus(w)), (rc, out[-300:])
 
 
+@case("D8 dispatch.sh 從 release 跑：用自己所在的目錄（不是寫死的 ~/.claude/skills/dispatch），私有契約層從 shared/dispatch 讀")
+def _(w):
+    w.agents()
+    chill = os.path.join(w.home, ".chill-work")
+    rel = os.path.join(chill, "releases", "0.0.1+aaaaaaaaaaaa", "dispatch")
+    shared = os.path.join(chill, "shared", "dispatch")
+    os.makedirs(os.path.dirname(rel))
+    shutil.move(w.skill, rel)                                   # ~/.claude/skills/dispatch 從此不存在
+    os.makedirs(shared)
+    shutil.copy(os.path.join(rel, "config.json"), os.path.join(shared, "config.json"))
+    _write(os.path.join(shared, "worker-contract.local.md"), "PRIVATE-LAYER-MARKER\n")
+    proc = subprocess.run(["bash", os.path.join(rel, "dispatch.sh"), "k2-rel", "貓", _prompt(w),
+                           "--expect", "/abs/REPORT.md"], env=w.env(CHILL_HOME=chill),
+                          capture_output=True, text=True, errors="replace", timeout=120)
+    out = proc.stdout + proc.stderr
+    assert proc.returncode == 0 and _bg_calls(w), (proc.returncode, out[-400:])
+    assert "PRIVATE-LAYER-MARKER" in open(os.path.join(w.fix, "claude.log")).read(), "私有契約層沒有附進 prompt"
+    assert not os.path.exists(w.skill)
+
+
 @case("D4 v1 dispatch.sh：settings 少了收工 hook → 派發拒絕；--wake 等非派發指令不受影響（頂層 VALIDATE 不含這條）")
 def _(w):
     tpl = os.path.join(w.skill, "worker-settings.template.json")

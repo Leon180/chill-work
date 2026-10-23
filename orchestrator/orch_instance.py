@@ -9,7 +9,7 @@
       之後由人跑：launchctl bootstrap gui/$(id -u) <plist>
   orch-instance list            每個實例的埠、登記檔、現任 orchestrator、plist 在不在
   orch-instance status          加上：worker 數（依實例標記）、面板埠有沒有人聽、launchd 有沒有載入
-  orch-instance plist <name> [watchdog|panel]   印出 plist 內容（不寫檔）
+  orch-instance plist <name> [watchdog|panel] [--port N --label L]   印出 plist 內容（不寫檔）；--port 多開一個面板
   orch-instance spawn <name> [--dry-run] [--force] [--prompt-file <f>]
       起這個實例的 orchestrator（全新、乾淨：prompt 只有實例資訊，見 templates/orchestrator-prompt.md），
       id 寫進登記檔最後一行並標記實例。現任還在（agents 查得到、不是 stopped）就不另起。
@@ -131,14 +131,20 @@ def watchdog_plist(spec, log_dir="/tmp"):
     }
 
 
-def panel_plist(spec, python=None):
+def panel_plist(spec, python=None, port=None, label=None):
     """面板常駐。KeepAlive 只在非正常結束時重起：正常 exit（例如人為停掉）不會被拉回來。
-    PANEL_HEADLESS=1：開機時不要自己開瀏覽器。"""
+    PANEL_HEADLESS=1：開機時不要自己開瀏覽器。
+
+    port／label：同一實例多開一個面板（例如 work 在 8787 之外的 8799）。這時 term port＝port+1，
+    log 與追蹤目錄都另外分開，兩個面板不搶同一份 log 和追蹤鎖。
+    刻意不設 DISPATCH_DIR：面板用 realpath 找相鄰的 dispatch，把行程釘在啟動那一版（DESIGN-release-deploy R4）。"""
     python = python or shutil.which("python3") or "/usr/bin/python3"
+    panel_port = port or spec["panel_port"]
+    term_port = port + 1 if port else spec["term_port"]
     env = {**_base_env(),
            "PANEL_ORCH_INSTANCE": spec["name"],
-           "PANEL_PORT": str(spec["panel_port"]),
-           "PANEL_TERM_PORT": str(spec["term_port"]),
+           "PANEL_PORT": str(panel_port),
+           "PANEL_TERM_PORT": str(term_port),
            "PANEL_ORCH_REGISTRY": spec["registry"],
            "PANEL_DECISIONS_PATH": spec["decisions_path"],
            "PANEL_USER_DIR": spec["user_dir"],
@@ -150,10 +156,12 @@ def panel_plist(spec, python=None):
            "CHILL_INSTANCE": spec["name"],
            "ORCH_MAIL_DIR": spec["mail_dir"],
            "EVENT_BUS_DB": spec["bus_path"]}
-    log = os.path.join(spec["user_dir"], "panel.log")
+    log = os.path.join(spec["user_dir"], f"panel-{port}.log" if port else "panel.log")
+    if port:
+        env["PANEL_TRACKING_DIR"] = os.path.join(spec["user_dir"], f"tracking-{port}")
     panel_dir = panel_dir_for(spec["name"])
     return {
-        "Label": spec["panel_label"],
+        "Label": label or spec["panel_label"],
         "ProgramArguments": [python, os.path.join(panel_dir, "panel.py")],
         "WorkingDirectory": panel_dir,
         "EnvironmentVariables": env,
@@ -433,7 +441,9 @@ def cmd_spawn(args):
 
 def cmd_plist(args):
     spec = _instances().get(args.name)
-    data = watchdog_plist(spec) if args.kind == "watchdog" else panel_plist(spec)
+    if args.kind == "watchdog" and (args.port or args.label):
+        raise ValueError("--port／--label 只用在 panel")
+    data = watchdog_plist(spec) if args.kind == "watchdog" else panel_plist(spec, port=args.port, label=args.label)
     sys.stdout.write(plistlib.dumps(data).decode())
     return 0
 
@@ -460,6 +470,8 @@ def _parser():
     pl = sub.add_parser("plist")
     pl.add_argument("name")
     pl.add_argument("kind", nargs="?", default="panel", choices=("watchdog", "panel"))
+    pl.add_argument("--port", type=int, help="同一實例多開一個面板的 port（term port＝port+1）")
+    pl.add_argument("--label", help="多開面板的 launchd label")
     return parser
 
 

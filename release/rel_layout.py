@@ -1,7 +1,7 @@
 """~/.chill-work 的佈局與連結操作（DESIGN-release-deploy §2、§6）。
 
   releases/<semver>+<sha12>/   不可變（唯讀）；BUILD.json、MANIFEST.sha256
-  current、current-work、current-personal   symlink（相對路徑 releases/X）
+  current、current-<實例>       symlink（相對路徑 releases/X）；實例來自 ~/.claude/orch-instances.json
   shared/<component>/          私有設定與產生物（R1）
   revisions.log                每次切換／回退一行 JSON
   bad.json                     自我測試失敗、被標成不准再切的 release
@@ -16,14 +16,46 @@ import os
 import re
 
 NAME_RE = re.compile(r"^\d+\.\d+\.\d+\+[0-9a-f]{12}$")
-LINKS = ("current", "current-work", "current-personal")
-# target → 要換的連結。規則：current 永遠等於 current-work（work 的 worker 吃共用 hooks，§5 選項 C）
-TARGET_LINKS = {"personal": ("current-personal",), "work": ("current-work", "current"),
-                "all": ("current-personal", "current-work", "current")}
+INSTANCE_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")          # 與 dispatch/instances.py 的 _NAME 相同
+LEGACY_INSTANCES = ("work", "personal")                       # 沒有實例設定檔時沿用最初的兩個
 
 
 def home():
     return os.path.expanduser(os.environ.get("CHILL_HOME") or "~/.chill-work")
+
+
+def instances_file():
+    return os.path.expanduser(os.environ.get("ORCH_INSTANCES_FILE") or "~/.claude/orch-instances.json")
+
+
+def instance_names():
+    """實例名，work 一定排第一。檔案不存在＝LEGACY_INSTANCES；檔案壞掉或名稱不合法就 raise，
+    不靜默少一個實例（少了 app 等於切換時漏掉它）。"""
+    try:
+        with open(instances_file(), encoding="utf-8") as handle:
+            raw = json.load(handle).get("instances", [])
+    except FileNotFoundError:
+        return LEGACY_INSTANCES
+    except (OSError, ValueError, AttributeError) as exc:
+        raise ValueError(f"讀不到實例設定 {instances_file()}：{exc}") from exc
+    names = [item.get("name") if isinstance(item, dict) else None for item in raw or []]
+    bad_names = [n for n in names if not isinstance(n, str) or not INSTANCE_RE.match(n)]
+    if bad_names:
+        raise ValueError(f"{instances_file()} 有不合法的實例名：{bad_names!r}")
+    return tuple(dict.fromkeys(["work", *names]))
+
+
+def target_links():
+    """target → 要換的連結。規則：current 永遠等於 current-work（work 的 worker 吃共用 hooks，§5 選項 C）。"""
+    names = instance_names()
+    out = {name: (f"current-{name}",) for name in names}
+    out["work"] = ("current-work", "current")
+    out["all"] = tuple(link for name in names for link in out[name])
+    return out
+
+
+def link_names():
+    return ("current", *(f"current-{name}" for name in instance_names()))
 
 
 def releases_dir(root=None):
@@ -45,7 +77,7 @@ def link_target(link, root=None):
 
 
 def links(root=None):
-    return {name: link_target(name, root) for name in LINKS}
+    return {name: link_target(name, root) for name in link_names()}
 
 
 def swap(link, name, root=None):

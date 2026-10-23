@@ -18,11 +18,19 @@
 # acceptEdits 於是退化成權限提示，session 站著等人核可，而 capacity.py 不把 blocked
 # 算進 busy_count，從容量看起來像「它不在了」。
 set -uo pipefail
-SKILL_DIR="$HOME/.claude/skills/dispatch"
+# 跑腳本自己所在的那一份：從 release 跑就是 release、從 checkout 跑就是 checkout。
+# 以前寫死 ~/.claude/skills/dispatch，release 裡的 dispatch.sh 實際上跑的是 live 那份。
+# 用邏輯路徑（pwd，不加 -P）：保留呼叫者給的路徑。--wake 會拿 respawnFlags 裡的 --settings 字串逐字比對，
+# 現有 job 記的都是 ~/.claude/skills/dispatch/...；換成實體路徑會讓它們全部比對失敗。要釘版本由呼叫者傳實體路徑（面板就是）。
+SKILL_DIR="${CHILL_DISPATCH_DIR:-$(builtin cd "$(dirname "$0")" && pwd)}"
 cd "$SKILL_DIR" || exit 1
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 CONTRACT="$SKILL_DIR/worker-contract.md"
+# 私有契約層（gitignore）：release 是唯讀的，所以先找 config.private_dir()（release 裡＝~/.chill-work/shared/dispatch），
+# 沒有再找契約旁邊（checkout）。
+LOCAL_CONTRACT="$(python3 -c "import config; print(config.private_dir())" 2>/dev/null)/worker-contract.local.md"
+[ -f "$LOCAL_CONTRACT" ] || LOCAL_CONTRACT="${CONTRACT%.md}.local.md"
 # 渲染結果的位置由 config 決定（release 裡是 ~/.chill-work/shared/dispatch/，checkout 是程式碼旁邊；DESIGN-release-deploy R1）。
 # 渲染失敗 → 退回舊位置；那裡沒有檔（release）就會在下面的驗證被拒派——寧可不派也不要拿舊設定裸奔。
 SETTINGS="$(python3 -c "import config; print(config.render_worker_settings())" 2>/dev/null)"
@@ -104,7 +112,7 @@ _compose_prompt() {   # prompt_file -> stdout
   [ -f "$CONTRACT" ] || { echo "worker-contract.md 不存在，拒絕派發。" >&2; return 1; }
   cat "$1"; printf '\n\n'; cat "$CONTRACT"
   # 私有設定層（gitignore）：專案專屬的寫碼規則等，附在通用契約之後。沒有就不附。
-  if [ -f "${CONTRACT%.md}.local.md" ]; then printf '\n\n'; cat "${CONTRACT%.md}.local.md"; fi
+  if [ -f "$LOCAL_CONTRACT" ]; then printf '\n\n'; cat "$LOCAL_CONTRACT"; fi
 }
 
 # K-2 ②：收工自動 verify 的 Stop hook 不在 settings 裡，派出去的 worker 收工時就沒人驗——拒派。

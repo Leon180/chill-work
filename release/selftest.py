@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """切換後的自我測試（DESIGN-release-deploy §6 第 5 步）。**從被測的那一版 release 裡執行**。
 
-  python3 selftest.py --release <name> --target personal|work|all [--skip T4,T5]
+  python3 selftest.py --release <name> --target <實例>|all [--skip T4,T5]
 
 每一項印一行 PASS／FAIL／SKIP，最後一行是總結；有任何 FAIL → exit 1。
   T1 匯入與狀態前綴   dispatch／orchestrator 的 config 匯得進來；state_path 沒有分叉到新前綴
@@ -97,10 +97,9 @@ def t3_settings():
 
 def t4_mail():
     try:
-        with open(os.path.expanduser("~/.claude/orch-instances.json"), encoding="utf-8") as handle:
-            names = ["work"] + [i["name"] for i in json.load(handle).get("instances", []) if i.get("name") != "work"]
-    except (OSError, ValueError, KeyError, TypeError):
-        names = ["work"]
+        names = rel_layout.instance_names()
+    except ValueError as exc:
+        return False, str(exc)
     for name in names:
         rc, out = _run([PY, os.path.join(REL, "orchestrator", "orch_mail.py"), "list"],
                        env={"ORCH_INSTANCE": name, "PYTHONDONTWRITEBYTECODE": "1"}, timeout=60)
@@ -147,7 +146,7 @@ def t6_hwmon(labels):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--release", required=True)
-    ap.add_argument("--target", required=True, choices=sorted(rel_layout.TARGET_LINKS))
+    ap.add_argument("--target", required=True, help="實例名或 all")
     ap.add_argument("--skip", default="")
     args = ap.parse_args(argv)
     cfg = {}
@@ -158,7 +157,7 @@ def main(argv=None):
         pass
     st = cfg.get("selftest") or {}
     skip = set(filter(None, args.skip.split(","))) | set(st.get("skip") or [])
-    want = ("personal", "work") if args.target == "all" else (args.target,)
+    want = rel_layout.instance_names() if args.target == "all" else (args.target,)
     ports = [int(p) for t, p in (st.get("ports") or {}).items() if t in want]
     labels = [l for t in want for l in (cfg.get("restart") or {}).get(t, [])]
     sha = rel_layout.build_info(args.release).get("sha", "")

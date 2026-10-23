@@ -8,23 +8,17 @@ dispatch/）。同名檔若也在 repo 根目錄 hooks/，兩份必須逐位元�
 """
 import os
 import re
+import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 ORCH = os.path.join(REPO, "orchestrator")
 
-# 使用者層 ~/.claude/settings.json 引用的 hook（live 2026-10-14 實讀；graft 的 helpers 不歸 chill 管）。
+# 使用者層 ~/.claude/settings.json 引用的 hook：清單只有一份，在 release/converge.py（它也檢查實機）。
 # 切到方案 A 後這些路徑會經 symlink 解析進 dispatch/，少一支就是所有 session 的 hook 都壞。
-USER_SETTINGS_HOOKS = (
-    "{home}/.claude/hooks/block-dangerous-git.sh",
-    "{home}/.claude/hooks/block-cd.sh",
-    "{home}/.claude/hooks/deliver-inbox.sh",
-    "{home}/.claude/skills/dispatch/hooks/notification.py",
-    "{home}/.claude/skills/dispatch/hooks/permission_request.py",
-    "{home}/.claude/skills/dispatch/hooks/stop.py",
-    "{home}/.claude/skills/dispatch/hooks/user_prompt.py",
-)
+sys.path.insert(0, os.path.join(REPO, "release"))
+from converge import USER_SETTINGS_HOOKS  # noqa: E402
 
 HOOK_REF = re.compile(r"\{home\}/\.claude/(hooks|skills/dispatch)/([\w./-]+)")
 

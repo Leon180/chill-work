@@ -115,14 +115,15 @@ def _base_env():
             "HOME": home}
 
 
-def watchdog_plist(spec, log_dir="/tmp"):
-    """與既有 com.leon.orch-watchdog 同形；差別只在 label、ORCH_INSTANCE、ORCH_REGISTRY、log 檔。"""
+def watchdog_plist(spec, log_dir="/tmp", script=None):
+    """與既有 com.leon.orch-watchdog 同形；差別只在 label、ORCH_INSTANCE、ORCH_REGISTRY、log 檔。
+    script：明示 watchdog.sh 的路徑（release/converge.py 用它算「裝在 release 上時」的期望值）。"""
     env = {**_base_env(), "ORCH_INSTANCE": spec["name"], "ORCH_REGISTRY": spec["registry"]}
     log = os.path.join(log_dir, f"orch-watchdog.{spec['name']}.log")
     return {
         "Label": spec["watchdog_label"],
         # 不用 bash -lc：login shell 會載入 gvm 覆寫的 cd（RETRACTIONS.md R13）
-        "ProgramArguments": ["/bin/bash", watchdog_script()],
+        "ProgramArguments": ["/bin/bash", script or watchdog_script()],
         "EnvironmentVariables": env,
         "StartInterval": 600,
         "StandardOutPath": log,
@@ -131,12 +132,13 @@ def watchdog_plist(spec, log_dir="/tmp"):
     }
 
 
-def panel_plist(spec, python=None, port=None, label=None):
+def panel_plist(spec, python=None, port=None, label=None, panel_dir=None):
     """面板常駐。KeepAlive 只在非正常結束時重起：正常 exit（例如人為停掉）不會被拉回來。
     PANEL_HEADLESS=1：開機時不要自己開瀏覽器。
 
     port／label：同一實例多開一個面板（例如 work 在 8787 之外的 8799）。這時 term port＝port+1，
     log 與追蹤目錄都另外分開，兩個面板不搶同一份 log 和追蹤鎖。
+    panel_dir：明示面板目錄（release/converge.py 用它算期望值）；沒給照 panel_dir_for()。
     刻意不設 DISPATCH_DIR：面板用 realpath 找相鄰的 dispatch，把行程釘在啟動那一版（DESIGN-release-deploy R4）。"""
     python = python or shutil.which("python3") or "/usr/bin/python3"
     panel_port = port or spec["panel_port"]
@@ -159,7 +161,7 @@ def panel_plist(spec, python=None, port=None, label=None):
     log = os.path.join(spec["user_dir"], f"panel-{port}.log" if port else "panel.log")
     if port:
         env["PANEL_TRACKING_DIR"] = os.path.join(spec["user_dir"], f"tracking-{port}")
-    panel_dir = panel_dir_for(spec["name"])
+    panel_dir = panel_dir or panel_dir_for(spec["name"])
     return {
         "Label": label or spec["panel_label"],
         "ProgramArguments": [python, os.path.join(panel_dir, "panel.py")],

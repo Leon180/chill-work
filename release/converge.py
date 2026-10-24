@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""converge：比對這台機器的實際狀態與 repo 定義的期望狀態。P0 只回報、不修（--apply 下一期）。
+"""converge：比對這台機器的實際狀態與 repo 定義的期望狀態，apply 把差異修回去。
 
   converge.py check [--instance <實例>] [--json]
+  converge.py apply [--instance <實例>] [--dry-run] [--json]     （做法見 converge_apply.py）
 
 每一列 {area, instance, item, status, detail}：
   ok        符合
   drift     不符，而且在這一期範圍內 → exit 1
   deferred  已知、刻意留到下一期（marketplace；work 實例沒寫 panel_port 時的 8787 面板）→ 列出，不算失敗
+drift 列可以帶 fix：{op: link|plist|load|manual, …}，apply 只做這些；manual 是只能由人做的（附提示）。
 
 期望值一律是「裝在 release 上時」該有的樣子（current-<實例>/panel、current/orchestrator），不管這支從哪裡跑。
 根目錄 CHILL_HOME；plist 目錄 ORCH_PLIST_DIR；實例 ORCH_INSTANCES_FILE；launchctl 可換（CHILL_LAUNCHCTL）。
@@ -51,8 +53,27 @@ HWMON_LABEL = "com.leon.hwmon"
 DEFER_WORK_PANEL = "8787 切換（CUTOVER-PLAN B5）"
 
 
-def _row(area, item, status, detail="", instance=None):
-    return {"area": area, "instance": instance, "item": item, "status": status, "detail": detail}
+def _row(area, item, status, detail="", instance=None, fix=None):
+    row = {"area": area, "instance": instance, "item": item, "status": status, "detail": detail}
+    if fix and status == "drift":
+        row["fix"] = fix
+    return row
+
+
+def _manual(hint):
+    return {"op": "manual", "hint": hint}
+
+
+def _link(path, target):
+    return {"op": "link", "path": path, "target": target}
+
+
+def _plist_fix(path, plist):
+    return {"op": "plist", "path": path, "label": plist["Label"], "plist": plist}
+
+
+def _load_fix(path, label):
+    return {"op": "load", "path": path, "label": label}
 
 
 def _home():
@@ -131,18 +152,25 @@ def check_plists():
             with open(want["path"], "rb") as handle:
                 got = plistlib.load(handle)
         except FileNotFoundError:
-            rows.append(_row("plist", label, "drift", f"沒有 {want['path']}", inst))
+            rows.append(_row("plist", label, "drift", f"沒有 {want['path']}", inst, _plist_fix(want["path"], want["plist"])))
             continue
         except (OSError, plistlib.InvalidFileException) as exc:
-            rows.append(_row("plist", label, "drift", f"讀不了：{exc}", inst))
+            rows.append(_row("plist", label, "drift", f"讀不了：{exc}", inst, _plist_fix(want["path"], want["plist"])))
             continue
         diffs = _plist_diff(want["plist"], got)
         status = "ok" if not diffs else "deferred" if want["defer"] else "drift"
         detail = "；".join(diffs[:6]) + (f"（{want['defer']}）" if diffs and want["defer"] else "")
-        rows.append(_row("plist", label, status, detail, inst))
+        rows.append(_row("plist", label, status, detail, inst, _plist_fix(want["path"], _keep_interpreter(want["plist"], got))))
         loaded = _loaded(label)
-        rows.append(_row("launchd", label, "ok" if loaded else "drift", "" if loaded else "沒有載入", inst))
+        rows.append(_row("launchd", label, "ok" if loaded else "drift", "" if loaded else "沒有載入", inst,
+                         _load_fix(want["path"], label)))
     return rows
+
+
+def _keep_interpreter(want, got):
+    """改寫 plist 時沿用這台機器原本的 python3（ProgramArguments[0] 本來就不比）。"""
+    old, new = got.get("ProgramArguments") or [], want.get("ProgramArguments") or []
+    return {**want, "ProgramArguments": [old[0], *new[1:]]} if old and new else want
 
 
 def _load_plist(path):
@@ -154,19 +182,39 @@ def check_hwmon():
     """hwmon 的 plist 不由 orch_instance 產生（install-hwmon.sh 的範本），只看它跑的 hwmon.py 是不是 release 裡那份。
     state 與 log 留在 ~/orchestrator/state/hwmon（workspace），不比。"""
     path = os.path.join(orch_instance.plist_dir(), HWMON_LABEL + ".plist")
+    install = _manual("用 orchestrator/install-hwmon.sh 重裝（plist 不是 orch_instance 產生的）")
     try:
-        args = _load_plist(path).get("ProgramArguments") or []
+        got = _load_plist(path)
     except FileNotFoundError:
-        return [_row("plist", HWMON_LABEL, "drift", f"沒有 {path}")]
+        return [_row("plist", HWMON_LABEL, "drift", f"沒有 {path}", fix=install)]
     except (OSError, plistlib.InvalidFileException) as exc:
-        return [_row("plist", HWMON_LABEL, "drift", f"讀不了：{exc}")]
+        return [_row("plist", HWMON_LABEL, "drift", f"讀不了：{exc}", fix=install)]
+    args = got.get("ProgramArguments") or []
     script = args[1] if len(args) > 1 else ""
     ok = bool(script) and _in_release(script) and os.path.isfile(script)
+    want = os.path.join(rel_layout.home(), "current", "orchestrator", "hwmon.py")
+    fix = _plist_fix(path, {**got, "ProgramArguments": [args[0], want, *args[2:]]}) \
+        if len(args) > 1 and os.path.isfile(want) else install
     rows = [_row("plist", HWMON_LABEL, "ok" if ok else "drift",
-                 "" if ok else f"ProgramArguments 跑的是 {script or '（空）'}，不在 {rel_layout.releases_dir()} 裡")]
+                 "" if ok else f"ProgramArguments 跑的是 {script or '（空）'}，不在 {rel_layout.releases_dir()} 裡", fix=fix)]
     loaded = _loaded(HWMON_LABEL)
-    rows.append(_row("launchd", HWMON_LABEL, "ok" if loaded else "drift", "" if loaded else "沒有載入"))
+    rows.append(_row("launchd", HWMON_LABEL, "ok" if loaded else "drift", "" if loaded else "沒有載入",
+                     fix=_load_fix(path, HWMON_LABEL)))
     return rows
+
+
+def _good_target(link):
+    target = rel_layout.link_target(link)
+    return target if target and os.path.isdir(os.path.join(rel_layout.releases_dir(), target)) else ""
+
+
+def _link_fix(link):
+    """壞掉的 current* → 指向 current（不行就任一個好的連結）的 release：P0 的目標本來就是全部同一版。"""
+    for other in ("current", *rel_layout.link_names()):
+        target = _good_target(other)
+        if target:
+            return _link(os.path.join(rel_layout.home(), link), os.path.join("releases", target))
+    return _manual("沒有任何一個 current* 連結是好的：用 chill_release.py switch --target all")
 
 
 def check_links():
@@ -176,9 +224,10 @@ def check_links():
             continue
         for link in links:
             target = rel_layout.link_target(link)
-            ok = bool(target) and os.path.isdir(os.path.join(rel_layout.releases_dir(), target))
+            ok = bool(_good_target(link))
             rows.append(_row("release-link", link, "ok" if ok else "drift",
-                             target if ok else (f"指向不存在的 {target}" if target else "沒有連結"), name))
+                             target if ok else (f"指向不存在的 {target}" if target else "沒有連結"), name,
+                             None if ok else _link_fix(link)))
     return rows
 
 
@@ -205,7 +254,8 @@ def check_private_config():
         problems += [f"還有範例值 {p}" for p in PLACEHOLDERS if p in text]
         if component == "orchestrator" and _walk(data, "v1.lib_dir"):
             problems.append("設了 v1.lib_dir：release 裡的 orchestrator 會改用 live 的 dispatch")
-        rows.append(_row("private-config", component, "drift" if problems else "ok", "；".join(problems)))
+        rows.append(_row("private-config", component, "drift" if problems else "ok", "；".join(problems),
+                         fix=_manual(f"私有值只能手填 {path}：每個 key 要從 live 哪裡抄見 REPORT-cutover-prereqs.md §3")))
     return rows
 
 
@@ -227,9 +277,12 @@ def check_user_settings():
     rows = []
     for ref in USER_SETTINGS_HOOKS:
         hook = ref.format(home=_home())
-        problems = ([] if any(hook in c for c in commands) else ["settings 沒有引用"]) + \
-                   ([] if os.path.exists(hook) else ["檔案不存在"])
-        rows.append(_row("user-settings", hook.replace(_home(), "~"), "drift" if problems else "ok", "；".join(problems)))
+        referenced, exists = any(hook in c for c in commands), os.path.exists(hook)
+        problems = ([] if referenced else ["settings 沒有引用"]) + ([] if exists else ["檔案不存在"])
+        fix = _user_hook_fix(hook) if referenced and not exists else \
+            _manual(f"在 {path} 的 hooks 加上 {hook}（改 settings 要先問 Leon）")
+        rows.append(_row("user-settings", hook.replace(_home(), "~"), "drift" if problems else "ok", "；".join(problems),
+                         fix=fix))
     source = (((settings.get("extraKnownMarketplaces") or {}).get("chill-work") or {}).get("source") or {})
     where = source.get("path") or ""
     if where:
@@ -237,6 +290,15 @@ def check_user_settings():
         rows.append(_row("user-settings", "chill-guards marketplace", "ok" if in_release else "deferred",
                          "" if in_release else f"還指著 {where}（marketplace 改指 release 留到下一期）"))
     return rows
+
+
+def _user_hook_fix(hook):
+    """~/.claude/hooks/<名> 在 live 是 symlink 到 ~/.claude/skills/dispatch/hooks/<名>（B3 後解析進 release）。"""
+    user_hooks = os.path.join(_home(), ".claude", "hooks")
+    source = os.path.join(_home(), ".claude", "skills", "dispatch", "hooks", os.path.basename(hook))
+    if os.path.dirname(hook) == user_hooks and os.path.isfile(source):
+        return _link(hook, source)
+    return _manual(f"{hook} 不存在，release 裡也找不到同名的 hook")
 
 
 def _path_tokens(text):
@@ -297,17 +359,21 @@ def check_engine_paths():
     不能再有任何常駐程序、hook 跑它底下的程式碼。"""
     rows = []
     dispatch = os.path.join(_home(), ".claude", "skills", "dispatch")
+    want = os.path.join(rel_layout.home(), "current", "dispatch")
+    fix = _link(dispatch, want) if os.path.islink(dispatch) or not os.path.lexists(dispatch) else \
+        _manual(f"{dispatch} 是實體目錄：改名搬到 {rel_layout.home()}/legacy/ 再跑 apply（不刪）")
     if not os.path.lexists(dispatch):
-        rows.append(_row("engine", "~/.claude/skills/dispatch", "drift", "不存在"))
+        rows.append(_row("engine", "~/.claude/skills/dispatch", "drift", "不存在", fix=fix))
     else:
         inside = _inside(os.path.realpath(dispatch), os.path.realpath(rel_layout.home()))
         rows.append(_row("engine", "~/.claude/skills/dispatch", "ok" if inside else "drift",
-                         "" if inside else f"解析到 {os.path.realpath(dispatch)}，應指向 {rel_layout.home()}/current/dispatch"))
+                         "" if inside else f"解析到 {os.path.realpath(dispatch)}，應指向 {want}", fix=fix))
     refs = [f"{where} → {path.replace(_home(), '~')}（{kind}）"
             for where, path in _engine_sources() for kind in [_engine_ref(path)] if kind]
     rows.append(_row("engine", "~/orchestrator", "drift" if refs else "ok",
                      "；".join(refs[:6]) + (f"（還有 {len(refs) - 6} 處）" if len(refs) > 6 else "") if refs
-                     else "workspace（沒有程式碼引用它）"))
+                     else "workspace（沒有程式碼引用它）",
+                     fix=_manual("把這些引用改指 ~/.chill-work/current/…（plist 用 orch_instance.py plist 重產）")))
     return rows
 
 
@@ -335,7 +401,14 @@ def main(argv=None):
     c = sub.add_parser("check")
     c.add_argument("--instance")
     c.add_argument("--json", action="store_true")
+    a = sub.add_parser("apply", help="只做 drift 列的 fix；先備份到 ~/.chill-work/backups/<ts>/")
+    a.add_argument("--instance")
+    a.add_argument("--dry-run", action="store_true")
+    a.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+    if args.cmd == "apply":
+        import converge_apply
+        return converge_apply.main(args)
     try:
         rows = check(args.instance)
     except (ValueError, KeyError) as exc:

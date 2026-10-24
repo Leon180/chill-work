@@ -90,6 +90,7 @@ jobs:
         run: |
           python3 release/test_release.py
           python3 release/test_converge.py
+          python3 release/test_converge_apply.py
           python3 release/test_selftest.py
       - name: hooks
         working-directory: hooks

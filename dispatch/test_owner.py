@@ -39,7 +39,7 @@ class Base(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)
-        for key in ("ORCH_INSTANCE", "CLAUDE_JOB_DIR"):
+        for key in ("ORCH_INSTANCE", "CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID"):
             os.environ.pop(key, None)
         lineage._files.clear()
         lineage._memo.update(key=None)
@@ -90,6 +90,35 @@ class OwnerAtDispatchTest(Base):
         instances.write_owner("dddd0001", {"instance": "work", "orchestrator": W_ORCH, "parent": W_ORCH})
         instances.tag("dddd0001", "personal")
         self.assertEqual(instances.attribute("dddd0001"), ("personal", "owner"))
+
+
+class DesktopCallerTest(Base):
+    """桌面 app 的互動 session 沒有 CLAUDE_JOB_DIR，身分改看 CLAUDE_CODE_SESSION_ID。"""
+    DESK = "0d0d0d0d-1111-2222-3333-444444444444"
+
+    def test_caller_id_prefers_job_dir_then_session_id(self):
+        self.assertEqual(instances.caller_id({"CLAUDE_JOB_DIR": f"/x/jobs/{P_ORCH}", "CLAUDE_CODE_SESSION_ID": self.DESK}),
+                         P_ORCH)
+        self.assertEqual(instances.caller_id({"CLAUDE_CODE_SESSION_ID": self.DESK}), "0d0d0d0d")
+        self.assertEqual(instances.caller_id({"CLAUDE_CODE_SESSION_ID": "not-hex"}), "")
+        self.assertEqual(instances.caller_id({}), "")
+
+    def test_registered_desktop_session_owns_its_workers(self):
+        with open(os.path.join(self.t, "reg-p"), "a") as handle:
+            handle.write("0d0d0d0d  # desktop orchestrator\n")
+        owner = instances.owner_for_caller({"CLAUDE_CODE_SESSION_ID": self.DESK})
+        self.assertEqual(owner, {"instance": "personal", "orchestrator": "0d0d0d0d", "parent": "0d0d0d0d"})
+        self.assertEqual(instances.current({"CLAUDE_CODE_SESSION_ID": self.DESK, "PWD": "/"}), "personal")
+
+    def test_unregistered_desktop_session_still_goes_to_work(self):
+        owner = instances.owner_for_caller({"CLAUDE_CODE_SESSION_ID": self.DESK})
+        self.assertEqual(owner, {"instance": "work", "orchestrator": W_ORCH, "parent": "0d0d0d0d"})
+
+    def test_intent_records_desktop_dispatcher(self):
+        with mock.patch.object(inbox, "INTENT", self.intent_path), \
+                mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": self.DESK}):
+            inbox.record_intent("eeee0001", {"slug": "s", "name": "n"})
+        self.assertEqual(json.load(open(self.intent_path))["eeee0001"]["dispatched_by_session"], "0d0d0d0d")
 
 
 class OrderTest(Base):

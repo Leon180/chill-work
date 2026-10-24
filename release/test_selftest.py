@@ -109,6 +109,55 @@ class CurrentPath(Base):
         self.assertIn("V1_LIB=/nonexistent/dispatch", msg)
 
 
+class Interactive(unittest.TestCase):
+    """T8：kind=interactive 的現任 orchestrator 有沒有 session。查不到只 WARN，從不 FAIL。"""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="selftest-inter-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.sessions = os.path.join(self.tmp, "sessions")
+        os.makedirs(self.sessions)
+        self.reg = os.path.join(self.tmp, "reg-desk")
+        self.regs = os.path.join(self.tmp, "regs.json")
+        cfg = os.path.join(self.tmp, "inst.json")
+        with open(cfg, "w") as handle:
+            json.dump({"instances": [{"name": "desktop", "root_cwd": self.tmp, "registry": self.reg,
+                                      "panel_port": 18799, "term_port": 18800}]}, handle)
+        patcher = mock.patch.dict(os.environ, {"ORCH_INSTANCES_FILE": cfg, "ORCH_REGISTRATIONS_FILE": self.regs})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        with open(self.reg, "w") as handle:
+            handle.write("0d0d0d0d  # orchestrator\n")
+
+    def kind(self, kind):
+        with open(self.regs, "w") as handle:
+            json.dump({"0d0d0d0d": {"id": "0d0d0d0d", "kind": kind, "instance": "desktop"}}, handle)
+
+    def session(self, kind):
+        with open(os.path.join(self.sessions, "1.json"), "w") as handle:
+            json.dump({"sessionId": "0d0d0d0d-1111-2222-3333-444444444444", "kind": kind}, handle)
+
+    def t8(self, want=("work", "desktop")):
+        return selftest.t8_interactive(want, sessions_dir=self.sessions)
+
+    def test_skip_when_current_is_bg_or_unregistered(self):
+        self.assertIsNone(self.t8()[0])                 # 沒有紀錄＝bg
+        self.kind("bg")
+        self.assertIsNone(self.t8()[0])
+        self.kind("interactive")
+        self.assertIsNone(self.t8(("work",))[0])
+
+    def test_warn_when_interactive_session_gone(self):
+        self.kind("interactive")
+        self.assertEqual(self.t8()[0], "warn")
+        self.session("background")
+        self.assertEqual(self.t8()[0], "warn")
+
+    def test_pass_when_interactive_session_present(self):
+        self.kind("interactive")
+        self.session("interactive")
+        self.assertIs(self.t8()[0], True)
+
+
 class Ports(unittest.TestCase):
     def test_int_and_list_ports(self):
         st = {"ports": {"work": [8787, 8799], "personal": 8790, "app": 8802}}

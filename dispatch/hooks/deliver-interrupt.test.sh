@@ -78,6 +78,16 @@ for bad in '' 'not json' '{"session_id":"../../etc"}' '{"session_id":"x"}'; do
   ok test "$rc" = 0 -a ! -s "$OUT" -- "輸入 [$bad] → 放行"
 done
 
+echo "=== 桌面 app 的 orchestrator：信箱在 chill-inbox/<前 8 碼>/ ==="
+DSID="cafef00d-1111-2222-3333-444444444444"
+DBOX="$TMPHOME/.claude/chill-inbox/${DSID:0:8}"
+mkdir -p "$DBOX"; printf '先停手\n' > "$DBOX/20261024T000000Z-reply-int-panel.md"
+printf '{"session_id":"%s","hook_event_name":"PostToolUse","tool_name":"Bash"}' "$DSID" \
+  | HOME="$TMPHOME" ORCH_MAIL_DIR="$STORE" ORCH_MAIL_PY="$MAIL_PY" bash "$H" >"$OUT" 2>/dev/null
+ok is_post_tool_use -- "輸出 PostToolUse additionalContext"
+ok bash -c "jq -r '.hookSpecificOutput.additionalContext' '$OUT' | grep -q '先停手'" -- "內文在 additionalContext"
+ok test ! -e "$DBOX/20261024T000000Z-reply-int-panel.md" -- "已從 chill-inbox 取走"
+
 echo "=== 速度：沒有 interrupt 檔時（每次工具呼叫都會跑）==="
 start=$(python3 -c 'import time; print(time.time())')
 for _ in $(seq 1 20); do run_hook; done

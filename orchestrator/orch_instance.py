@@ -13,7 +13,10 @@
   orch-instance spawn <name> [--dry-run] [--force] [--prompt-file <f>]
       起這個實例的 orchestrator（全新、乾淨：prompt 只有實例資訊，見 templates/orchestrator-prompt.md），
       id 寫進登記檔最後一行並標記實例。現任還在（agents 查得到、不是 stopped）就不另起。
-      **這是唯一會起 session 的子命令**；new 不會。
+      **這是唯一會起 session 的子命令**；new 不會。起好之後走 orchestrators.register（kind=bg）寫紀錄與登記檔。
+  orch-instance register <name> [--force]   在要當 orchestrator 的 session 裡跑：把自己註冊成 <name> 的現任
+      （任何 kind：bg job 或桌面 app 的 session；見 dispatch/orchestrators.py）
+  orch-instance unregister [<id>]           取消註冊（預設呼叫者自己）
 
 new 也會在 ~/.cat-cafe-panel/default-pick.json 不存在時寫入吉伊卡娃組合（所有實例共用；已存在不動）。
 
@@ -29,7 +32,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import time
 
 V2_DIR = os.path.dirname(os.path.abspath(__file__))
 # 面板是 repo 裡的相鄰目錄。用 realpath：方案 A 下 ~/orchestrator 是指向 <repo>/orchestrator 的 symlink，
@@ -109,6 +111,12 @@ def _instances():
         sys.path.insert(0, path)
     import instances
     return instances
+
+
+def _orchestrators():
+    _instances()
+    import orchestrators
+    return orchestrators
 
 
 def plist_dir():
@@ -435,17 +443,20 @@ def cmd_spawn(args):
         return 0
     os.makedirs(spec["root_cwd"], exist_ok=True)
     jid = _launch_orchestrator(spec, prompt)
-    line = f"{jid}  # {spec['name']} orchestrator（orch-instance spawn {time.strftime('%F %T')}）\n"
-    try:
-        with open(spec["registry"], "rb") as handle:
-            ends_clean = handle.read().endswith(b"\n") or handle.tell() == 0
-    except FileNotFoundError:
-        ends_clean = True
-    with open(spec["registry"], "a", encoding="utf-8") as handle:
-        handle.write(("" if ends_clean else "\n") + line)
+    # 現任還在不在上面已經查過（或人加了 --force），這裡一律交接
+    _orchestrators().register(spec["name"], force=True,
+                              who={"id": jid, "kind": "bg", "name": f"orch-{spec['name']}", "registered_by": "spawn"})
     inst.tag(jid, spec["name"], [spec])
     print(f"已起 {jid}，寫進 {spec['registry']} 最後一行，並標記為 {spec['name']}")
     return 0
+
+
+def cmd_register(args):
+    return _orchestrators().main(["register", args.name] + (["--force"] if args.force else []))
+
+
+def cmd_unregister(args):
+    return _orchestrators().main(["unregister"] + ([args.id] if args.id else []))
 
 
 def cmd_plist(args):
@@ -476,6 +487,11 @@ def _parser():
     spawn.add_argument("--prompt-file")
     spawn.add_argument("--force", action="store_true")
     spawn.add_argument("--dry-run", action="store_true")
+    reg = sub.add_parser("register")
+    reg.add_argument("name")
+    reg.add_argument("--force", action="store_true")
+    unreg = sub.add_parser("unregister")
+    unreg.add_argument("id", nargs="?")
     pl = sub.add_parser("plist")
     pl.add_argument("name")
     pl.add_argument("kind", nargs="?", default="panel", choices=("watchdog", "panel"))
@@ -487,7 +503,7 @@ def _parser():
 def main(argv=None):
     args = _parser().parse_args(argv)
     handler = {"new": cmd_new, "list": cmd_list, "status": cmd_status, "plist": cmd_plist,
-               "spawn": cmd_spawn}[args.cmd]
+               "spawn": cmd_spawn, "register": cmd_register, "unregister": cmd_unregister}[args.cmd]
     try:
         return handler(args)
     except (ValueError, KeyError, RuntimeError) as exc:

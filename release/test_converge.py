@@ -129,6 +129,20 @@ class Machine(unittest.TestCase):
         self.assertEqual(self.drift(), [])
         self.assertEqual(self.run_check(), 0)
 
+    def test_desktop_instance_needs_panel_but_no_watchdog(self):
+        self.write_instances([{"name": "work", "extra_panels": [{"port": 8799, "label": "com.leon.cat-panel.work-chill"}]},
+                              {"name": "app", "root_cwd": self.home, "panel_port": 8802, "term_port": 8803},
+                              {"name": "desktop", "root_cwd": self.home, "panel_port": 8810, "term_port": 8811,
+                               "orchestrator_kind": "desktop"}])
+        kinds = [w["kind"] for w in converge.expected_plists() if w["instance"] == "desktop"]
+        self.assertEqual(kinds, ["panel"])
+        os.symlink(os.path.join("releases", RELEASE), os.path.join(self.chill, "current-desktop"))
+        want = next(w for w in converge.expected_plists() if w["instance"] == "desktop")
+        self.assertIn("com.leon.cat-panel.desktop", " ".join(f["item"] for f in self.drift()))
+        self.write_plist(want["path"], want["plist"])
+        os.environ["LOADED"] += " com.leon.cat-panel.desktop"
+        self.assertEqual(self.drift(), [])
+
     def test_missing_instance_link_is_drift(self):
         os.unlink(os.path.join(self.chill, "current-app"))
         self.assertIn("current-app", " ".join(f["item"] for f in self.drift()))

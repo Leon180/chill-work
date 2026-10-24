@@ -37,7 +37,7 @@ class MoveRehearsal(unittest.TestCase):
         for home in (self.a, self.b):
             os.makedirs(os.path.join(home, ".claude"))
         for key in ("ORCH_PROJECTS_DIR", "PANEL_DECISIONS_PATH", "ORCH_MAIL_DIR", "EVENT_BUS_DB", "CHILL_INSTANCE",
-                    "ORCH_INSTANCE", "PANEL_ORCH_INSTANCE", "CLAUDE_JOB_DIR"):
+                    "ORCH_INSTANCE", "PANEL_ORCH_INSTANCE", "CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID"):
             os.environ.pop(key, None)
         self.on(self.a)
         self.seed_machine_a()

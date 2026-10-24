@@ -96,6 +96,13 @@ if [ -z "$ORCH_ID" ]; then
   log "$ORCH_REGISTRY 讀不到任何 orchestrator id，不動作"; exit 1
 fi
 
+# 桌面 app 的互動 session（orch_instance.py adopt 登記、信箱在 chill-inbox/<id>/、沒有 jobs 目錄）不是 bg job，
+# respawn 會從它的 transcript 另起一支 bg 複本——絕對不叫。desktop 實例本來就沒有 watchdog，這是防呆。
+if [ ! -d "${ORCH_JOBS_DIR:-$HOME/.claude/jobs}/$ORCH_ID" ] \
+   && [ -d "${CHILL_INBOX_DIR:-$HOME/.claude/chill-inbox}/$ORCH_ID" ]; then
+  log_skip_once "$ORCH_ID 是桌面 app 的互動 session（chill-inbox），不叫回"; exit 0
+fi
+
 active=$(cat "$ACTIVE_FILE" 2>/dev/null) || { log "讀不到 ${ACTIVE_FILE}，不動作"; exit 1; }
 if [ "$active" != "$EXPECT_ACTIVE" ]; then
   log_skip_once "當班標記是「${active}」不是「${EXPECT_ACTIVE}」，不叫回 $ORCH_ID"; exit 0

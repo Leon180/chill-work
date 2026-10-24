@@ -103,6 +103,22 @@ check 2 "兩則一起擋"
 ok bash -c "grep -q 'a.md' '$ERR' && grep -q 'b.txt' '$ERR'" -- "兩則都出現在 stderr"
 check 0 "兩則送完之後 inbox 空了，要放行"
 
+echo "=== 桌面 app 的 orchestrator：沒有 jobs 目錄，信箱在 chill-inbox/<前 8 碼>/ ==="
+DSID="cafef00d-1111-2222-3333-444444444444"
+DBOX="$TMPHOME/.claude/chill-inbox/${DSID:0:8}"
+run_desk() { printf '{"session_id":"%s","hook_event_name":"Stop"}' "$DSID" \
+  | HOME="$TMPHOME" ORCH_MAIL_DIR="$STORE" ORCH_MAIL_PY="$MAIL_PY" bash "$H" >/dev/null 2>"$ERR"; }
+run_desk; rc=$?
+ok test "$rc" = 0 -- "沒有 chill-inbox 目錄 → 放行"
+mkdir -p "$DBOX"; printf 'worker 回報：完成\n' > "$DBOX/20261024T000000Z-report-worker.md"
+run_desk; rc=$?
+ok test "$rc" = 2 -- "chill-inbox 有信 → 擋住並遞送"
+ok grep -q 'worker 回報：完成' "$ERR" -- "內文出現在 stderr"
+ok test "$(ls "$DBOX/.done" | wc -l | tr -d ' ')" = 1 -- "搬進 chill-inbox/<id>/.done"
+ok test ! -e "$TMPHOME/.claude/jobs/${DSID:0:8}" -- "沒有在 jobs/ 底下建目錄"
+run_desk; rc=$?
+ok test "$rc" = 0 -- "送過的不再送"
+
 echo "=== 邊界：沒有 session_id → 放行，不可以炸 ==="
 ok bash -c "printf '{}' | HOME='$TMPHOME' bash '$H' >/dev/null 2>&1" -- "exit=0"
 

@@ -20,7 +20,8 @@ class Base(unittest.TestCase):
         self.cfg = os.path.join(self.tmp, "orch-instances.json")
         self.jobs = os.path.join(self.tmp, "jobs")
         patcher = mock.patch.dict(os.environ, {"ORCH_INSTANCES_FILE": self.cfg, "ORCH_JOBS_DIR": self.jobs,
-                                                "ORCH_INSTANCE": "", "CLAUDE_JOB_DIR": ""})
+                                                "ORCH_INSTANCE": "", "CLAUDE_JOB_DIR": "",
+                                                "CLAUDE_CODE_SESSION_ID": ""})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -96,6 +97,14 @@ class Ownership(Base):
         self.assertEqual(instances.current(env={"ORCH_INSTANCE": "work", "CLAUDE_JOB_DIR": "/x/jobs/deadbeef"}), "work")
         with self.assertRaises(instances.UnknownInstance):
             instances.current(env={"ORCH_INSTANCE": "ghost"})
+
+    def test_orchestrator_kind_defaults_and_validates(self):
+        self.write({"instances": [{"name": "desk", "root_cwd": "/tmp", "orchestrator_kind": "desktop", "panel_port": 18799, "term_port": 18800}]})
+        kinds = {s["name"]: s["orchestrator_kind"] for s in instances.load()}
+        self.assertEqual(kinds, {"work": "bg", "desk": "desktop"})
+        self.write({"instances": [{"name": "desk", "root_cwd": "/tmp", "orchestrator_kind": "cloud", "panel_port": 18799, "term_port": 18800}]})
+        with self.assertRaises(instances.InstanceConfigError):
+            instances.load()
 
     def test_filter_rows_returns_new_list(self):
         self.personal()

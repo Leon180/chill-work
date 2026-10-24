@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -236,6 +237,14 @@ class NotifyTest(unittest.TestCase):
             self.assertEqual(handle.read(), "body\n")
         self.assertTrue(sent[1][1].startswith("error"))
         self.assertEqual(os.listdir(os.path.join(self.jobs, "725326cf", "inbox")), ["hwmon-19700101T000000Z-swap.md"])
+
+    def test_deliver_to_desktop_orchestrator_uses_chill_inbox(self):
+        chill = os.path.join(self.tmp, "chill")
+        os.makedirs(os.path.join(chill, "0d0d0d0d"))
+        with mock.patch.dict(os.environ, {"CHILL_INBOX_DIR": chill}):
+            sent = notify.deliver(self.jobs, [("desktop", "0d0d0d0d")], "body\n", "swap", now=0)
+        self.assertEqual(sent[0][1], os.path.join(chill, "0d0d0d0d", "hwmon-19700101T000000Z-swap.md"))
+        self.assertFalse(os.path.exists(os.path.join(self.jobs, "0d0d0d0d")))
 
 
 class TickTest(unittest.TestCase):

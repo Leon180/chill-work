@@ -109,6 +109,46 @@ class CurrentPath(Base):
         self.assertIn("V1_LIB=/nonexistent/dispatch", msg)
 
 
+class Desktop(unittest.TestCase):
+    """T8：desktop 實例的現任 orchestrator 有沒有互動 session。查不到只 WARN，從不 FAIL。"""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="selftest-desk-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.sessions = os.path.join(self.tmp, "sessions")
+        os.makedirs(self.sessions)
+        self.reg = os.path.join(self.tmp, "reg-desk")
+        cfg = os.path.join(self.tmp, "inst.json")
+        with open(cfg, "w") as handle:
+            json.dump({"instances": [{"name": "desktop", "root_cwd": self.tmp, "registry": self.reg,
+                                      "panel_port": 18799, "term_port": 18800, "orchestrator_kind": "desktop"}]}, handle)
+        patcher = mock.patch.dict(os.environ, {"ORCH_INSTANCES_FILE": cfg})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def session(self, sid, kind):
+        with open(os.path.join(self.sessions, "1.json"), "w") as handle:
+            json.dump({"sessionId": sid + "-1111-2222-3333-444444444444", "kind": kind}, handle)
+
+    def t8(self, want=("work", "desktop")):
+        return selftest.t8_desktop(want, sessions_dir=self.sessions)
+
+    def test_skip_without_desktop_instance(self):
+        self.assertIsNone(self.t8(("work",))[0])
+
+    def test_warn_when_not_adopted_or_session_gone(self):
+        self.assertEqual(self.t8()[0], "warn")
+        with open(self.reg, "w") as handle:
+            handle.write("0d0d0d0d  # desktop orchestrator\n")
+        self.session("0d0d0d0d", "background")
+        self.assertEqual(self.t8()[0], "warn")
+
+    def test_pass_when_interactive_session_present(self):
+        with open(self.reg, "w") as handle:
+            handle.write("0d0d0d0d  # desktop orchestrator\n")
+        self.session("0d0d0d0d", "interactive")
+        self.assertIs(self.t8()[0], True)
+
+
 class Ports(unittest.TestCase):
     def test_int_and_list_ports(self):
         st = {"ports": {"work": [8787, 8799], "personal": 8790, "app": 8802}}

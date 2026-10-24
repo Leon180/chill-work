@@ -137,5 +137,16 @@ env HOME="$TMP/home" CLAUDE_BIN="$TMP/claude" DAEMON_LOG="$TMP/log-killed" ACTIV
   /bin/bash "$WD" >/dev/null 2>&1
 check "work 的 SKIP_STATE 維持舊路徑" "$(ls "$TMP/home/.claude" | tr '\n' ' ')" "orch-watchdog.last-skip orch-watchdog.personal.last-skip "
 
+echo "=== 桌面 app 的 orchestrator（chill-inbox/<id>，沒有 jobs 目錄）→ 不叫回 ==="
+mkdir -p "$TMP/jobs" "$TMP/chill/d92c8abd"
+printf 'd92c8abd  # 當班\n' > "$TMP/registry"
+reset; out=$(run "$TMP/log-dead" ORCH_JOBS_DIR="$TMP/jobs" CHILL_INBOX_DIR="$TMP/chill"); rc=$?
+check "exit 0" "$rc" "0"
+check "沒有呼叫 respawn" "$(cat "$TMP/respawned" 2>/dev/null)" ""
+contains "log 寫明是互動 session" "$out" "互動 session"
+mkdir -p "$TMP/jobs/d92c8abd"
+reset; out=$(run "$TMP/log-dead" ORCH_JOBS_DIR="$TMP/jobs" CHILL_INBOX_DIR="$TMP/chill")
+check "有 jobs 目錄（bg job）→ 照舊叫回" "$(cat "$TMP/respawned" 2>/dev/null)" "d92c8abd"
+
 printf '\n通過 %d、失敗 %d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

@@ -9,9 +9,14 @@ worker 歸屬：派工的 launcher（dispatch.sh／orch.sh）在拿到 8 碼 id 
   標記檔 → 出現在哪個實例的登記檔（orchestrator 自己）→ 都沒有就是 `work`。
 沒有標記的舊 worker 一律歸 `work`——那正是它們被派出去時唯一存在的實例。
 
-launcher 怎麼知道自己屬於哪個實例：`ORCH_INSTANCE` 環境變數 → 呼叫者自己的 job id
-（`$CLAUDE_JOB_DIR` 的 basename）在哪個實例的登記檔裡 → `work`。
+launcher 怎麼知道自己屬於哪個實例：`ORCH_INSTANCE` 環境變數 → 呼叫者自己的 session id
+（`caller_id()`：`$CLAUDE_JOB_DIR` 的 basename；桌面 app 的互動 session 沒有它，用 `$CLAUDE_CODE_SESSION_ID`）
+在哪個實例的登記檔裡 → `work`。
 第二條讓 orchestrator 不必記得帶環境變數：它本來就登記在自己實例的登記檔。
+
+orchestrator 有兩種（實例的 `orchestrator_kind`）：`bg`（預設，`claude --bg` job，watchdog 會 respawn）與
+`desktop`（桌面 app 的互動 session，由 `orch_instance.py adopt` 登記；沒有 jobs 目錄，信箱在
+`~/.claude/chill-inbox/<id>/`，見 `inbox_dir()`）。
 
 用法（給 shell 用）：
   instances.py current                 印出呼叫者所屬實例
@@ -53,6 +58,7 @@ WORK_DEFAULTS = {
     "watchdog_label": "com.leon.orch-watchdog",   # 沿用既有 label，避免同一支被兩個 watchdog 叫
     "panel_label": "com.leon.cat-panel.work",
 }
+ORCHESTRATOR_KINDS = ("bg", "desktop")
 _REQUIRED = ("name", "registry", "decisions_path", "panel_port", "term_port", "user_dir", "root_cwd")
 _PATH_KEYS = ("registry", "decisions_path", "mail_dir", "bus_path", "user_dir", "worlds_dir", "root_cwd")
 # 歸不到任何實例的信（寄件者不是 session、session 沒標記也不在任何登記檔）放這裡，等 Leon 看——**不猜**。
@@ -73,6 +79,36 @@ def config_path():
 
 def jobs_dir():
     return os.path.expanduser(os.environ.get("ORCH_JOBS_DIR") or "~/.claude/jobs")
+
+
+def chill_inbox_root():
+    """互動 session（桌面 app）的信箱根目錄。`~/.claude/jobs/` 歸 Claude Code 管，不在那裡替互動 session 建目錄。"""
+    return os.path.expanduser(os.environ.get("CHILL_INBOX_DIR") or "~/.claude/chill-inbox")
+
+
+def inbox_dir(sid, jobs=None):
+    """某 session 的信箱：有 `jobs/<id>/` → `jobs/<id>/inbox`（bg job，原本的行為）；
+    否則有 `chill-inbox/<id>/`（只有 `orch_instance.py adopt` 會建）→ 它本身；都沒有回 None。
+    hooks（deliver-inbox.sh／deliver-interrupt.sh）、hwmon_notify、dispatch.sh --tell 用同一條規則。"""
+    sid = str(sid or "")[:8]
+    if not _JID.match(sid):
+        return None
+    job = os.path.join(jobs or jobs_dir(), sid)
+    if os.path.isdir(job):
+        return os.path.join(job, "inbox")
+    box = os.path.join(chill_inbox_root(), sid)
+    return box if os.path.isdir(box) else None
+
+
+def caller_id(env=None):
+    """呼叫者自己的 session id（8 碼）：`$CLAUDE_JOB_DIR` 的 basename（bg job）→ `$CLAUDE_CODE_SESSION_ID`
+    （桌面 app 的互動 session 沒有 jobs 目錄）→ ""。"""
+    env = os.environ if env is None else env
+    own = os.path.basename((env.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
+    if _JID.match(own):
+        return own
+    own = str(env.get("CLAUDE_CODE_SESSION_ID") or "").strip()[:8]
+    return own if _JID.match(own) else ""
 
 
 ROOT_MARKER = "instance.json"
@@ -147,6 +183,10 @@ def _validate_one(raw):
         port = spec[key]
         if not isinstance(port, int) or isinstance(port, bool) or not 1024 <= port <= 65535:
             raise InstanceConfigError(f"實例 {name} 的 {key} 不合法：{port!r}")
+    if spec.get("orchestrator_kind", "bg") not in ORCHESTRATOR_KINDS:
+        raise InstanceConfigError(f"實例 {name} 的 orchestrator_kind 必須是 {'／'.join(ORCHESTRATOR_KINDS)}："
+                                  f"{spec.get('orchestrator_kind')!r}")
+    spec["orchestrator_kind"] = spec.get("orchestrator_kind") or "bg"
     for key in ("max_workers", "max_awaiting_human"):
         mw = spec.get(key)
         if mw is not None and (not isinstance(mw, int) or isinstance(mw, bool) or mw < 0):
@@ -240,7 +280,7 @@ def _orchestrator_instance(jid, specs):
 
 def current(env=None, specs=None):
     """呼叫者（launcher）所屬實例：CHILL_INSTANCE／ORCH_INSTANCE（寫錯名字就失敗，不默默歸 work）
-    → cwd 在某個實例根目錄底下 → 呼叫者自己的 job 在哪個實例的登記檔 → work。"""
+    → cwd 在某個實例根目錄底下 → 呼叫者自己的 session（caller_id）在哪個實例的登記檔 → work。"""
     env = os.environ if env is None else env
     specs = specs if specs is not None else load()
     explicit = (env.get("CHILL_INSTANCE") or env.get("ORCH_INSTANCE") or "").strip()
@@ -255,8 +295,8 @@ def current(env=None, specs=None):
         root = spec.get("root")
         if root and (cwd == os.path.realpath(root) or cwd.startswith(os.path.realpath(root) + os.sep)):
             return spec["name"]
-    own = os.path.basename((env.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
-    if _JID.match(own):
+    own = caller_id(env)
+    if own:
         found = _orchestrator_instance(own, specs)
         if found:
             return found
@@ -307,14 +347,13 @@ def read_owner(jid):
 
 def owner_for_caller(env=None, specs=None):
     """派工當下的歸屬（Leon 2026-10-15：「屬於 work 的 orchestrator assign 出去的 worker 應該只出現在那個對應的 panel」）。
-    parent＝呼叫者自己的 session（$CLAUDE_JOB_DIR）。順序：
+    parent＝呼叫者自己的 session（`caller_id()`）。順序：
       parent 有 owner → 繼承它的 instance／orchestrator（manager／worker 再派出去的子 session 跟著父親）；
       parent 是某實例登記的 orchestrator → 那個實例、orchestrator＝parent；
       其他 → current()（ORCH_INSTANCE 或 work）與該實例現任 orchestrator。"""
     env = os.environ if env is None else env
     specs = specs if specs is not None else load()
-    parent = os.path.basename((env.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
-    parent = parent if _JID.match(parent) else ""
+    parent = caller_id(env)
     if parent:
         inherited = read_owner(parent)
         if inherited and inherited["instance"] in {s["name"] for s in specs}:

@@ -119,6 +119,91 @@ class OrchInstance(unittest.TestCase):
             self.assertEqual(orch_instance.orch_dir_for("work"), os.path.join(chill, "current-work", "orchestrator"))
 
 
+class DesktopKind(unittest.TestCase):
+    """--kind desktop 與 adopt：orchestrator 是桌面 app 的互動 session（沒有 jobs 目錄、信箱在 chill-inbox）。"""
+    SID = "cafef00d-1111-2222-3333-444444444444"
+
+    def setUp(self):
+        OrchInstance.setUp(self)
+        self.sessions = os.path.join(self.home, ".claude", "sessions")
+        self.chill = os.path.join(self.home, ".claude", "chill-inbox")
+        os.makedirs(self.sessions)
+        extra = {"ORCH_SESSIONS_DIR": self.sessions, "CHILL_INBOX_DIR": self.chill,
+                 "CLAUDE_CODE_SESSION_ID": self.SID, "CLAUDE_PID": "4242"}
+        patcher = mock.patch.dict(os.environ, extra)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("CLAUDE_JOB_DIR", None)
+        self.session_file(kind="interactive")
+        with mock.patch("sys.stdout", io.StringIO()):
+            orch_instance.main(["new", "desktop", "--root", self.home, "--port", "18799", "--kind", "desktop"])
+
+    def session_file(self, **fields):
+        rec = {"pid": 4242, "sessionId": self.SID, "name": "桌面 orchestrator", "hostSessionId": "local_abc", **fields}
+        with open(os.path.join(self.sessions, "4242.json"), "w", encoding="utf-8") as handle:
+            json.dump(rec, handle)
+
+    def adopt(self, name="desktop"):
+        out = io.StringIO()
+        with mock.patch("sys.stdout", out):
+            orch_instance.main(["adopt", name])
+        return out.getvalue()
+
+    def test_new_desktop_writes_kind_and_panel_but_no_watchdog(self):
+        spec = self.inst.get("desktop")
+        self.assertEqual(spec["orchestrator_kind"], "desktop")
+        paths = orch_instance.plist_paths(spec)
+        self.assertTrue(os.path.exists(paths["panel"]))
+        self.assertFalse(os.path.exists(paths["watchdog"]))
+        self.assertEqual(self.inst.get("work")["orchestrator_kind"], "bg")
+
+    def test_spawn_refuses_desktop(self):
+        with self.assertRaises(SystemExit):
+            orch_instance.main(["spawn", "desktop", "--dry-run"])
+
+    def test_adopt_registers_self_and_creates_chill_inbox_only(self):
+        out = self.adopt()
+        self.assertEqual(self.inst.current_orchestrator("desktop"), "cafef00d")
+        self.assertTrue(os.path.isdir(os.path.join(self.chill, "cafef00d")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".claude", "jobs", "cafef00d")))
+        self.assertIn("claude://claude.ai/epitaxy/local_abc", out)
+        self.assertEqual(self.inst.inbox_dir("cafef00d"), os.path.join(self.chill, "cafef00d"))
+        owner = self.inst.owner_for_caller({"CLAUDE_CODE_SESSION_ID": self.SID, "PWD": "/"})
+        self.assertEqual(owner, {"instance": "desktop", "orchestrator": "cafef00d", "parent": "cafef00d"})
+
+    def test_adopt_twice_does_not_duplicate(self):
+        self.adopt()
+        self.assertIn("已經是", self.adopt())
+        with open(self.inst.get("desktop")["registry"], encoding="utf-8") as handle:
+            self.assertEqual(handle.read().count("cafef00d"), 1)
+
+    def test_adopt_refuses_bg_instance(self):
+        with self.assertRaises(SystemExit):
+            self.adopt("work")
+        self.assertNotIn("cafef00d", self.inst.registry_ids(self.inst.get("work")["registry"]))
+
+    def test_adopt_refuses_non_interactive_session(self):
+        self.session_file(kind="background")
+        with self.assertRaises(SystemExit):
+            self.adopt()
+
+    def test_adopt_refuses_bg_job_env(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_JOB_DIR": os.path.join(self.home, "jobs", "cafef00d")}):
+            with self.assertRaises(SystemExit):
+                self.adopt()
+
+    def test_adopt_refuses_without_session_env(self):
+        os.environ.pop("CLAUDE_CODE_SESSION_ID")
+        with self.assertRaises(SystemExit):
+            self.adopt()
+
+    def test_adopt_finds_session_file_without_pid(self):
+        os.environ.pop("CLAUDE_PID")
+        os.rename(os.path.join(self.sessions, "4242.json"), os.path.join(self.sessions, "9999.json"))
+        self.adopt()
+        self.assertEqual(self.inst.current_orchestrator("desktop"), "cafef00d")
+
+
 class SymlinkedInstall(unittest.TestCase):
     """F5：方案 A 下 ~/orchestrator 是指向 repo 的 symlink。面板路徑要落在 repo 的 panel/，不是 symlink 旁邊。"""
 

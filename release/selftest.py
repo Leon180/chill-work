@@ -15,6 +15,8 @@
                       state.json（hwmon 設定的 state_dir）在一個取樣週期（interval_s＋15 秒）內有更新
   T7 引擎連結         ~/.claude/hooks/*.sh 的 symlink、settings.json 裡 skills/dispatch/hooks/ 的 hook 都解析進 releases/；
                       orch.sh --doctor 沒有「不存在」
+  T8 桌面 orchestrator  orchestrator_kind=desktop 的實例：登記檔最後一個 id 在 ~/.claude/sessions/ 有 interactive 登記。
+                      查不到只印 WARN、不算失敗（互動 session 本來就會結束，換一支再 adopt 即可）
 """
 import argparse
 import glob
@@ -295,6 +297,41 @@ def t7_engine(rel=REL, home=None, chill=None):
     return True, f"{len(links)} 個 hook symlink、{len(refs)} 個 settings hook 都在 releases/ 裡；orch.sh --doctor 正常"
 
 
+def _instances_mod():
+    path = os.path.join(REL, "dispatch")
+    if path not in sys.path:
+        sys.path.insert(0, path)
+    import instances
+    return instances
+
+
+def t8_desktop(want, inst=None, sessions_dir=None):
+    """desktop 實例的現任 orchestrator 還有互動 session 在嗎？回 (True|None|"warn", 訊息)；從不回 False。"""
+    try:
+        inst = inst or _instances_mod()
+        specs = inst.load()
+    except (ImportError, ValueError, OSError) as exc:
+        return "warn", f"讀不到實例設定：{exc}"
+    desk = [s for s in specs if s["name"] in want and s.get("orchestrator_kind") == "desktop"]
+    if not desk:
+        return None, "沒有 desktop 實例"
+    sdir = sessions_dir or os.path.expanduser(os.environ.get("ORCH_SESSIONS_DIR") or "~/.claude/sessions")
+    live = set()
+    for path in glob.glob(os.path.join(sdir, "*.json")):
+        try:
+            with open(path, encoding="utf-8") as handle:
+                rec = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if isinstance(rec, dict) and rec.get("kind") == "interactive":
+            live.add(str(rec.get("sessionId") or "")[:8])
+    rows = [(s["name"], inst.current_orchestrator(s["name"], specs)) for s in desk]
+    missing = [f"{name}（{cur or '還沒 adopt'}）" for name, cur in rows if not cur or cur not in live]
+    if missing:
+        return "warn", "找不到互動 session：" + "、".join(missing) + "；在新的桌面 session 裡跑 orch_instance.py adopt <實例>"
+    return True, "、".join(f"{name}={cur}" for name, cur in rows) + " 的互動 session 在"
+
+
 def selftest_ports(selftest_cfg, want):
     """selftest.ports[實例] 可以是一個埠或一串埠（work 有 8787 和 8799）。"""
     out = []
@@ -324,14 +361,15 @@ def main(argv=None):
     sha = rel_layout.build_info(args.release).get("sha", "")
     current = current_root(args.release)
     checks = [("T1", lambda: t1_imports(current=current)), ("T2", t2_hooks), ("T3", lambda: t3_settings(current=current)),
-              ("T4", t4_mail), ("T5", lambda: t5_panel(ports, sha)), ("T6", lambda: t6_hwmon(labels)), ("T7", t7_engine)]
+              ("T4", t4_mail), ("T5", lambda: t5_panel(ports, sha)), ("T6", lambda: t6_hwmon(labels)), ("T7", t7_engine),
+              ("T8", lambda: t8_desktop(want))]
     failed = []
     for tag, fn in checks:
         if tag in skip:
             print(f"SKIP {tag}（設定略過）")
             continue
         ok, msg = fn()
-        print(f"{'SKIP' if ok is None else 'PASS' if ok else 'FAIL'} {tag} {msg}")
+        print(f"{'SKIP' if ok is None else 'WARN' if ok == 'warn' else 'PASS' if ok else 'FAIL'} {tag} {msg}")
         if ok is False:
             failed.append(tag)
     print(f"自我測試 {args.release} → {args.target}：" + (f"失敗 {','.join(failed)}" if failed else "全部通過"))

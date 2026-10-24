@@ -78,7 +78,7 @@ def _work_ports_set():
 
 
 def expected_plists():
-    """[{instance, kind, path, plist, defer}]：每個實例的面板（含 extra_panels）與 watchdog。"""
+    """[{instance, kind, path, plist, defer}]：每個實例的面板（含 extra_panels）與 watchdog（orchestrator_kind=desktop 沒有 watchdog）。"""
     chill = rel_layout.home()
     work_ports = _work_ports_set()
     out = []
@@ -90,6 +90,8 @@ def expected_plists():
             plist = orch_instance.panel_plist(spec, port=port, label=label, panel_dir=panel_dir)
             defer = DEFER_WORK_PANEL if name == "work" and port is None and not work_ports else None
             out.append({"instance": name, "kind": "panel", "plist": plist, "defer": defer})
+        if spec.get("orchestrator_kind") == "desktop":             # 互動 session 不能 respawn：desktop 沒有 watchdog
+            continue
         script = os.path.join(chill, "current", "orchestrator", "watchdog.sh")
         out.append({"instance": name, "kind": "watchdog", "plist": orch_instance.watchdog_plist(spec, script=script),
                     "defer": None})

@@ -41,7 +41,7 @@ import time
 import panel_resources
 
 JOBS_DIR = os.path.expanduser(os.environ.get("PANEL_JOBS_DIR") or "~/.claude/jobs")
-# 桌面 app 的 orchestrator（orch_instance.py adopt）沒有 jobs 目錄，信箱是 chill-inbox/<id>/ 本身。
+# 桌面 app 的 orchestrator（kind=interactive，orchestrators.py register）沒有 jobs 目錄，信箱是 chill-inbox/<id>/ 本身。
 CHILL_INBOX_DIR = os.path.expanduser(os.environ.get("CHILL_INBOX_DIR") or "~/.claude/chill-inbox")
 PROJECTS_DIR = os.path.expanduser(os.environ.get("PANEL_PROJECTS_DIR") or "~/.claude/projects")
 STUCK_IDLE_S = float(os.environ.get("PANEL_STUCK_IDLE_S") or 600)
@@ -74,8 +74,8 @@ def _top_level(box):
 
 
 def interactive_box(sid, jobs_dir=None):
-    """桌面 app 的 orchestrator 的信箱：沒有 `jobs/<id>/`、但有 `chill-inbox/<id>/`（只有 adopt 會建）→ 那個目錄；否則 None。
-    與 dispatch/instances.py `inbox_dir()`、orchestrator/delivery.py、deliver-inbox.sh 同一條規則。"""
+    """桌面 app 的 orchestrator 的信箱：沒有 `jobs/<id>/`、但有 `chill-inbox/<id>/`（orchestrators.py register 替
+    kind=interactive 建的）→ 那個目錄；否則 None。與 orchestrators.inbox_dir、delivery.py、deliver-inbox.sh 等價。"""
     sid = str(sid or "")
     if not sid or os.sep in sid or sid.startswith(".") or os.path.isdir(os.path.join(jobs_dir or JOBS_DIR, sid)):
         return None

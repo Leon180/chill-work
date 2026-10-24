@@ -27,7 +27,8 @@ transcript 有沒有在長、inbox 等幾則、能做不能做哪些動作）。
 
 ## 桌面 app 的 orchestrator（2026-10-24，desktop 實例）
 
-`orch_instance.py adopt` 登記的互動 session 沒有 `~/.claude/jobs/<id>/`、不在 `claude agents` 的 background 名單，
+orchestrator 是**註冊**的（`dispatch/orchestrators.py`）：紀錄的 kind 決定面板怎麼對它。
+kind=`interactive`（桌面 app 的 session）沒有 `~/.claude/jobs/<id>/`、不在 `claude agents` 的 background 名單，
 信箱是 `~/.claude/chill-inbox/<id>/`。判定它在不在看 `~/.claude/sessions/<pid>.json`（`kind: interactive`，
 pid 加啟動時間驗身分，同 `panel_proctree`）。**右欄不開終端**（attach 接不上、還會另起一支複本）：
 `primary()` 回 `primary: None`、`kind: "interactive"` 與 `app_link`（`claude://claude.ai/epitaxy/<hostSessionId>`），
@@ -138,9 +139,19 @@ def attachable_ids(path=None):
     return frozenset(e["id"] for e in entries(path)[0] if e["strict"])
 
 
+def kind_of(sid, jobs_dir=None):
+    """註冊紀錄的 kind（`orchestrators.kind_of`；沒有紀錄＝bg）。讀不到註冊檔或 lib 時退回檔案系統：
+    沒有 jobs 目錄、有 chill-inbox（register 替 interactive 建的）＝interactive——寧可少開一條終端。"""
+    try:
+        import orchestrators                 # panel.py 已把 dispatch 放進 sys.path
+        return orchestrators.kind_of(sid)
+    except (ImportError, ValueError, OSError):
+        return "interactive" if panel_inbox.interactive_box(sid, jobs_dir) else "bg"
+
+
 def interactive_ids(path=None, jobs_dir=None):
-    """登記檔（嚴格）裡**桌面 app 的 orchestrator**：沒有 jobs 目錄、有 chill-inbox（adopt 建的）。只看檔案系統。"""
-    return frozenset(i for i in attachable_ids(path) if panel_inbox.interactive_box(i, jobs_dir))
+    """登記檔（嚴格）裡 kind=interactive 的 orchestrator（桌面 app 的 session）。面板不對它們開終端。"""
+    return frozenset(i for i in attachable_ids(path) if kind_of(i, jobs_dir) == "interactive")
 
 
 def _ps_one(pid):
@@ -219,7 +230,7 @@ def liveness(sid, agents, jobs_dir=None, sessions_dir=None, ps=None):
     except OSError:
         jobs_known, jobs_there = False, False
     if jobs_known and not jobs_there:
-        if panel_inbox.interactive_box(sid, jobs_dir):          # 桌面 app 的 orchestrator：看 sessions 登記
+        if kind_of(sid, jobs_dir) == "interactive":            # 桌面 app 的 orchestrator：看 sessions 登記
             verdict, _ = interactive(sid, sessions_dir, ps)
             if verdict == "ended":
                 return "ended", "桌面 app 的 session 已結束（~/.claude/sessions 沒有它的行程）"
@@ -334,7 +345,7 @@ def primary(agents, path=None, jobs_dir=None, now=None, sessions_dir=None, ps=No
     presences = {rec["id"]: presence(rec["id"], agents, jobs_dir, sessions_dir, ps) for rec in recs if rec["strict"]}
     pid, why = pick_primary(recs, verdicts, presences)
     cur, pres = pick_current(recs, presences)
-    if cur and panel_inbox.interactive_box(cur, jobs_dir):
+    if cur and kind_of(cur, jobs_dir) == "interactive":
         return _interactive_primary(cur, pres, err, agents_error, now, jobs_dir, sessions_dir, ps)
     agent = next((a for a in (agents or []) if str(a.get("id") or "") == cur), None) if cur else None
     return {

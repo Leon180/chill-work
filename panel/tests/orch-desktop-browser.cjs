@@ -1,4 +1,4 @@
-/* 桌面 app 的 session 當 orchestrator（2026-10-24，desktop 實例）：頂列講得出是誰、右欄不開終端。
+/* 註冊成 kind=interactive 的 orchestrator（桌面 app 的 session；2026-10-24，desktop 實例）：頂列講得出是誰、右欄不開終端。
  *
  * 跑法：node tests/orch-desktop-browser.cjs
  *
@@ -26,6 +26,7 @@ const registry = path.join(tmp, 'dispatch-orchestrators');
 const jobsDir = path.join(tmp, 'jobs');
 const chill = path.join(tmp, 'chill-inbox');
 const sessions = path.join(tmp, 'sessions');
+const registrations = path.join(tmp, 'orch-registrations.json');
 const DESK = 'd00dfeed';
 const HOST = 'local_f721c4ca-b27d-4517-8b52-e950c025ab55';
 const XSS_NAME = '<img src=x onerror="window.__pwned=1">桌面 orchestrator';
@@ -35,6 +36,9 @@ fs.writeFileSync(registry, 'aaaa0001  # 前一任（bg，已停）\n' + DESK + '
 fs.mkdirSync(path.join(jobsDir, 'aaaa0001'), {recursive: true});
 fs.mkdirSync(path.join(chill, DESK), {recursive: true});
 fs.mkdirSync(sessions, {recursive: true});
+// 註冊紀錄（dispatch/orchestrators.py register 寫的形狀）：kind 決定面板怎麼對它
+fs.writeFileSync(registrations, JSON.stringify({[DESK]: {id: DESK, kind: 'interactive', instance: 'work',
+  host_session_id: HOST}}));
 fs.writeFileSync(path.join(tmp, 'agents.json'), JSON.stringify([{id: 'aaaa0001', kind: 'background', state: 'stopped'}]));
 const fakeClaude = path.join(tmp, 'claude');
 fs.writeFileSync(fakeClaude,
@@ -72,7 +76,7 @@ function startServer(){
     PANEL_PORT: PORT, PANEL_HEADLESS: '1', PANEL_TERM_PORT: TERM_PORT,
     PANEL_ORCH_REGISTRY: registry, PANEL_NOTES_PATH: notesPath, PANEL_CLAUDE_BIN: fakeClaude,
     PANEL_TRACKING_DIR: path.join(tmp, 'tracking'), PANEL_JOBS_DIR: jobsDir, ORCH_JOBS_DIR: jobsDir,
-    CHILL_INBOX_DIR: chill, PANEL_SESSIONS_DIR: sessions,
+    CHILL_INBOX_DIR: chill, PANEL_SESSIONS_DIR: sessions, ORCH_REGISTRATIONS_FILE: registrations,
     PATH: tmp + path.delimiter + process.env.PATH});
   delete env.PANEL_TERMINAL;
   const child = spawn('python3', [path.join(ROOT, 'panel.py')], {env, stdio: ['ignore', 'pipe', 'pipe']});

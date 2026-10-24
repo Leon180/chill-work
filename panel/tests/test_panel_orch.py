@@ -43,6 +43,7 @@ os.environ["PANEL_JOBS_DIR"] = os.path.join(_TMP, "jobs")
 # 桌面 app 的 orchestrator：信箱與 sessions 登記都指到暫存（不讀真的 ~/.claude/chill-inbox、~/.claude/sessions）
 os.environ["CHILL_INBOX_DIR"] = os.path.join(_TMP, "chill-inbox")
 os.environ["PANEL_SESSIONS_DIR"] = os.path.join(_TMP, "sessions")
+os.environ["ORCH_REGISTRATIONS_FILE"] = os.path.join(_TMP, "orch-registrations.json")
 os.environ["PANEL_HEADLESS"] = "1"
 # 第五條（多實例，2026-10-03 起）：panel 的保護名單併上「所有實例」的登記檔（instances.py），
 # 預設讀真的 ~/.claude/orch-instances.json 與 work 的 ~/.claude/dispatch-orchestrators。
@@ -364,8 +365,8 @@ DESK_START = "Sat Oct 24 04:05:26 2026"
 
 
 class DesktopOrchestratorTest(unittest.TestCase):
-    """桌面 app 的互動 session 當 orchestrator（2026-10-24，desktop 實例）：沒有 jobs 目錄、信箱在 chill-inbox，
-    在不在看 ~/.claude/sessions 的 interactive 登記＋pid 啟動時間。右欄不開終端，頂列給 Claude app 連結。"""
+    """註冊成 kind=interactive 的 orchestrator（桌面 app 的 session；2026-10-24，desktop 實例）：沒有 jobs 目錄、
+    信箱在 chill-inbox，在不在看 ~/.claude/sessions 的 interactive 登記＋pid 啟動時間。右欄不開終端，頂列給 Claude app 連結。"""
 
     def setUp(self):
         self.jobs = tempfile.mkdtemp(dir=_TMP)
@@ -377,7 +378,15 @@ class DesktopOrchestratorTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.session()
+        self.registration("interactive")
+        self.addCleanup(lambda: os.path.exists(self.regs) and os.unlink(self.regs))
         write_registry(reg(ORCH_A, DESK))
+
+    regs = os.environ["ORCH_REGISTRATIONS_FILE"]
+
+    def registration(self, kind):
+        with open(self.regs, "w", encoding="utf-8") as fh:
+            json.dump({DESK: {"id": DESK, "kind": kind, "instance": "work"}}, fh)
 
     def session(self, **fields):
         rec = {"pid": 4242, "sessionId": DESK_UUID, "kind": "interactive", "name": "桌面 orchestrator",
@@ -426,7 +435,8 @@ class DesktopOrchestratorTest(unittest.TestCase):
         self.assertEqual(self.primary()["app_link"], "")
 
     def test_bg_orchestrator_unchanged_when_it_has_jobs_dir(self):
-        os.makedirs(os.path.join(self.jobs, DESK))                    # 有 jobs 目錄＝bg job，照舊走 agents
+        self.registration("bg")                                       # 註冊成 bg 的 job：照舊走 jobs 目錄＋agents
+        os.makedirs(os.path.join(self.jobs, DESK))
         got = panel_orch.primary([{"id": DESK, "state": "working"}], jobs_dir=self.jobs,
                                  sessions_dir=self.sessions, ps=self.ps())
         self.assertEqual((got["primary"], got["kind"]), (DESK, "bg"))
@@ -438,6 +448,19 @@ class DesktopOrchestratorTest(unittest.TestCase):
             self.assertIn(ORCH_A, panel._term_allowed_ids())
         self.assertNotIn(DESK, panel._term_orchestrator_ids())
         self.assertIn(DESK, panel._orchestrator_ids(), "保護名單照舊包含它（不准 stop／rm）")
+
+    def test_kind_comes_from_the_registration(self):
+        self.registration("bg")                                        # 同樣的檔案系統，紀錄說 bg → 照 bg 判（jobs 不在＝結束）
+        self.assertEqual(panel_orch.interactive_ids(jobs_dir=self.jobs), frozenset())
+        self.assertEqual(panel_orch.liveness(DESK, [], self.jobs, self.sessions, self.ps())[0], "ended")
+        self.registration("interactive")
+        self.assertEqual(panel_orch.liveness(DESK, [], self.jobs, self.sessions, self.ps())[0], "alive")
+
+    def test_unreadable_registration_falls_back_to_chill_inbox(self):
+        with open(self.regs, "w") as fh:
+            fh.write("not json")
+        self.assertEqual(panel_orch.kind_of(DESK, self.jobs), "interactive")
+        self.assertEqual(panel_orch.kind_of(ORCH_A, self.jobs), "bg")
 
     def test_tell_writes_into_chill_inbox(self):
         ok, msg = panel.do_tell(DESK, "先看報告")

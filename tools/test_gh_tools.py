@@ -148,7 +148,7 @@ class GhTools(unittest.TestCase):
 
     def test_rerun_uses_project_patterns_from_config(self):
         self.write_config({"repo": {"slug": "acme/app"},
-                           "tools": {"ci": {"infra_patterns": ["disk below watermark"], "code_patterns": ["E\\d{4}:"]}}})
+                           "tools": {"ci": {"infra_patterns": ["disk below watermark"], "code_patterns": ["E[0-9]{4}:"]}}})
         self.run_log("disk below watermark\n")
         self.assertEqual(self.run_tool("rerun-infra.sh", "777")[0], 0)
         self.run_log("disk below watermark\nE1234: bad\n")

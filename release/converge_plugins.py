@@ -35,12 +35,22 @@ def want_mods():
     return os.path.join(rel_layout.home(), "current", "mods")
 
 
+class Unreadable(Exception):
+    pass
+
+
 def _read(path):
+    """沒有檔案＝{}；讀不了或不是 JSON 物件＝Unreadable（check 列成 manual，不讓整個 check 掛掉）。"""
     try:
         with open(path, encoding="utf-8") as handle:
-            return json.load(handle)
+            data = json.load(handle)
     except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as exc:
+        raise Unreadable(f"讀不了 {path}：{exc}") from exc
+    if not isinstance(data, dict):
+        raise Unreadable(f"{path} 不是 JSON 物件")
+    return data
 
 
 def _release_version():
@@ -60,7 +70,12 @@ def _market_where(settings, known):
 
 def check(row):
     """row 是 converge._row；回 [marketplace 列, plugin 列]。沒裝過 marketplace 的機器只回一列 manual。"""
-    settings, known = _read(settings_path()), _read(known_path())
+    try:
+        settings, known = _read(settings_path()), _read(known_path())
+        installed = _read(installed_path())
+    except Unreadable as exc:
+        return [row("user-settings", "chill-guards marketplace", "drift", str(exc),
+                    fix={"op": "manual", "hint": f"{exc}：先修好這個 JSON 檔"})]
     paths = _market_where(settings, known)
     if not any(paths):
         return [row("user-settings", "chill-guards marketplace", "drift", "沒有登記 chill-work marketplace",
@@ -68,24 +83,37 @@ def check(row):
     if not os.path.isfile(os.path.join(want_mods(), ".claude-plugin", "marketplace.json")):
         return [row("user-settings", "chill-guards marketplace", "drift", f"{want_mods()} 沒有 marketplace.json",
                     fix={"op": "manual", "hint": "current 指向的 release 沒帶 mods/：先 switch 到有 mods 的版本"})]
-    wrong = sorted({p for p in paths if os.path.normpath(p) != want_mods()})
+    if not paths[0] or not (paths[1] or paths[2]):   # settings 與 known_marketplaces 只有一邊登記：apply 補不了另一邊
+        return [row("user-settings", "chill-guards marketplace", "drift",
+                    "只有 " + ("settings.json" if paths[0] else "known_marketplaces.json") + " 登記了 chill-work",
+                    fix={"op": "manual", "hint": f"claude plugin marketplace add {want_mods()}（改 settings 要先問 Leon）"})]
+    wrong = sorted({p for p in paths if p and os.path.normpath(p) != want_mods()})
     rows = [row("user-settings", "chill-guards marketplace", "drift" if wrong else "ok",
                 f"還指著 {'、'.join(wrong)}，應為 {want_mods()}" if wrong else want_mods(),
                 fix={"op": "marketplace", "path": want_mods()})]
-    rows.append(_plugin_row(row, settings))
+    rows.append(_plugin_row(row, settings, installed))
     return rows
 
 
-def _plugin_row(row, settings):
-    entries = (_read(installed_path()).get("plugins") or {}).get(PLUGIN_ID) or []
-    have = entries[0].get("version") if entries and isinstance(entries[0], dict) else ""
-    want = _release_version()
-    problems = [] if have and have == want else [f"cache 是 {have or '（沒裝）'}，release 是 {want or '?'}"]
+def _user_entry(installed):
+    entries = (installed.get("plugins") or {}).get(PLUGIN_ID) or []
+    entries = [e for e in entries if isinstance(e, dict)]
+    return next((e for e in entries if e.get("scope") == "user"), entries[0] if entries else None)
+
+
+def _plugin_row(row, settings, installed):
+    entry = _user_entry(installed)
+    have, want = (entry or {}).get("version") or "", _release_version()
     enabled = (settings.get("enabledPlugins") or {}).get(PLUGIN_ID) is True
+    problems = [] if have and have == want else [f"cache 是 {have or '（沒裝）'}，release 是 {want or '?'}"]
     if not enabled:
         problems.append("沒有啟用")
-    fix = {"op": "plugin", "plugin": PLUGIN_ID} if enabled else \
-        {"op": "manual", "hint": f"claude plugin enable {PLUGIN_ID}（改 settings 要先問 Leon）"}
+    if entry is None:
+        fix = {"op": "manual", "hint": f"claude plugin install {PLUGIN_ID} --scope user（改 settings 要先問 Leon）"}
+    elif not enabled:
+        fix = {"op": "manual", "hint": f"claude plugin enable {PLUGIN_ID}（改 settings 要先問 Leon）"}
+    else:
+        fix = {"op": "plugin", "plugin": PLUGIN_ID}
     return row("user-settings", "chill-guards plugin", "drift" if problems else "ok", "；".join(problems) or have, fix=fix)
 
 
@@ -97,11 +125,20 @@ def _claude(*args):
 
 
 def _write_json(path, data):
-    tmp = f"{path}.tmp.{os.getpid()}"
-    with open(tmp, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
-    os.replace(tmp, path)
+    """寫到 symlink 的目標（dotfiles 的 settings.json 常是連結，不能把連結換成一般檔），保留原本的權限位元。"""
+    target = os.path.realpath(path)
+    mode = os.stat(target).st_mode & 0o7777 if os.path.exists(target) else 0o600
+    tmp = f"{target}.tmp.{os.getpid()}"
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, ensure_ascii=False, indent=2)
+            handle.write("\n")
+        os.chmod(tmp, mode)
+        os.replace(tmp, target)
+    finally:
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
 
 
 def fix_marketplace(fix, backup):
@@ -124,5 +161,7 @@ def fix_marketplace(fix, backup):
 
 
 def fix_plugin(fix, backup):
+    """先重讀 marketplace 再 update：上一次 apply 若在 marketplace update 那步失敗，這裡順便重試。"""
     backup.file(installed_path())
+    _claude("plugin", "marketplace", "update", MARKET)
     _claude("plugin", "update", fix["plugin"])

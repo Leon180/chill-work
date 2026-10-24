@@ -117,6 +117,15 @@ try:
 except ValueError as error:
     sys.exit(str(error))'
 
+# 第 1a 期的 task 事件旗標：跟 dispatch.sh 同一個（DISPATCH_TASKS 優先，其次旗標檔 ~/.claude/dispatch-tasks.on）。
+_tasks_on() {
+  case "${DISPATCH_TASKS:-}" in
+    1) echo 1; return ;;
+    0) echo 0; return ;;
+  esac
+  [ -f "$HOME/.claude/dispatch-tasks.on" ] && echo 1 || echo 0
+}
+
 _launch() {   # cwd slug name prompt_file [add_dir...]
   local cwd="$1" slug="$2" name="$3" prompt_file="$4"; shift 4
   local args=() d body
@@ -142,14 +151,27 @@ except (ValueError, KeyError, instances.InstanceConfigError) as error:
   # 意向書**共用 v1 的那一份**（~/.claude/dispatch-intent.json）。
   # 分家的話兩邊的 --inbox 都會看到對方派的 session 卻沒有 why。
   sid=$(printf '%s' "$out" | awk '{print $3}')
-  [ -n "$sid" ] && python3 "$EVENTS_PY" "$sid" dispatch --actor orchestrator --detail "{\"slug\":\"$slug\",\"launcher\":\"orch.sh\"}" >/dev/null 2>&1 || true
+  # attempt id（PLAN-P1 PR-1）：與 dispatch.sh 同一套（v1 lib 的 attempts.py）；fail-open。
+  local ij="${INTENT_JSON:-}" tid="" aid=""
+  [ -n "$ij" ] || ij='{}'
+  if [ -n "$sid" ]; then
+    tid=$(python3 -c "import json,sys;print(json.loads(sys.argv[1]).get('task',''))" "$ij" 2>/dev/null)
+    aid=$(env -C "$V1_DIR" python3 attempts.py mint --session "$sid" --task "$tid" 2>/dev/null)
+  fi
+  [ -n "$sid" ] && python3 "$EVENTS_PY" "$sid" dispatch --actor orchestrator --detail "{\"slug\":\"$slug\",\"launcher\":\"orch.sh\",\"attempt\":\"$aid\"}" >/dev/null 2>&1 || true
   if [ -n "$sid" ] && [ -n "${INTENT_JSON:-}" ]; then
     python3 -c "
 import json,sys; sys.path.insert(0,'$V2_DIR')
 import config; sys.path.insert(1, config.V1_LIB)
 import inbox
 obj = json.loads(sys.argv[2]); obj['dispatched_by'] = 'v2'
-inbox.record_intent(sys.argv[1], obj)" "$sid" "$INTENT_JSON" 2>/dev/null
+if sys.argv[3]: obj['attempt'] = sys.argv[3]
+inbox.record_intent(sys.argv[1], obj)" "$sid" "$INTENT_JSON" "$aid" 2>/dev/null
+  fi
+  # task.attempt：與 dispatch.sh 相同（旗標開著、intent 帶 task id 才寫；寫不進匯流就 spool）。
+  if [ -n "$sid" ] && [ -n "$tid" ] && [ "$(_tasks_on)" = 1 ]; then
+    env -C "$V1_DIR" python3 task.py attempt "$tid" --session "$sid" --attempt-id "$aid" --launcher orch.sh --writer orch.sh >/dev/null \
+      || echo "⚠️ task.attempt 寫不進去（連 spool 都失敗）：${tid}／${sid}" >&2
   fi
   if [ -n "$sid" ] && [ "${DISPATCH_LABEL:-1}" = "1" ]; then
     python3 -c "
@@ -327,6 +349,19 @@ print(json.dumps({'slug':sys.argv[3],'name':sys.argv[4],'why':sys.argv[5],'ticke
 " "${#EXPECT[@]}" "${#AFTER[@]}" "$SLUG" "$NAME" "$WHY" "$TICKET" "$PROJ_NAME" \
   ${EXPECT[@]+"${EXPECT[@]}"} ${AFTER[@]+"${AFTER[@]}"} "$REQUIRE")
 export INTENT_JSON
+
+# 派工（或排隊）前先寫 task.created：與 dispatch.sh 同一個旗標、同一個 fail-closed 規則（PLAN-P1 PR-1）。
+# 以前 orch.sh 完全不寫 task 事件，它派的 worker 在匯流裡沒有任務、也就沒有 attempt。
+if [ "$SUBMIT" != 1 ] && [ "$(_tasks_on)" = 1 ]; then
+  TASK_ID=$(env -C "$V1_DIR" python3 task.py create --intent "$INTENT_JSON" --writer orch.sh) || {
+    echo "task.created 寫不進事件匯流，拒絕派發。原因見上一行；DISPATCH_TASKS=0 可暫時退回舊路徑。" >&2
+    exit 2
+  }
+  INTENT_JSON=$(python3 -c "import json,sys;d=json.loads(sys.argv[1]);d['task']=sys.argv[2];print(json.dumps(d,ensure_ascii=False))" \
+    "$INTENT_JSON" "$TASK_ID")
+  export INTENT_JSON
+  echo "任務 ${TASK_ID}"
+fi
 
 # 把「必須提出的宣稱」寫進 prompt——worker 不知道要求就交不出來。
 REQ_PROMPT="$PROMPT_FILE"

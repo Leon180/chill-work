@@ -67,7 +67,7 @@ jobs:
           for t in test_k2.py test_k2b.py test_next_action.py test_wake_stuck.py test_regression.py \
                    test_config.py test_instances.py test_settings_overlay.py test_context_sources.py test_worktree_sweep.py \
                    test_validator_home.py test_hook_refs.py test_config_constants.py test_example_matches_defaults.py test_config_paths.py test_role_models.py \
-                   test_task.py test_untagged_report.py test_release_layout.py test_owner.py test_orchestrators.py test_no_legacy_orch_paths.py test_instance_root.py test_instance_migrate.py test_instance_portable.py \
+                   test_task.py test_attempts.py test_untagged_report.py test_release_layout.py test_owner.py test_orchestrators.py test_no_legacy_orch_paths.py test_instance_root.py test_instance_migrate.py test_instance_portable.py \
                    clickup_watch/test_mirror.py; do
             echo "::group::$t"; python3 "$t"; echo "::endgroup::"
           done

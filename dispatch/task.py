@@ -175,8 +175,11 @@ def create(intent, writer="dispatch.sh", path=None, now=None):
     return task
 
 
-def attempt(task, session, worktree="", writer="dispatch.sh", path=None, now=None):
-    return emit(task, "task.attempt", {"session": session, "worktree": worktree}, writer, path, now=now)
+def attempt(task, session, worktree="", writer="dispatch.sh", path=None, now=None, attempt_id="", launcher=""):
+    """attempt_id／launcher：PLAN-P1 PR-1（attempts.py 產生）。舊呼叫者不帶也照舊寫。"""
+    payload = {"session": session, "worktree": worktree}
+    payload.update({k: v for k, v in (("attempt_id", attempt_id), ("launcher", launcher)) if v})
+    return emit(task, "task.attempt", payload, writer, path, now=now)
 
 
 def amend(task, remove=(), scope_out=(), add=(), decision="", reason="", writer="task.py", path=None, now=None):
@@ -306,6 +309,11 @@ def apply_event(seq, path=None, conn=None):
             conn.close()
 
 
+def _owner_name(owner):
+    """tasks.owner 存歸屬的實例名（payload.owner 是 {instance, orchestrator, parent}）；以前誤填成 writer。"""
+    return str(owner.get("instance") or "") if isinstance(owner, dict) else ""
+
+
 def _apply(conn, ev):
     task, kind, seq, ts = ev["stream"][5:], ev["kind"], ev["seq"], ev["ts"]
     p = json.loads(ev["payload"] or "{}")
@@ -316,7 +324,7 @@ def _apply(conn, ev):
             conn.execute("INSERT INTO tasks (id, title, state, contract_version, contract, owner, created_ts, updated_ts,"
                          " updated_seq) VALUES (?,?,?,?,?,?,?,?,?)",
                          (task, c.get("title", ""), "created", c["contract_version"], json.dumps(c, ensure_ascii=False,
-                          sort_keys=True), ev["writer"], ts, ts, seq))
+                          sort_keys=True), _owner_name(p.get("owner")), ts, ts, seq))
         return
     if cur is None or seq <= cur[0] or cur[2]:
         return                                        # 未知任務／已套用／終態後的事件都不動
@@ -461,6 +469,8 @@ def _parser():
     a.add_argument("--session", required=True)
     a.add_argument("--worktree", default="")
     a.add_argument("--writer", default="dispatch.sh")
+    a.add_argument("--attempt-id", default="")
+    a.add_argument("--launcher", default="")
     m = sub.add_parser("amend")
     m.add_argument("task")
     m.add_argument("--remove", action="append", default=[])
@@ -510,7 +520,8 @@ def main(argv=None):
         if args.cmd == "create":
             print(create(json.loads(args.intent), writer=args.writer))
         elif args.cmd == "attempt":
-            print(attempt(args.task, args.session, args.worktree, writer=args.writer)[1])
+            print(attempt(args.task, args.session, args.worktree, writer=args.writer, attempt_id=args.attempt_id,
+                          launcher=args.launcher)[1])
         elif args.cmd == "amend":
             new = amend(args.task, args.remove, args.scope_out, args.add, args.decision, args.reason)
             print(f"{args.task} → v{new['contract_version']}")

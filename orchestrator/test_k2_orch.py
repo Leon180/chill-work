@@ -21,10 +21,10 @@ sys.path.insert(0, HERE)
 import config  # noqa: E402  v2 的 config，只拿 V1_LIB
 
 V1_LIB = config.V1_LIB
-V2_FILES = ("orch.sh", "config.py", "config.json", "active.py", "spawn_requests.py", "_run.py",
+V2_FILES = ("orch.sh", "config.py", "config.json", "active.py", "spawn_requests.py", "_run.py", "event_bus.py",
             "worker-settings.template.json")
 V1_FILES = ("capacity.py", "auto_verify.py", "inbox.py", "config.py", "config.json", "verify.py",
-            "next_action.py", "worker-contract.md", "verify_rules.py", "instances.py")
+            "next_action.py", "worker-contract.md", "verify_rules.py", "instances.py", "task.py", "attempts.py")
 
 CLAUDE_STUB = r"""#!/bin/bash
 printf '%s\n' "$*" >> "$FIX/claude.log"
@@ -155,6 +155,23 @@ def _(w):
     assert rc == 0 and w.bg_calls(), (rc, out[-400:])
     got = w.intents().get("5eed5eed") or {}
     assert got.get("expect") == ["/abs/REPORT.md"] and got.get("dispatched_by") == "v2", got
+
+
+@case("O9 orch.sh＋task 旗標（PLAN-P1 PR-1）：派工前寫 task.created、派出後 task.attempt{attempt_id, launcher=orch.sh}；intent 帶同一個 attempt id")
+def _(w):
+    open(os.path.join(w.home, ".claude", "dispatch-tasks.on"), "w").close()
+    rc, out = w.orch("k2-task", "貓", w.prompt, "--expect", "/abs/REPORT.md")
+    assert rc == 0 and w.bg_calls(), (rc, out[-400:])
+    got = w.intents().get("5eed5eed") or {}
+    tid, aid = got.get("task", ""), got.get("attempt", "")
+    assert tid.startswith("t-") and aid == f"{tid}.1", got
+    import sqlite3
+    db = sqlite3.connect(os.path.join(w.home, ".claude", "event-bus.sqlite3"))
+    rows = db.execute("SELECT kind, writer, payload FROM events WHERE stream=? ORDER BY stream_ver", (f"task:{tid}",)).fetchall()
+    db.close()
+    assert [k for k, _, _ in rows] == ["task.created", "task.attempt"], rows
+    payload = json.loads(rows[1][2])
+    assert (payload.get("attempt_id"), payload.get("launcher"), rows[0][1]) == (aid, "orch.sh", "orch.sh"), rows
 
 
 @case("O7 orch.sh 搬離 ~/orchestrator 也照跑：用自己所在的目錄（不是寫死的 ~/orchestrator）；私有契約層附進 prompt")

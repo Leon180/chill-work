@@ -114,12 +114,24 @@ def records():
 EVENTS_PY = os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir, "eval", "events.py")
 
 
-def _emit_event(jid, phase, verdict=None):
+def _attempt_of(jid):
+    """這支 session 的 attempt id（PLAN-P1 PR-1；attempts.of_job）。讀不到就空字串，不影響 verify。"""
+    try:
+        sys.path.insert(0, HERE)
+        import attempts
+        return attempts.of_job(jid)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _emit_event(jid, phase, verdict=None, attempt=""):
     """ADR 0022 步驟②：把 verify 生命週期丟進 dispatch 事件流。
     **非致命**——事件流壞掉絕不能影響 verify 記錄本身。"""
     args = [sys.executable, EVENTS_PY, jid, phase, "--actor", "orchestrator"]
     if verdict:
         args += ["--verdict", verdict]
+    if attempt:
+        args += ["--detail", json.dumps({"attempt": attempt})]
     try:
         subprocess.run(args, timeout=10, capture_output=True, check=False)
     except Exception:
@@ -130,19 +142,24 @@ def write_record(jid, rec):
     """原子寫入（tmp＋rename），再 append 稽核行。兩支 session 同時收工不會互相蓋檔。"""
     os.makedirs(VERIFY_DIR, exist_ok=True)
     rec = {**rec, "job": jid, "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "at_epoch": time.time()}
+    attempt = rec.get("attempt") or _attempt_of(jid)
+    if attempt:
+        rec["attempt"] = attempt
     tmp = record_path(jid) + f".tmp{os.getpid()}"
     with open(tmp, "w") as handle:
         json.dump(rec, handle, ensure_ascii=False, indent=2)
     os.replace(tmp, record_path(jid))
     line = {k: rec.get(k) for k in ("job", "at", "status", "detail", "trigger")}
+    if attempt:
+        line["attempt"] = attempt
     with open(os.path.join(VERIFY_DIR, "log.jsonl"), "a") as handle:
         handle.write(json.dumps(line, ensure_ascii=False) + "\n")
     # ADR 0022 步驟②：只有 pass/fail 是終局判定才進事件流（awaiting_ci/ci_stale/
     # deferred/no_claims 不是「驗過且過/不過」，不記）。worker 收工即產出 claims，故
     # pass/fail 同時補一筆 claim，讓 false_done_rate（claim 後 verify=fail）算得出來。
     if rec.get("status") in (PASS, FAIL):
-        _emit_event(jid, "claim")
-        _emit_event(jid, "verify", verdict=rec["status"])
+        _emit_event(jid, "claim", attempt=attempt)
+        _emit_event(jid, "verify", verdict=rec["status"], attempt=attempt)
     return rec
 
 

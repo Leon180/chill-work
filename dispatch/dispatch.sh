@@ -173,25 +173,30 @@ _launch() {   # slug name prompt_file [add_dir...]
   # 這是 agent view 結構上不可能有的資料，也是驗「done 是不是真的完成」的唯一依據。
   # 用參數而不是事後補記：orchestrator「記得手寫」今天已經失敗過一次。
   sid=$(printf '%s' "$out" | awk '{print $3}')
+  # attempt id（PLAN-P1 PR-1）：同一個任務的第幾次嘗試，串起 eval 事件、意向書、task.attempt、verify 記錄。
+  # fail-open：產不出來就是空字串，下面照舊寫、只是少這個欄位。
+  local ij="${INTENT_JSON:-}" tid="" aid=""
+  [ -n "$ij" ] || ij='{}'
+  if [ -n "$sid" ]; then
+    tid=$(python3 -c "import json,sys;print(json.loads(sys.argv[1]).get('task',''))" "$ij" 2>/dev/null)
+    aid=$(python3 "$SKILL_DIR/attempts.py" mint --session "$sid" --task "$tid" 2>/dev/null)
+  fi
   # ADR 0022 步驟②：派工當下記一筆 dispatch 事件（success_rate 分母、latency 起點）。非致命。
   [ -n "$sid" ] && python3 "$EVENTS_PY" "$sid" dispatch \
-    --actor orchestrator --detail "{\"slug\":\"$slug\",\"launcher\":\"dispatch.sh\"}" >/dev/null 2>&1 || true
+    --actor orchestrator --detail "{\"slug\":\"$slug\",\"launcher\":\"dispatch.sh\",\"attempt\":\"$aid\"}" >/dev/null 2>&1 || true
   if [ -n "$sid" ] && [ -n "${INTENT_JSON:-}" ]; then
     python3 -c "
 import json,sys
 sys.path.insert(0,'$SKILL_DIR'); import inbox
-inbox.record_intent(sys.argv[1], json.loads(sys.argv[2]))" "$sid" "$INTENT_JSON" 2>/dev/null
+obj = json.loads(sys.argv[2])
+if sys.argv[3]: obj['attempt'] = sys.argv[3]
+inbox.record_intent(sys.argv[1], obj)" "$sid" "$INTENT_JSON" "$aid" 2>/dev/null
   fi
-  # 第 1a 期（DESIGN-worker-task-model §14；DISPATCH_TASKS=1 才開）：派出後記 task.attempt{session}。
+  # 第 1a 期（DESIGN-worker-task-model §14；DISPATCH_TASKS=1 才開）：派出後記 task.attempt{session, attempt_id}。
   # session 已經起來了，寫不進匯流就進 spool（task.py 自己處理），這裡只在連 spool 都失敗時出聲。
-  if [ -n "$sid" ] && [ "$(_tasks_on)" = 1 ]; then
-    local ij="${INTENT_JSON:-}" tid
-    [ -n "$ij" ] || ij='{}'
-    tid=$(python3 -c "import json,sys;print(json.loads(sys.argv[1]).get('task',''))" "$ij" 2>/dev/null)
-    if [ -n "$tid" ]; then
-      python3 "$SKILL_DIR/task.py" attempt "$tid" --session "$sid" >/dev/null \
-        || echo "⚠️ task.attempt 寫不進去（連 spool 都失敗）：${tid}／${sid}。補記：python3 ${SKILL_DIR}/task.py attempt ${tid} --session ${sid}" >&2
-    fi
+  if [ -n "$sid" ] && [ -n "$tid" ] && [ "$(_tasks_on)" = 1 ]; then
+    python3 "$SKILL_DIR/task.py" attempt "$tid" --session "$sid" --attempt-id "$aid" --launcher dispatch.sh >/dev/null \
+      || echo "⚠️ task.attempt 寫不進去（連 spool 都失敗）：${tid}／${sid}。補記：python3 ${SKILL_DIR}/task.py attempt ${tid} --session ${sid} --attempt-id ${aid}" >&2
   fi
   # 把 8 碼 id 放進標題最前面。orchestrator 在對話裡用 id 稱呼 session，
   # 而 agent view 顯示的是名字 —— 不放進去，人就得手動對照兩份清單。

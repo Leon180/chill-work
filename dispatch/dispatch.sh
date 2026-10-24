@@ -462,7 +462,7 @@ for x in json.load(sys.stdin):
       echo "⚠️ settings：respawnFlags 沒有 --settings（或讀不到）——這支可能跑在預設權限，白名單指令會卡提示。" >&2
       echo "   若真的卡住：claude stop ${_id} 後用一般派發在原 worktree 重派。" >&2
     fi
-    echo "   回覆看：claude logs ${_id}　／　活體：~/orchestrator/watch-session.sh ${_id}"
+    echo "   回覆看：claude logs ${_id}　／　活體：~/.chill-work/current/orchestrator/watch-session.sh ${_id}"
     exit 0 ;;
   --watch)
     # 一個畫面看完 + 一個畫面操作。刻意不做桌面通知（Leon 2026-09-05）：

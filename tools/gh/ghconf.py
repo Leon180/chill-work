@@ -10,7 +10,7 @@
 環境變數優先（測試與臨時改用）：CHILL_GH_REPO、CHILL_GH_MERGE_BASE、CHILL_GH_CONFIG（另一份 JSON）。
 設定檔位置同 dispatch/config.private_dir：release 裡是 ~/.chill-work/shared/dispatch/config.json，checkout 裡是 dispatch/config.json。
 預設樣式只放通用的；專案自己的（例如 runner 磁碟水位的訊息、某種語言的編譯錯誤格式）寫在私有設定。
-樣式是 POSIX ERE（grep -E）：寫 [0-9] 不要寫 \d——macOS 的 grep 認得 \d，CI 的 GNU grep 不認得。
+樣式是 POSIX ERE（grep -E）：寫 [0-9] 不要寫 \\d——macOS 的 grep 認得 \\d，CI 的 GNU grep 不認得。
 """
 import json
 import os

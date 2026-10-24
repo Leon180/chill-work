@@ -69,9 +69,18 @@ def tag_for(tag, delivery):
     return f"{tag}{INT_MARK}" if delivery == "interrupt" else tag
 
 
-def chill_inbox_root():
-    """互動 session（桌面 app）的信箱根目錄；與 dispatch/orchestrators.py chill_inbox_root() 同一個定義。"""
-    return os.path.expanduser(os.environ.get("CHILL_INBOX_DIR") or "~/.claude/chill-inbox")
+def chill_inbox_root(jobs_dir_override=None):
+    """互動 session（桌面 app）的信箱根目錄；與 dispatch/orchestrators.py chill_inbox_root() 同一個定義。
+
+    jobs 目錄被指到別處（測試的暫存目錄）時，chill-inbox 放在它**旁邊**——與 wake_queue 的
+    orch-wake 同一條規則。否則測試經 wake_queue 解析出 live 的桌面 orchestrator，信會寫進
+    它真的信箱（2026-10-24 實際發生）。CHILL_INBOX_DIR 仍然最優先。"""
+    env = os.environ.get("CHILL_INBOX_DIR")
+    if env:
+        return os.path.expanduser(env)
+    if jobs_dir_override and os.path.realpath(jobs_dir_override) != os.path.realpath(jobs_dir()):
+        return os.path.join(os.path.dirname(os.path.abspath(jobs_dir_override)), "chill-inbox")
+    return os.path.expanduser("~/.claude/chill-inbox")
 
 
 def inbox_dir(jobs_dir, sid):
@@ -82,7 +91,7 @@ def inbox_dir(jobs_dir, sid):
     job = os.path.join(jobs_dir, sid)
     if os.path.isdir(job):
         return os.path.join(job, "inbox")
-    box = os.path.join(chill_inbox_root(), sid)
+    box = os.path.join(chill_inbox_root(jobs_dir), sid)
     return box if os.path.isdir(box) else None
 
 

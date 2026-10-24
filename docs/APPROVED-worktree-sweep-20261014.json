@@ -1,6 +1,6 @@
 [
  {
-  "path": "/Users/lileon/commeet/cts-member-server",
+  "path": "~/commeet/cts-member-server",
   "head": "ea883eb81192f3a920692f338281301ef0c6db14",
   "branch": "develop",
   "detached": false,
@@ -23,7 +23,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/.claude/jobs/82b334bb/tmp/bp-origin-main",
+  "path": "~/.claude/jobs/82b334bb/tmp/bp-origin-main",
   "head": "372c10a57e3f4b7626721b64f860d30216857248",
   "branch": "",
   "detached": true,
@@ -51,7 +51,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/.claude/jobs/82b334bb/tmp/bp-v3-2-10",
+  "path": "~/.claude/jobs/82b334bb/tmp/bp-v3-2-10",
   "head": "274f90469a2424ffbd89b223b449ef83a0289c30",
   "branch": "",
   "detached": true,
@@ -79,7 +79,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/.claude/jobs/82b334bb/tmp/bp-v3-2-9",
+  "path": "~/.claude/jobs/82b334bb/tmp/bp-v3-2-9",
   "head": "6c1f083ebdd6c72c8b5f4e6726fffa6cb53e7ec1",
   "branch": "",
   "detached": true,
@@ -107,7 +107,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/.claude/jobs/82b334bb/tmp/dev-ratchet",
+  "path": "~/.claude/jobs/82b334bb/tmp/dev-ratchet",
   "head": "937b3dd7e473d219ed3aa46ac3000fd3c5c2cf44",
   "branch": "",
   "detached": true,
@@ -132,7 +132,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/.claude/jobs/82b334bb/tmp/fix-main-v2",
+  "path": "~/.claude/jobs/82b334bb/tmp/fix-main-v2",
   "head": "b5ee406cc6131e58b96505b8bfc97d60a854fa6d",
   "branch": "",
   "detached": true,
@@ -159,7 +159,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/.claude/jobs/82b334bb/tmp/hotfix-3211",
+  "path": "~/.claude/jobs/82b334bb/tmp/hotfix-3211",
   "head": "e2f0c2d069528bbe0007855384b1b672e821d9ca",
   "branch": "",
   "detached": true,
@@ -186,7 +186,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/.claude/jobs/82b334bb/tmp/verify7822",
+  "path": "~/.claude/jobs/82b334bb/tmp/verify7822",
   "head": "a489e4ad4f9436b43f16bad445b5c54f88b552a8",
   "branch": "",
   "detached": true,
@@ -211,7 +211,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/.claude/jobs/82b334bb/tmp/verify7839",
+  "path": "~/.claude/jobs/82b334bb/tmp/verify7839",
   "head": "80f987df5dcc6f760a051139996c620073597c0a",
   "branch": "",
   "detached": true,
@@ -238,7 +238,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server-wt-j1-filters",
+  "path": "~/commeet/cts-member-server-wt-j1-filters",
   "head": "82bec3320230155ca94eb3a7141da5d1f01c301d",
   "branch": "fix/LeonLi/CU-86eyrujwa-j1-list-filters",
   "detached": false,
@@ -261,7 +261,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/a7043",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/a7043",
   "head": "d64376d5d86603504fb449f3bf279b3c4aa1967c",
   "branch": "worktree-a7043",
   "detached": false,
@@ -294,7 +294,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/additional-nodes",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/additional-nodes",
   "head": "7fd6f306f98b56cc231dc72b4515c08e6d799629",
   "branch": "fix/LeonLi/CU-86eyx5exd-additional-nodes-cumulative",
   "detached": false,
@@ -331,7 +331,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/additional-nodes-seven",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/additional-nodes-seven",
   "head": "e6ee98b1ca0d88fb2f26a82c6f23d2faacc449bf",
   "branch": "worktree-additional-nodes-seven",
   "detached": false,
@@ -371,7 +371,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/ap8092",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/ap8092",
   "head": "da5f8e7dacbbdc206d5e0ee52bbe74e0c82dcbbd",
   "branch": "",
   "detached": true,
@@ -403,7 +403,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/applyrv",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/applyrv",
   "head": "968797b9c2bf4dd83df955a6af0861efa060e385",
   "branch": "worktree-applyrv",
   "detached": false,
@@ -431,7 +431,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/apportion1469",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/apportion1469",
   "head": "cc28798ad22af4574606487966ccfe6601945d3a",
   "branch": "worktree-apportion1469",
   "detached": false,
@@ -465,7 +465,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/approval-v2-proposal",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/approval-v2-proposal",
   "head": "9fa1f7dd992ecb6b8378c52b37ecd410a64a91bd",
   "branch": "worktree-approval-v2-proposal",
   "detached": false,
@@ -496,7 +496,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/approvalv2",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/approvalv2",
   "head": "ec20823324d93f9b7f95f3b35c70aa6f2662586e",
   "branch": "feat/LeonLi/CU-86eyy8hny-approval-procedure-v2",
   "detached": false,
@@ -539,7 +539,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/archive-prepay-gate",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/archive-prepay-gate",
   "head": "d48ee1cb551898ee8435eadf5258182b146b99b3",
   "branch": "feat/LeonLi/CU-86eyp3qhx-archive-prepay-settlement-gate",
   "detached": false,
@@ -571,7 +571,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/autotest2",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/autotest2",
   "head": "4608ba2601dadd8a033b8ebda66c933af6b6d51f",
   "branch": "feat/LeonLi/autotest-redgreen-step2",
   "detached": false,
@@ -606,7 +606,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/autotestres",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/autotestres",
   "head": "a1d677d129c6f650f20a6c95757baad7d7f71340",
   "branch": "feat/LeonLi/autotest-redgreen-poc",
   "detached": false,
@@ -642,7 +642,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/budgetpend",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/budgetpend",
   "head": "0c200e8c72c25ac9f7f29cdc95bc7a85c473cfd7",
   "branch": "worktree-budgetpend",
   "detached": false,
@@ -675,7 +675,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/cf1009a",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1009a",
   "head": "801f8764650dc86073b71764e2b3d374bf02dc0c",
   "branch": "fix/LeonLi/cf1009a-archived-user-cards-main-backport",
   "detached": false,
@@ -714,7 +714,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/cf1009guard",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1009guard",
   "head": "b2cdd4d09a3508843e1462c9a55457d20dda9513",
   "branch": "worktree-cf1009guard",
   "detached": false,
@@ -748,7 +748,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/cf1010f2",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1010f2",
   "head": "61dd261042624f84809cc2c0ed5c303daa614677",
   "branch": "fix/LeonLi/cf1010-f2-site-default-settings-develop",
   "detached": false,
@@ -779,7 +779,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/cf1036-frontend",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1036-frontend",
   "head": "069a13185ea4f78f7360136cb7bf2a12ec24d952",
   "branch": "worktree-cf1036-frontend",
   "detached": false,
@@ -820,7 +820,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/cf1061order",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1061order",
   "head": "0ea5d458bd2c214738cea250fe798b9a830e7e21",
   "branch": "",
   "detached": true,
@@ -854,7 +854,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/cf1074",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1074",
   "head": "fe7515f353f391b80c0313aa040f9e592bf64fc1",
   "branch": "worktree-cf1074",
   "detached": false,
@@ -887,7 +887,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/chillp1",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/chillp1",
   "head": "09a4772aa26e36cf338451e2d63738772f0854c4",
   "branch": "worktree-chillp1",
   "detached": false,
@@ -920,7 +920,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/chillwork",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/chillwork",
   "head": "0c200e8c72c25ac9f7f29cdc95bc7a85c473cfd7",
   "branch": "worktree-chillwork",
   "detached": false,
@@ -954,7 +954,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/ci7879",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/ci7879",
   "head": "e4f85c47db8808d85358d1be31df0cdc5fef0ddc",
   "branch": "",
   "detached": true,
@@ -993,7 +993,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/clean6963",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/clean6963",
   "head": "781c2bec2cbe4f5751323f4fea0a2ee07f02227c",
   "branch": "fix/LeonLi/6963-remove-duplicate-transactor-develop",
   "detached": false,
@@ -1026,7 +1026,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/closedt",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/closedt",
   "head": "59b0d9247cf39370dfb572e9da363609aa8531d8",
   "branch": "worktree-closedt",
   "detached": false,
@@ -1059,7 +1059,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/conflict7603",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/conflict7603",
   "head": "385582fc6557d387f2e712f2e596ff78050b13da",
   "branch": "fix/LeonLi/CU-86eyuzf78-travel-prepay-net-develop",
   "detached": false,
@@ -1101,7 +1101,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/cr4",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cr4",
   "head": "71d7cba3022d99efc73c17e6eaf676c8906fabac",
   "branch": "fix/LeonLi/customfield-api-param-cr-card-supplier-develop",
   "detached": false,
@@ -1134,7 +1134,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/datasyncpaths",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/datasyncpaths",
   "head": "cb5bee9370794c3d0c6688c5796ea4cfc5b82c35",
   "branch": "",
   "detached": true,
@@ -1168,7 +1168,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/deletedeptxt",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/deletedeptxt",
   "head": "279b1479acd05e3637ec4d016215cfed90c4988c",
   "branch": "fix/LeonLi/deletedept-xtenant-shared",
   "detached": false,
@@ -1202,7 +1202,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/dept-code-shape",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/dept-code-shape",
   "head": "9e582a347737e2a36eb88a23ca6b5a5b98f4023f",
   "branch": "feat/LeonLi/86eyy8jph-dept-code-shape",
   "detached": false,
@@ -1229,7 +1229,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/deptcode-maxlen",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/deptcode-maxlen",
   "head": "2fa98a10f0a55157a0cdc633b4c501fbe9ff3c38",
   "branch": "fix/LeonLi/openapi-dept-code-maxlen",
   "detached": false,
@@ -1269,7 +1269,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/deptdup",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/deptdup",
   "head": "79b1d7026df9b6141a668bfeacee07d1a637ac98",
   "branch": "fix/LeonLi/z8y71x0faa-dept-dup-develop",
   "detached": false,
@@ -1302,7 +1302,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/deptfix",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/deptfix",
   "head": "59b0d9247cf39370dfb572e9da363609aa8531d8",
   "branch": "fix/LeonLi/z8y71x0faa-dept-name-dup",
   "detached": false,
@@ -1329,7 +1329,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/devconflicts",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/devconflicts",
   "head": "79b18e2d7c4b1ab0ca9617230168ada908f40353",
   "branch": "worktree-devconflicts",
   "detached": false,
@@ -1363,7 +1363,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/develop-refresh",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/develop-refresh",
   "head": "54f9f42a17b8dc824609bfc7db230a843e5ba962",
   "branch": "",
   "detached": true,
@@ -1399,7 +1399,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/docs7622",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/docs7622",
   "head": "5abfd8cd5258cef55d799e46cc65c5ea45455853",
   "branch": "feat/LeonLi/openapi-modernization-phase0",
   "detached": false,
@@ -1441,7 +1441,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/draftrefs3",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/draftrefs3",
   "head": "a2533c25c7dddf69d876f00539719034cd7edd87",
   "branch": "fix/LeonLi/pe-draft-refund-s3url",
   "detached": false,
@@ -1480,7 +1480,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/esg7618",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/esg7618",
   "head": "72cba23a49c593ec48e75c66542cd06076e6d6fd",
   "branch": "worktree-esg7618",
   "detached": false,
@@ -1512,7 +1512,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/etax-crosscheck",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/etax-crosscheck",
   "head": "d0b60ead01c73039a25c5d8b610202c2253da013",
   "branch": "worktree-etax-crosscheck",
   "detached": false,
@@ -1542,7 +1542,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/eval-cf-security-skill",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/eval-cf-security-skill",
   "head": "10a3ccca567b04978e394c3acc42d15411693b6b",
   "branch": "worktree-eval-cf-security-skill",
   "detached": false,
@@ -1575,7 +1575,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/eventflow",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/eventflow",
   "head": "6d36622380f0897f900828beff667a23298486ab",
   "branch": "worktree-eventflow",
   "detached": false,
@@ -1608,7 +1608,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/f7043",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/f7043",
   "head": "adf8de12fd46be26d5a16ff206ec1d72790240ae",
   "branch": "fix/LeonLi/7043-rounding-normalize",
   "detached": false,
@@ -1641,7 +1641,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/faa",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/faa",
   "head": "ece778b592f22af611c855e821992b68fd02e9f4",
   "branch": "worktree-faa",
   "detached": false,
@@ -1673,7 +1673,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fedoc78",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fedoc78",
   "head": "6d36622380f0897f900828beff667a23298486ab",
   "branch": "worktree-fedoc78",
   "detached": false,
@@ -1708,7 +1708,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/feeitem-options-labor",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/feeitem-options-labor",
   "head": "02073ea80dacd5e698051f770e06bf254cd95e6a",
   "branch": "worktree-feeitem-options-labor",
   "detached": false,
@@ -1742,7 +1742,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix-7542-merge",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix-7542-merge",
   "head": "06bdde066a7a8a970d70dc96bca147b793d0a457",
   "branch": "fix7542-work",
   "detached": false,
@@ -1782,7 +1782,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix-prepaid-flag",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix-prepaid-flag",
   "head": "cae4c938d0e378f5fa483d43ae3416b4bc083c18",
   "branch": "fix/LeonLi/CU-86eywyy9j-prepaid-flag-docswitch-develop",
   "detached": false,
@@ -1822,7 +1822,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix6963",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix6963",
   "head": "f87433bf859a077f7028c7ad2ccf52b737db301c",
   "branch": "fix/LeonLi/6963-duplicate-ctx-tx-develop",
   "detached": false,
@@ -1855,7 +1855,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7030",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7030",
   "head": "3925345696460cb1a6ec0ca79626410f68a892ee",
   "branch": "fix/LeonLi/7030-apportion-submit-gate-develop",
   "detached": false,
@@ -1889,7 +1889,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7426p3",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7426p3",
   "head": "3d09403517a94a1da4cc73c8abdf21f4255a3d90",
   "branch": "fix/LeonLi/7426-p3-openapi-v3-tenant-develop",
   "detached": false,
@@ -1924,7 +1924,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7603",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7603",
   "head": "cc5283e382fcfc5a1398e16ddbb960341480aa64",
   "branch": "fix/LeonLi/CU-86eyuzf78-travel-prepay-net",
   "detached": false,
@@ -1957,7 +1957,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7609",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7609",
   "head": "fbc687517f0b529b93c35ffe60012b0df5565b30",
   "branch": "fix/LeonLi/7609-export-task-terminal-state-develop",
   "detached": false,
@@ -1991,7 +1991,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7618",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7618",
   "head": "be8f563135a7055ac9a926b22b043dc88d4dda90",
   "branch": "fix/LeonLi/7618-member-s3-bucket-scope-develop",
   "detached": false,
@@ -2032,7 +2032,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7644",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7644",
   "head": "808d24335519d3e15215cba8d91218493ac41314",
   "branch": "fix/LeonLi/7644-uploadfile-tenant-scope",
   "detached": false,
@@ -2074,7 +2074,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7685",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7685",
   "head": "a54f0ac20604ba175d4826f848dfacaaefec3725",
   "branch": "fix/LeonLi/7685-redact-log-credentials-prod",
   "detached": false,
@@ -2108,7 +2108,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7823lint",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7823lint",
   "head": "aa777f1c41bb264b4e1f14e7bbbf549bf84c8042",
   "branch": "worktree-fix7823lint",
   "detached": false,
@@ -2141,7 +2141,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7839",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7839",
   "head": "748b999d1263fb15ae7b1be9bf30abd3b38d9bcb",
   "branch": "",
   "detached": true,
@@ -2180,7 +2180,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7874",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7874",
   "head": "2a7c133b391c86a62ff04afb0957fa2c62f5b598",
   "branch": "fix/LeonLi/7874-doc-enablement-docs-develop",
   "detached": false,
@@ -2220,7 +2220,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7875",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7875",
   "head": "bf62eaf45d24a9e32ad173dafd0cfdb002635e5f",
   "branch": "fix/LeonLi/7875-taxi-ea-site-provision-gate-develop",
   "detached": false,
@@ -2254,7 +2254,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7876",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7876",
   "head": "3672d34be71f2a9dd2d42fe9f3e6e4a3b99137c5",
   "branch": "worktree-fix7876",
   "detached": false,
@@ -2287,7 +2287,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7917",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7917",
   "head": "9d3f38242d35713c409d21ff703d954c60ce8ed4",
   "branch": "fix/LeonLi/7917-travel-prepay-reimburse-guard",
   "detached": false,
@@ -2322,7 +2322,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7932",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7932",
   "head": "a38c9b2cbc99741fc1d4d31faf21dfc3f76be92b",
   "branch": "fix/LeonLi/7932-openapi-approve-lock-develop",
   "detached": false,
@@ -2354,7 +2354,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7933",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7933",
   "head": "36655d887ecbfb6f68e2dc56d717e5209df8de83",
   "branch": "fix/LeonLi/7933-refund-reconcile-primary-develop",
   "detached": false,
@@ -2387,7 +2387,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7934",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7934",
   "head": "513db79b069c25f48f50bc4171007a0af48a95c3",
   "branch": "fix/LeonLi/7934-apv-doc-lookup-primary-develop",
   "detached": false,
@@ -2420,7 +2420,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix7939",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7939",
   "head": "dedbc1b0979ff886c50db8c972f9f934726fc86a",
   "branch": "wip-7940",
   "detached": false,
@@ -2454,7 +2454,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix8096",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix8096",
   "head": "f63dc6e91d9c0b080c1bf0b679d0c0390495b80d",
   "branch": "fix8096-develop-twin",
   "detached": false,
@@ -2487,7 +2487,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix8103",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix8103",
   "head": "803d9d529a0da210f1cf0d6675f79ec232b8bc6a",
   "branch": "fix8104-work",
   "detached": false,
@@ -2519,7 +2519,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fix8151",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix8151",
   "head": "96e6aa052b7cc2098d90740c5dba50e766129481",
   "branch": "",
   "detached": true,
@@ -2552,7 +2552,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fixcf1061",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixcf1061",
   "head": "1db2ae04907483dc31d05be128b4f1c736618b68",
   "branch": "fix/LeonLi/cf1061-custom-field-order-prod",
   "detached": false,
@@ -2587,7 +2587,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fixperdfia",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixperdfia",
   "head": "8d51cd0e4c671ba12dd371ec7b07d74b484fead0",
   "branch": "fix/LeonLi/per-apportion-dfia-sync-develop",
   "detached": false,
@@ -2623,7 +2623,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fixratchet",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixratchet",
   "head": "4bb9cec1e8f29b516764702493c270f3c44ad983",
   "branch": "fix/LeonLi/develop-ratchet-convergence",
   "detached": false,
@@ -2657,7 +2657,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fixratchet2",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixratchet2",
   "head": "ba63116e5b0691941d60d36c648a641b0c256db0",
   "branch": "fix/LeonLi/develop-ratchet-hierarchybudget",
   "detached": false,
@@ -2690,7 +2690,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fixv3dept",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixv3dept",
   "head": "dd4b55a3be9cdb6a9ff27108b5bebd5bf0200e6a",
   "branch": "fix/LeonLi/v3-dept-use-status-warn-develop",
   "detached": false,
@@ -2723,7 +2723,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fixzcxz",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixzcxz",
   "head": "2791fb711cbee961fed228fb12faf0aa60e4acd8",
   "branch": "fix/LeonLi/zcxz-apportion-guard-amount",
   "detached": false,
@@ -2758,7 +2758,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/fixzm9w",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixzm9w",
   "head": "c70c0166521325cdaf58834951b2b99eb497c107",
   "branch": "fix/LeonLi/zm9w-apportion-nonmember-validity-develop",
   "detached": false,
@@ -2792,7 +2792,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/hfdept",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/hfdept",
   "head": "39351f759d7d040e84c2864274cbb822a536f2b5",
   "branch": "fix/LeonLi/86eyy8jph-dept-code-all",
   "detached": false,
@@ -2832,7 +2832,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/hotfix-2517",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/hotfix-2517",
   "head": "e4981ac6c8c3793f27e20d87421ff35c49142386",
   "branch": "fix/LeonLi/2-51-7-openapi-picks",
   "detached": false,
@@ -2872,7 +2872,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/hotfixcf1061",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/hotfixcf1061",
   "head": "79b18e2d7c4b1ab0ca9617230168ada908f40353",
   "branch": "worktree-hotfixcf1061",
   "detached": false,
@@ -2906,7 +2906,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/hotfixuploadtemp",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/hotfixuploadtemp",
   "head": "24831a3e33dd293194095101ab864ff7f24aa1b5",
   "branch": "test/LeonLi/z8y71wykxm-app-compat",
   "detached": false,
@@ -2950,7 +2950,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/i7084",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7084",
   "head": "d4f49ad37f244b9dd84be2e277ccdfbef831cefd",
   "branch": "feat/LeonLi/7084-acceptance-gates-shadow-develop",
   "detached": false,
@@ -2981,7 +2981,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/i7408",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7408",
   "head": "9c0369a43c97b0b8513e72f54e29b44c806b7c01",
   "branch": "feat/LeonLi/client-telemetry-metric-7408-develop",
   "detached": false,
@@ -3014,7 +3014,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/i7618",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7618",
   "head": "1780afaa9ab41bc00c36ab1d3c8460c4f251fe00",
   "branch": "worktree-i7618",
   "detached": false,
@@ -3047,7 +3047,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/i7874",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7874",
   "head": "512c1a592860b2dc96ffec45becac53bd6e12f4d",
   "branch": "feat/LeonLi/7874-doc-ids-single-helper-develop",
   "detached": false,
@@ -3078,7 +3078,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/i7989",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7989",
   "head": "d95ecc8129496f1fdb1f5e3a78bec6d9382f390c",
   "branch": "fix/LeonLi/7989-internal-sync-guard-develop",
   "detached": false,
@@ -3111,7 +3111,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/i7995",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7995",
   "head": "381800a5a504327684f07540837826b71e5214bc",
   "branch": "fix/LeonLi/7995-prepay-suite-red",
   "detached": false,
@@ -3143,7 +3143,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/idlestop",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/idlestop",
   "head": "09a4772aa26e36cf338451e2d63738772f0854c4",
   "branch": "worktree-idlestop",
   "detached": false,
@@ -3176,7 +3176,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/inv7042",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/inv7042",
   "head": "f3efb2e75913e64924517656e9bebf52d8f57279",
   "branch": "fix/LeonLi/7042-finance-edit-state-guard-develop",
   "detached": false,
@@ -3211,7 +3211,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/invcf1066",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/invcf1066",
   "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
   "branch": "worktree-invcf1066",
   "detached": false,
@@ -3246,7 +3246,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/invzcxz",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/invzcxz",
   "head": "1fcd76c8570885a9926c6da6f68b1e65282def65",
   "branch": "worktree-invzcxz",
   "detached": false,
@@ -3279,7 +3279,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/is7752",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/is7752",
   "head": "4d26fa4a337b67f3e1e962690e77cea4ec4703d3",
   "branch": "fix/LeonLi/7752-v3-required-tag-guard",
   "detached": false,
@@ -3314,7 +3314,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/issue-7030-gaps",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/issue-7030-gaps",
   "head": "cab9fbd60bad7cf7175245506867820f7c27be6a",
   "branch": "fix/LeonLi/CU-86eyt97b8-apportion-add-refresh-and-eventlog",
   "detached": false,
@@ -3345,7 +3345,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/issuesweep",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/issuesweep",
   "head": "a8ba64999222c86e394fe5cbd8ccb3723a39fb82",
   "branch": "worktree-issuesweep",
   "detached": false,
@@ -3379,7 +3379,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/jinsskip",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/jinsskip",
   "head": "b58bbd217ee3cfa5377e760601ae151defd0e722",
   "branch": "worktree-jinsskip",
   "detached": false,
@@ -3411,7 +3411,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/last-reimburse",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/last-reimburse",
   "head": "1689c9ee5bded25c1746d254db560d96b19daf03",
   "branch": "fix/LeonLi/CU-86ep5b0dk-last-reimburse-company-single",
   "detached": false,
@@ -3443,7 +3443,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/lastreimb",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/lastreimb",
   "head": "41969ac35d738503d5fd01366ee7e1f283c69a36",
   "branch": "fix/LeonLi/submit-requirement-is-last-reimburse",
   "detached": false,
@@ -3482,7 +3482,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/m1pr1",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/m1pr1",
   "head": "afb7d8573baeb1021f60fe203db2b1f4fc7b3f83",
   "branch": "feat/LeonLi/CU-86eywg34q-data-sync-record-foundation",
   "detached": false,
@@ -3515,7 +3515,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/m22qa",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/m22qa",
   "head": "029972a1db31416a8f406b82d10f32b9f79dee92",
   "branch": "worktree-m22qa",
   "detached": false,
@@ -3548,7 +3548,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/main-develop-sync",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/main-develop-sync",
   "head": "7e6b749b3a741c97e841f4ebeb5f166a8c4f1f62",
   "branch": "main",
   "detached": false,
@@ -3581,7 +3581,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/nhirepro",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/nhirepro",
   "head": "0b45612a261483ef4309de7b7bdea50a4a9e8dca",
   "branch": "feat/LeonLi/nhi-repro",
   "detached": false,
@@ -3614,7 +3614,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/nit8098",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/nit8098",
   "head": "a0894dfa708969fcb8cd16692917c3ea17b5a157",
   "branch": "nit8099-develop",
   "detached": false,
@@ -3647,7 +3647,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/o78",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/o78",
   "head": "c4a1536d311a72d8fa94d575e0ca074ead4fc4fb",
   "branch": "feat/LeonLi/86eyuzf78-orange-note-fields-develop",
   "detached": false,
@@ -3684,7 +3684,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/openapi-crosstenant",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/openapi-crosstenant",
   "head": "9b4bb2378628dd2662cdf27cbef19d0ae282f2e9",
   "branch": "worktree-openapi-crosstenant",
   "detached": false,
@@ -3719,7 +3719,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/p7618",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/p7618",
   "head": "72cba23a49c593ec48e75c66542cd06076e6d6fd",
   "branch": "worktree-p7618",
   "detached": false,
@@ -3752,7 +3752,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/perefundflip",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/perefundflip",
   "head": "1da7421183c30505f24fb0c63683f78df7f67e0d",
   "branch": "fix/LeonLi/pe-refund-info-on-submit",
   "detached": false,
@@ -3786,7 +3786,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/prfix",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/prfix",
   "head": "1bedbb122dcf49f22b523ea707d0b252af83d803",
   "branch": "fix/LeonLi/7932-openapi-approve-lock",
   "detached": false,
@@ -3819,7 +3819,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/qa-sync-develop",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/qa-sync-develop",
   "head": "ff742a8d5706ae1d429edca7bf66106487f1ceff",
   "branch": "merge/LeonLi/qa-labor-fixes-to-develop",
   "detached": false,
@@ -3850,7 +3850,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rachelview",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rachelview",
   "head": "2a15eb9fd1b5781de4bef66e16f1ff1c6e94c13e",
   "branch": "worktree-rachelview",
   "detached": false,
@@ -3883,7 +3883,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/recut7622",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/recut7622",
   "head": "a0a200002bb29c44f60817509a489403ede2e884",
   "branch": "feat/LeonLi/openapi-entry-86eyy8hkn",
   "detached": false,
@@ -3921,7 +3921,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/refunds3url",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/refunds3url",
   "head": "dbf57dead0ec833342f7a83fc8efb9761714411b",
   "branch": "fix/LeonLi/pe-refund-upload-s3url-develop",
   "detached": false,
@@ -3954,7 +3954,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/report-rounding",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/report-rounding",
   "head": "0d4246eea521479bf71567785860173f9745f94b",
   "branch": "fix/LeonLi/payment-report-twd-rounding",
   "detached": false,
@@ -3985,7 +3985,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rescope7622",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rescope7622",
   "head": "096e022a15040088160dbb2418c09cc3320cf75f",
   "branch": "worktree-rescope7622",
   "detached": false,
@@ -4020,7 +4020,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/researchplanverify",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/researchplanverify",
   "head": "3672d34be71f2a9dd2d42fe9f3e6e4a3b99137c5",
   "branch": "worktree-researchplanverify",
   "detached": false,
@@ -4050,7 +4050,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rev7747",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rev7747",
   "head": "e5e7a19b18e133bbbccdbf376d6b957a42c73a3e",
   "branch": "fix/LeonLi/revert-7985-7986-develop",
   "detached": false,
@@ -4083,7 +4083,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/review5pr",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/review5pr",
   "head": "8de27a09fb8869823188e978258898021e8adf00",
   "branch": "worktree-review5pr",
   "detached": false,
@@ -4119,7 +4119,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/review7843",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/review7843",
   "head": "372c10a57e3f4b7626721b64f860d30216857248",
   "branch": "",
   "detached": true,
@@ -4154,7 +4154,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv7895",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv7895",
   "head": "b997dabe735fa85e1863c9e6a092362451e2da00",
   "branch": "rv7895-head",
   "detached": false,
@@ -4187,7 +4187,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv7959",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv7959",
   "head": "2b3192d40a670500f641b4c0a1635eed3b01de0d",
   "branch": "pr-7959",
   "detached": false,
@@ -4220,7 +4220,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv7961",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv7961",
   "head": "7a73447ff84c241e2b9e738f91f40a9dab3e7ec2",
   "branch": "pr-7961",
   "detached": false,
@@ -4253,7 +4253,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv7990",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv7990",
   "head": "775229642dddf28b26792525426fb2f06919a471",
   "branch": "pr-7990",
   "detached": false,
@@ -4286,7 +4286,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv8046",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8046",
   "head": "439425f42ab042738278132f969e1f1396b5aa31",
   "branch": "",
   "detached": true,
@@ -4320,7 +4320,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv8092",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8092",
   "head": "4608ba2601dadd8a033b8ebda66c933af6b6d51f",
   "branch": "pr-8092",
   "detached": false,
@@ -4354,7 +4354,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv8094",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8094",
   "head": "e9ab264ba1798a8ed4eddabb7804c61954e1987d",
   "branch": "pr-8094",
   "detached": false,
@@ -4385,7 +4385,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv8094b",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8094b",
   "head": "e9ab264ba1798a8ed4eddabb7804c61954e1987d",
   "branch": "rv8094-head",
   "detached": false,
@@ -4418,7 +4418,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv8096",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8096",
   "head": "a06d990c0fdda73e69df44888cecaed4bbf57e20",
   "branch": "rv8096-head",
   "detached": false,
@@ -4451,7 +4451,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv8098",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8098",
   "head": "e8c937849811264ace7594522b5b75b5fb4e1870",
   "branch": "",
   "detached": true,
@@ -4486,7 +4486,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv8103",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8103",
   "head": "adf8de12fd46be26d5a16ff206ec1d72790240ae",
   "branch": "rv8103-head",
   "detached": false,
@@ -4519,7 +4519,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rv8151",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8151",
   "head": "2d3732344b8b398f07968fc77dc05dc187719fe6",
   "branch": "",
   "detached": true,
@@ -4551,7 +4551,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rvg34q",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rvg34q",
   "head": "28f63e886fa39c5fe0d78fd66dd446f731ddc042",
   "branch": "",
   "detached": true,
@@ -4586,7 +4586,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/rvt2s83",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rvt2s83",
   "head": "3a161f32ebadf50a155a5435761caf188198d8b0",
   "branch": "worktree-rvt2s83",
   "detached": false,
@@ -4619,7 +4619,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/s3bucketscope",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/s3bucketscope",
   "head": "221d7649e84c659bcb82851b1aca3bee3ea4c32d",
   "branch": "fix/LeonLi/openapi-download-bucket-scope",
   "detached": false,
@@ -4654,7 +4654,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/sandbox-spike",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/sandbox-spike",
   "head": "f8c41e0d5c648036953cec4a3be6e01f44333a77",
   "branch": "worktree-sandbox-spike",
   "detached": false,
@@ -4681,7 +4681,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/shortfall-per-feeitem",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/shortfall-per-feeitem",
   "head": "43a433718f85f3c2b32481cc7e08c0bff5f10e2d",
   "branch": "feat/LeonLi/shortfall-per-feeitem",
   "detached": false,
@@ -4705,7 +4705,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/sprint-plan",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/sprint-plan",
   "head": "41763cd6ca723868eb7b587eddc4c18a1474f431",
   "branch": "worktree-sprint-plan",
   "detached": false,
@@ -4740,7 +4740,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/syncmaindev",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/syncmaindev",
   "head": "885b791f173d4028862a14fc201516218b68b489",
   "branch": "merge/LeonLi/main-into-develop-20261002b",
   "detached": false,
@@ -4784,7 +4784,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/t2s75",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2s75",
   "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
   "branch": "worktree-t2s75",
   "detached": false,
@@ -4817,7 +4817,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/t2sconfig",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sconfig",
   "head": "6d36622380f0897f900828beff667a23298486ab",
   "branch": "worktree-t2sconfig",
   "detached": false,
@@ -4850,7 +4850,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/t2sdocker",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sdocker",
   "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
   "branch": "worktree-t2sdocker",
   "detached": false,
@@ -4883,7 +4883,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/t2seval",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2seval",
   "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
   "branch": "worktree-t2seval",
   "detached": false,
@@ -4917,7 +4917,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/t2sexec",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sexec",
   "head": "6d36622380f0897f900828beff667a23298486ab",
   "branch": "worktree-t2sexec",
   "detached": false,
@@ -4950,7 +4950,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/t2sfin",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sfin",
   "head": "d64376d5d86603504fb449f3bf279b3c4aa1967c",
   "branch": "worktree-t2sfin",
   "detached": false,
@@ -4983,7 +4983,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/t2sfix83",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sfix83",
   "head": "09c113847cffa3031f741360e21455dd4493e494",
   "branch": "worktree-t2sfix83",
   "detached": false,
@@ -5015,7 +5015,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/t2sknobs",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sknobs",
   "head": "6d36622380f0897f900828beff667a23298486ab",
   "branch": "worktree-t2sknobs",
   "detached": false,
@@ -5048,7 +5048,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/testdeploy",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/testdeploy",
   "head": "09c113847cffa3031f741360e21455dd4493e494",
   "branch": "worktree-testdeploy",
   "detached": false,
@@ -5080,7 +5080,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/unblock7549",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/unblock7549",
   "head": "e973bd53a8cd51422209991ee49da45dd8bf2811",
   "branch": "fix/LeonLi/configswitch-docswitch-union",
   "detached": false,
@@ -5116,7 +5116,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/v4y",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/v4y",
   "head": "72cba23a49c593ec48e75c66542cd06076e6d6fd",
   "branch": "fix/LeonLi/er-refund-date-optional-submit",
   "detached": false,
@@ -5149,7 +5149,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/vcc7603",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/vcc7603",
   "head": "80e47f7c28e93fbb337a55f388c440c27371dc9a",
   "branch": "fix/LeonLi/CU-86eyuzf78-vcc-subtotal-develop",
   "detached": false,
@@ -5182,7 +5182,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/vdd",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/vdd",
   "head": "e80aa3d1ea2c6c12c3d6e9341b25b8d8c0fa0abe",
   "branch": "fix/LeonLi/z8y71wzvdd-void-er-revert-pe-clearing",
   "detached": false,
@@ -5213,7 +5213,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/wfgaps",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/wfgaps",
   "head": "72cba23a49c593ec48e75c66542cd06076e6d6fd",
   "branch": "worktree-wfgaps",
   "detached": false,
@@ -5241,7 +5241,7 @@
   "archive": []
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/wikiguards",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/wikiguards",
   "head": "71b5cffea8b8318d446b85f6267aba21dc6910a4",
   "branch": "feat/LeonLi/wiki-guards",
   "detached": false,
@@ -5282,7 +5282,7 @@
   ]
  },
  {
-  "path": "/Users/lileon/commeet/cts-member-server/.claude/worktrees/zcxzverify",
+  "path": "~/commeet/cts-member-server/.claude/worktrees/zcxzverify",
   "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
   "branch": "worktree-zcxzverify",
   "detached": false,

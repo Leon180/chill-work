@@ -159,7 +159,7 @@
 | 資料 | 今天 | 改成 |
 |---|---|---|
 | 決策的 context-link | `~/.claude/orch-mail/<id>.md`（絕對或 `~` 開頭） | `mail:<id>`。面板已經認得 `[mail <id>]` 與 `orch-mail/<id>.md` 兩種寫法；匯入時改寫 |
-| 指標倉 meta 的 `uri` | `file:///Users/lileon/...` | 讀的時候不依賴它（已經用 id 定位，🟢 `orch_mail.mail_path`）；匯入時改寫 |
+| 指標倉 meta 的 `uri` | `file://~/...` | 讀的時候不依賴它（已經用 id 定位，🟢 `orch_mail.mail_path`）；匯入時改寫 |
 | intent 的 `expect`（預期產物路徑） | 絕對路徑 | 只在派工驗證時用；結案的不搬，進行中的匯入時改寫 |
 | worktree 路徑（owner、intent） | 絕對路徑 | 存「repo key＋worktree 名稱」，路徑用 `machine.toml` 組出來 |
 | transcript | 不搬 | worker 交接改用 `data/handoffs/` 的摘要 |

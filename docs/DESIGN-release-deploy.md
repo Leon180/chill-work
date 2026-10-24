@@ -217,7 +217,7 @@ chill-release status                    # 各 current-* 指向、各常駐程序
 2. 零非預期差異：
    - (i) release 跟 `git archive <sha>` 位元組一致（MANIFEST）；
    - (ii) release 跟 live 做**正規化 diff**：
-     - 先套 scrub 對照表（`/Users/me`、`{home}` → `/Users/lileon`、假票號、`state_path()` → `commeet-*`）；
+     - 先套 scrub 對照表（`/Users/me`、`{home}` → `~`、假票號、`state_path()` → `commeet-*`）；
      - 剩下每一段都要出現在 `release-1-expected-diff.txt`，由 Leon 逐段審過；
      - 清單外有任何一段 → 不切；
    - (iii) 行為等價：

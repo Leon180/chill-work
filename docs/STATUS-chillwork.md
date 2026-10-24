@@ -19,9 +19,9 @@
 | orchestrator CLI／watchdog | `~/orchestrator/` | `com.leon.orch-watchdog[.personal]`（StartInterval 600） | main `f10b8e9`（ahead origin 7），另有 5 檔未 commit |
 | hwmon | `~/orchestrator/hwmon.py run` | PID 42415，`com.leon.hwmon`，10-05 19:04 起 | 隨 orchestrator main |
 | hooks | `~/.claude/hooks/*` → symlink 到 `skills/dispatch/hooks/` | — | — |
-| askguard | `~/.claude/settings.json:3569` 寫死 `python3 /Users/lileon/orchestrator/askguard.py` | Stop hook | 10-12 |
+| askguard | `~/.claude/settings.json:3569` 寫死 `python3 ~/orchestrator/askguard.py` | Stop hook | 10-12 |
 
-chill-work：`/Users/lileon/project/chill-work`，主 checkout 在 `p1-panel`＝`origin/p1-panel`＝`062410b`（10-01）；worktree `.claude/worktrees/phase1` 在 `feat/phase1-sync`＝`4e317e3`，乾淨、無遠端分支。🟢
+chill-work：`~/project/chill-work`，主 checkout 在 `p1-panel`＝`origin/p1-panel`＝`062410b`（10-01）；worktree `.claude/worktrees/phase1` 在 `feat/phase1-sync`＝`4e317e3`，乾淨、無遠端分支。🟢
 
 ## 2. 為什麼還不是 chill-work
 

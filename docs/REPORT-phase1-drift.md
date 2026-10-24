@@ -1,6 +1,6 @@
 # REPORT — 把 `--wake` 改派與 askguard 補進 `feat/phase1-sync`（2026-10-14）
 
-session `c6332309`（接手 `0b0e45c5`）。worktree `/Users/lileon/project/chill-work/.claude/worktrees/phase1`，
+session `c6332309`（接手 `0b0e45c5`）。worktree `~/project/chill-work/.claude/worktrees/phase1`，
 分支 `feat/phase1-sync`，**沒有 push**。
 
 ## Commits
@@ -29,7 +29,7 @@ session `c6332309`（接手 `0b0e45c5`）。worktree `/Users/lileon/project/chil
 |---|---|
 | `~/cat-cafe-panel/panel_decisions.py`（面板指令） | 改成本檔 **realpath** 旁邊的 `../panel/panel_decisions.py`，`ASKGUARD_PANEL_DIR` 可以覆寫 |
 | block 訊息寫死 `~/cat-cafe-panel/...` | 改成上一列解析出來的路徑 |
-| `settings.json` 寫死 `python3 /Users/lileon/orchestrator/askguard.py` | 新增 `askguard.py --print-hook`，用本檔 realpath 印出 `hooks.Stop` 要加的那一段；`install.sh` 把它渲染到 `orchestrator/askguard.hook.json`（gitignore），**不碰 `~/.claude`** |
+| `settings.json` 寫死 `python3 ~/orchestrator/askguard.py` | 新增 `askguard.py --print-hook`，用本檔 realpath 印出 `hooks.Stop` 要加的那一段；`install.sh` 把它渲染到 `orchestrator/askguard.hook.json`（gitignore），**不碰 `~/.claude`** |
 
 **為什麼用 realpath 而不是 abspath**：cutover 方案 A 會把 `~/orchestrator` 換成指向 chill-work 的 symlink。
 abspath 解出來是 `~/panel`，那個目錄不存在，面板 list 就會失敗；askguard 失敗時是 fail-open，所以會**靜默失效**。
@@ -42,13 +42,13 @@ abspath 解出來是 `~/panel`，那個目錄不存在，面板 list 就會失�
 ## 3. live `~/.claude/settings.json` 要怎麼改（**沒有改**，只附 patch）
 
 - **cutover 方案 A**（`~/orchestrator` → symlink 到 chill-work）：**不用改**。
-  第 3569 行的 `python3 /Users/lileon/orchestrator/askguard.py` 會經過 symlink 跑到 chill-work 的那份，
+  第 3569 行的 `python3 ~/orchestrator/askguard.py` 會經過 symlink 跑到 chill-work 的那份，
   面板路徑則由 realpath 解成 chill-work 的 `panel/`。
 - **方案 B**（不用 symlink），或想直接指向 chill-work：用 `askguard-live-settings.patch`（放在 worktree 根目錄，沒有 commit）：
   ```
-  patch -p1 -d ~ -i /Users/lileon/project/chill-work/.claude/worktrees/phase1/askguard-live-settings.patch
+  patch -p1 -d ~ -i ~/project/chill-work/.claude/worktrees/phase1/askguard-live-settings.patch
   ```
-  它把指令換成 `python3 /Users/lileon/project/chill-work/orchestrator/askguard.py`，指向**主 checkout**，不是 agent worktree，
+  它把指令換成 `python3 ~/project/chill-work/orchestrator/askguard.py`，指向**主 checkout**，不是 agent worktree，
   所以前提是 `feat/phase1-sync` 已經併進主 checkout 的分支。`patch --dry-run` 已經在 live 上驗過、可以套用 🟢；live 檔案沒有被寫入。
   另一種做法是在主 checkout 跑 `./install.sh`，把產生的 `askguard.hook.json` 換掉 Stop 陣列裡原本那一段。
 
@@ -122,8 +122,8 @@ abspath 解出來是 `~/panel`，那個目錄不存在，面板 list 就會失�
 - `mods/test_settings_hooks.py` 5/5，已加進 CI；全套 50/50。用 live settings.json 在記憶體裡乾跑 retire：會移除 Stop[3] askguard 和 Stop[4] ctxguard，其餘不變 🟢。
 - **沒驗到**：`claude plugin validate`／`claude plugin test` 在本 session 是 deny；熱載入要等 Leon 回答 hot-reload 提問。TS 行為測試（tests/*.test.ts）已寫，尚未執行 🔴。
 - 給 Leon 照抄（合併進主 checkout 之後）：
-  `claude plugin test /Users/lileon/project/chill-work/mods/chill-guards`
-  `bash /Users/lileon/project/chill-work/mods/install.sh`（重跑安全；移除：`bash /Users/lileon/project/chill-work/mods/uninstall.sh`）
+  `claude plugin test ~/project/chill-work/mods/chill-guards`
+  `bash ~/project/chill-work/mods/install.sh`（重跑安全；移除：`bash ~/project/chill-work/mods/uninstall.sh`）
 - 以下是暫停當時的紀錄：
 - 位置：`~/.claude/dev-mods/c6332309-e62b-4ed4-b3bc-e50a8651115b/chill-guards/`（尚未寫 plugin.json，所以不會載入）。
 - 已寫（純函式）：`hooks/askguard.ts`（原型照搬）、`hooks/watermark.ts`（handoverPath 加 instance）、

@@ -53,6 +53,10 @@ class Apply(test_converge.Machine):
             rc = converge_apply.main(args)
         return rc, out.getvalue()
 
+    def loaded(self):
+        with open(self.state) as handle:
+            return handle.read()
+
     def ops(self, instance=None):
         return [fix["op"] for _, fix in converge_apply.plan(instance)]
 
@@ -86,13 +90,13 @@ class Apply(test_converge.Machine):
 
     def test_dry_run_lists_actions_and_changes_nothing(self):
         self.break_machine()
-        before = sorted(os.listdir(self.chill)), open(self.state).read()
+        before = sorted(os.listdir(self.chill)), self.loaded()
         rc, out = self.apply("--dry-run")
         self.assertEqual(rc, 1)
         # manual：hwmon 跑 ~/orchestrator 也讓 engine 列 drift；hwmon 的 plist 修好後它自己就消失
         self.assertEqual(self.ops(), ["link", "link", "plist", "plist", "load", "manual"])
         self.assertIn("current-app", out)
-        self.assertEqual((sorted(os.listdir(self.chill)), open(self.state).read()), before)
+        self.assertEqual((sorted(os.listdir(self.chill)), self.loaded()), before)
         self.assertFalse(os.path.exists(os.path.join(self.chill, "backups")))
 
     def test_apply_fixes_everything_and_is_idempotent(self):

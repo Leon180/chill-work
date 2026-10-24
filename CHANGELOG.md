@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.2](https://github.com/Leon180/chill-work/compare/v0.7.1...v0.7.2) (2026-10-24)
+
+
+### Bug Fixes
+
+* **dispatch:** point worker/orchestrator instructions at the release, not ~/orchestrator ([c16510b](https://github.com/Leon180/chill-work/commit/c16510bdeca9818990a2346da6bcb370701b0f9d))
+* **dispatch:** point worker/orchestrator instructions at the release, not ~/orchestrator ([0cff497](https://github.com/Leon180/chill-work/commit/0cff4972b2f907d0e5f2f6633c8069b85bc03978))
+* **orchestrator:** keep test mail out of the live desktop orchestrator's inbox ([8b68b26](https://github.com/Leon180/chill-work/commit/8b68b268f3d7181d89ec05a712499807b037c4c8))
+* **orchestrator:** keep test mail out of the live desktop orchestrator's inbox ([7609fac](https://github.com/Leon180/chill-work/commit/7609fac275b178d8d2ef66d57fe34e21e8ca7202))
+
 ## [0.7.1](https://github.com/Leon180/chill-work/compare/v0.7.0...v0.7.1) (2026-10-24)
 
 

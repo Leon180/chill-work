@@ -23,9 +23,20 @@
 | 角色 | 是什麼 | 負責 | 不負責 |
 |---|---|---|---|
 | **硬約束框架** | 寫好的程式（§3） | 任務和 stage 的生命週期、接圖、排程和資源、guard、verify、紀錄 | 判斷「該做什麼」 |
-| **orchestrator** | AI，**任務的派工者** | 接新任務；翻譯成框架的輸入 `GraphInput`；處理框架退回來的事（validate 不過、需要重新規劃） | 寫程式；排程；等人回覆 |
+| **orchestrator** | AI，**任務的派工者**；**註冊到 chill-work 的一筆紀錄**（見下） | 接新任務；翻譯成框架的輸入 `GraphInput`；處理框架退回來的事（validate 不過、需要重新規劃） | 寫程式；排程；等人回覆 |
 | **decision inbox** | orchestrator 的分身 | 需要人決定的事：整理選項和依據、等人回覆、把回覆轉回框架 | 派工 |
 | **worker** | AI session | 做一個 stage | 決定下一步；判定自己有沒有通過 |
+
+**orchestrator 是註冊進來的，不是寫死的**（Leon 10/24）：
+- 每個 orchestrator 是一筆登記紀錄：id、`kind`、名稱、綁定的面板、inbox、liveness、能不能 wake／respawn。
+- `kind` 目前有 `bg`（背景 job，可以 respawn）和 `interactive`（桌面 app 的 session，沒有 job 目錄、不能 respawn）。之後要加別種，也是多一個 kind。
+- 只有一個入口 register／unregister。既有的 orch-work／personal／app 回填成 `kind=bg`，行為不變。
+- 一個 orchestrator 對一個面板。
+- 實作由 desktop-orchestrator 那條線負責：`dispatch/orchestrators.py`、`~/.claude/orch-registrations.json`（PR #23 引擎、#24 面板）。
+- 對本設計的影響：
+  - 框架只認登記紀錄，不認 session 的種類。投遞決策單、打斷、liveness 都經過登記紀錄去查該怎麼做（§5.1 第 5 項的 interrupt 投遞也走這條路）。
+  - `stage_runs` 的 `plan`／`task` 記的是派工的 orchestrator 的登記 id（§4.5），不是 session id。
+  - `kind=interactive` 的 orchestrator 不能被 respawn，所以 decision inbox 回覆時只能投遞、不能喚醒。
 
 **decision inbox 為什麼要獨立出來**：
 - 邏輯上它是 orchestrator 的一部分，兩者讀寫同一份任務狀態（event bus），做的都是「這個任務接下來怎麼走」。
@@ -464,6 +475,7 @@ for s in ready:
 | `verify.py`（396）的 `CHECKS` 表 | `PREDICATES` | **包一層** |
 | `next_action.py`（816） | 交付類 stage 的 verify、危險判定 | **直接當函式庫用** |
 | `instances.py`（551） | 實例子池的設定 | **直接用** |
+| `orchestrators.py`（PR #23） | orchestrator 的登記紀錄（§1.2） | **直接用**：派工者的身分、投遞方式、能不能 respawn 都從這裡查 |
 | `dispatch.sh`（613）＋`orch.sh`（351） | worker executor | **先重構（R1）**：v1、v2 各有一份 `_admit`、`_compose_prompt`、`_launch`。先寫特性測試鎖住現在的行為，再收斂成一份 Python launcher；bash 只剩一層薄的 CLI |
 | `capacity.py`（505） | 資源量測 | **先重構（R2）**：這個檔案混了量測、全域准入、佇列檔、renice 四件事。拆出 `resources.measure()`；准入和佇列交給排程器。用 `test_k2*`、`test_regression` 證明行為不變 |
 | `auto_verify.py`（353） | worker 停下的觸發點 | **小改**：只寫 `stage.stopped` 事件，判斷交給框架 |

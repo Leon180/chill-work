@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.1](https://github.com/Leon180/chill-work/compare/v0.7.0...v0.7.1) (2026-10-24)
+
+
+### Bug Fixes
+
+* **orchestrator:** make borrowed v1 modules import under v2 (--doctor) ([e1e7f17](https://github.com/Leon180/chill-work/commit/e1e7f17d6a1ec680826ed0627edef818a5d7e306))
+* **orchestrator:** make borrowed v1 modules import under v2 (--doctor) ([fff23f6](https://github.com/Leon180/chill-work/commit/fff23f683e8737412a751b30e1fb009b72c357ce))
+* **panel:** only scan git risk for this instance's worktrees ([03a366a](https://github.com/Leon180/chill-work/commit/03a366ad748d09f977c266cd434728450054fad1))
+* **panel:** only scan git risk for this instance's worktrees ([95e22e9](https://github.com/Leon180/chill-work/commit/95e22e9b1a1cdc25d4356064d76bfa577001a16a))
+* **panel:** recognise the desktop app's claude binary in proctree ([4977e86](https://github.com/Leon180/chill-work/commit/4977e86206684064b1974450219669afabf06e1f))
+* **panel:** recognise the desktop app's claude binary in proctree ([afce8e6](https://github.com/Leon180/chill-work/commit/afce8e6bb8db53c785ac0163e803210ead6189b7))
+
 ## [0.7.0](https://github.com/Leon180/chill-work/compare/v0.6.1...v0.7.0) (2026-10-24)
 
 

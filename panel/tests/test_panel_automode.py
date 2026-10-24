@@ -18,7 +18,8 @@ import panel_automode   # noqa: E402
 
 LOOSE_WORKER = {"permissions": {"allow": ["Bash(python3:*)", "Bash(node *)", "Bash(git status)"],
                                 "deny": ["Bash(gh pr merge:*)"]}}
-TIGHT_WORKER = {"permissions": {"allow": ["Bash(git status)"], "deny": ["Bash(gh pr merge:*)", "Bash(gh api * -X *)"]}}
+TIGHT_WORKER = {"permissions": {"allow": ["Bash(git status)", "Bash(python3 tools/lint.py)"],
+                                "deny": ["Bash(gh pr merge:*)", "Bash(gh api:*)"]}}
 
 
 class Automode(unittest.TestCase):
@@ -32,7 +33,7 @@ class Automode(unittest.TestCase):
         fake = types.SimpleNamespace(private_dir=lambda: self.private, permission_mode=self.permission_mode)
         for patcher in (mock.patch.dict(os.environ, {"HOME": self.home}),
                         mock.patch.object(panel_automode, "_config", lambda: fake),
-                        mock.patch.dict(panel_automode._cache, {"at": 0.0, "value": None})):
+                        mock.patch.dict(panel_automode._cache, {"at": None, "value": None})):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.write_user(["Bash(gh api *)", "Bash(ls)"])
@@ -52,7 +53,7 @@ class Automode(unittest.TestCase):
             json.dump({"permissions": {"allow": allow}}, handle)
 
     def status(self):
-        panel_automode._cache.update(at=0.0, value=None)
+        panel_automode._cache.update(at=None, value=None)
         return panel_automode.status()
 
     def test_live_shape_warns_with_all_three_reasons(self):
@@ -90,6 +91,54 @@ class Automode(unittest.TestCase):
         out = self.status()
         self.assertTrue(out["warn"])
         self.assertIn("yolo", out["error"])
+
+    def test_rule_variants_are_parsed_not_string_matched(self):
+        """reviewer：live 的 worker 有 Bash(python:*)；精確字串比對會漏掉它與其他寫法。"""
+        for rule in ("Bash(python:*)", "Bash(python3 -c *)", "Bash(npx *)", "Bash", "Bash(*)", "Bash(bash:*)"):
+            self.write_worker({"permissions": {"allow": [rule], "deny": ["Bash(gh api:*)"]}})
+            self.assertEqual([g["item"] for g in self.status()["gaps"]][:1], [1], rule)
+        for rule in ("Bash(gh:*)", "Bash(gh api:*)", "Bash(git -C *)", "Bash(curl *)", "Bash(rtk:*)"):
+            self.write_user([rule])
+            self.assertIn(2, [g["item"] for g in self.status()["gaps"]], rule)
+
+    def test_exact_commands_are_not_broad(self):
+        self.write_worker({"permissions": {"allow": ["Bash(python3 tools/x.py)"], "deny": ["Bash(gh api *)"]}})
+        self.write_user(["Bash(git -C /repo diff)", "Bash(gh api repos/o/r/pulls)"])
+        self.assertFalse(self.status()["warn"])
+
+    def test_partial_gh_api_deny_does_not_close_item_3(self):
+        for rule in ("Bash(gh api -X DELETE:*)", "Bash(gh api repos/*/merge:*)", "Read(gh api)", "Bash(gh api * -X *)"):
+            self.write_worker({"permissions": {"allow": [], "deny": [rule]}})
+            self.write_user([])
+            self.assertEqual([g["item"] for g in self.status()["gaps"]], [3], rule)
+        self.write_worker({"permissions": {"allow": [], "deny": ["Bash(gh:*)"]}})
+        self.assertFalse(self.status()["warn"])
+
+    def test_user_local_settings_count_too(self):
+        self.write_user([])
+        with open(os.path.join(self.home, ".claude", "settings.local.json"), "w") as handle:
+            json.dump({"permissions": {"allow": ["Bash(gh api *)"]}}, handle)
+        gaps = self.status()["gaps"]
+        self.assertEqual([g["item"] for g in gaps], [1, 2, 3])
+
+    def test_malformed_settings_warn_instead_of_crashing(self):
+        """reviewer：[]、null、非字串規則曾經丟 AttributeError／TypeError，/api/state 整個掛掉。"""
+        for bad in ([], None, {"permissions": {"allow": "x", "deny": [1]}}, {"permissions": []}):
+            self.write_worker(bad)
+            out = self.status()
+            self.assertTrue(out["warn"], bad)
+        with open(os.path.join(self.home, ".claude", "settings.json"), "w") as handle:
+            handle.write("{not json")
+        self.write_worker(TIGHT_WORKER)
+        out = self.status()
+        self.assertTrue(out["warn"])
+        self.assertIn("讀不到", out["gaps"][0]["why"])
+
+    def test_unexpected_exception_becomes_error_field(self):
+        with mock.patch.object(panel_automode, "gaps", side_effect=TypeError("boom")):
+            out = self.status()
+        self.assertTrue(out["warn"])
+        self.assertIn("TypeError", out["error"])
 
     def test_result_is_cached_for_a_minute(self):
         first = panel_automode.status(now=1000.0)

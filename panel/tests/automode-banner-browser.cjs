@@ -97,11 +97,32 @@ async function waitUp(server){
     check('A1 warn：頂端有 role=alert 的提醒，文字是 message', on.visible && !on.hidden && on.role === 'alert'
           && /gh api 還能繞過禁止 merge/.test(on.text), on);
     check('A1 三條理由在 title', /第 1 項/.test(on.title) && /第 2 項/.test(on.title) && /第 3 項/.test(on.title), on.title);
-    const layout = await page.evaluate(() => { const r = sel => document.querySelector(sel).getBoundingClientRect();
-      return {banner: r('#automode-banner').bottom, top: r('header.topbar').top, strip: r('header.topbar').bottom,
-              work: r('.work-layout').top, status: r('#status-strip').bottom}; });
-    check('A6 版面：header 接在提醒下面，工作區不壓到狀態列', Math.abs(layout.top - layout.banner) < 1
-          && layout.work >= layout.status - 1, layout);
+    /* A6：提醒佔一列，工作區要拿到剩下的 1fr（沒有 :has 那條規則時，1fr 會落到狀態列、工作區被壓扁）。
+       四種狀態 × 兩種寬度都量：預設、狀態列收合、展開、窄螢幕。 */
+    const layoutIn = async (attrs, width) => {
+      await page.setViewportSize({width, height: 1000});
+      return page.evaluate(a => {
+        const body = document.body, saved = {};
+        for (const [k, v] of Object.entries(a)) { saved[k] = body.getAttribute(k); body.setAttribute(k, v); }
+        const r = sel => { const el = document.querySelector(sel); return el ? el.getBoundingClientRect() : null; };
+        const status = body.getAttribute('data-expanded') === 'true' ? null
+          : (r('#status-strip').height ? r('#status-strip') : r('#status-compact'));
+        const out = {banner: r('#automode-banner').bottom, top: r('header.topbar').top,
+                     work: r('.work-layout'), ws: r('#workspace'), status, vh: window.innerHeight};
+        for (const [k, v] of Object.entries(saved)) v === null ? body.removeAttribute(k) : body.setAttribute(k, v);
+        return {gap: Math.abs(out.top - out.banner), workTop: out.work.top, workBottom: out.work.bottom,
+                wsBottom: out.ws.bottom, headerBottom: r('header.topbar').bottom, statusBottom: out.status ? out.status.bottom : null,
+                statusH: out.status ? out.status.height : 0, vh: out.vh};
+      }, attrs);
+    };
+    for (const [name, attrs, width] of [['預設', {}, 1440], ['狀態列收合', {'data-status': 'closed'}, 1440],
+                                         ['展開', {'data-expanded': 'true'}, 1440], ['900 寬', {}, 900]]){
+      const l = await layoutIn(attrs, width);
+      check('A6 版面（' + name + '）：header 接在提醒下面，狀態列保有原本高度、工作區接在下面不重疊',
+            l.gap < 1 && Math.abs(l.workBottom - l.wsBottom) < 2 && l.workTop >= l.headerBottom - 0.5
+            && (l.statusBottom === null || (l.statusH > 20 && l.statusH < 250 && l.workTop >= l.statusBottom - 0.5)), l);
+    }
+    await page.setViewportSize({width: 1440, height: 1000});
     check('A2 message 當文字畫：沒有真的 <img>，沒有執行',
           !/<img/i.test(on.html) && (await page.evaluate(() => window.__pwned)) === undefined, on.html);
     const off = await page.evaluate(() => { const s = JSON.parse(JSON.stringify(window.__last));

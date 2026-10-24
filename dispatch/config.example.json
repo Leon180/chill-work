@@ -58,6 +58,12 @@
     "_comment": "hooks/guard-secret-files.py（DESIGN-stage-dag §5.2）：root 底下（含 worktree）檔名完全相同的檔不能被讀出或覆寫；append_only 允許追加非機密的 NAME=value。空清單＝不保護任何東西。",
     "secret_files": []
   },
+  "paths": {
+    "_comment": "= config.DEFAULTS。資料放哪：eval 事件檔、事件匯流的備份、broken_promises 找產物的歸檔地。預設是 10/24 live 在用的位置。",
+    "eval_events": "~/lab/orch-tools/state/dispatch_events.jsonl",
+    "bus_backups": "~/lab/backups",
+    "archive_dirs": ["~/lab"]
+  },
   "append_points": { "files": [] },
   "hooks": { "watched_roots": ["~/example-repo"] },
   "regression": {}

@@ -24,6 +24,8 @@ set -uo pipefail
 # 現有 job 記的都是 ~/.claude/skills/dispatch/...；換成實體路徑會讓它們全部比對失敗。要釘版本由呼叫者傳實體路徑（面板就是）。
 SKILL_DIR="${CHILL_DISPATCH_DIR:-$(builtin cd "$(dirname "$0")" && pwd)}"
 cd "$SKILL_DIR" || exit 1
+# 同一個 release（或 checkout）裡的 eval；pwd -P 解開 ~/.claude/skills/dispatch 的連結（邏輯路徑的 .. 會走到 ~/.claude/skills）。
+EVENTS_PY="$(pwd -P)/../eval/events.py"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 CONTRACT="$SKILL_DIR/worker-contract.md"
@@ -162,7 +164,7 @@ _launch() {   # slug name prompt_file [add_dir...]
   # 用參數而不是事後補記：orchestrator「記得手寫」今天已經失敗過一次。
   sid=$(printf '%s' "$out" | awk '{print $3}')
   # ADR 0022 步驟②：派工當下記一筆 dispatch 事件（success_rate 分母、latency 起點）。非致命。
-  [ -n "$sid" ] && python3 "$HOME/lab/orch-tools/eval/events.py" "$sid" dispatch \
+  [ -n "$sid" ] && python3 "$EVENTS_PY" "$sid" dispatch \
     --actor orchestrator --detail "{\"slug\":\"$slug\",\"launcher\":\"dispatch.sh\"}" >/dev/null 2>&1 || true
   if [ -n "$sid" ] && [ -n "${INTENT_JSON:-}" ]; then
     python3 -c "

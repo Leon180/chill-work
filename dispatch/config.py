@@ -67,12 +67,24 @@ DEFAULTS = {
     "capacity.worker_gomaxprocs": 2,
     "deploy.approval_envs": ("stg", "prod"),
     "worker.permission_mode": "auto",
+    # 資料的位置（DESIGN-stage-dag §5.2）：預設值＝10/24 live 實際在用的地方，所以舊的事件與備份接得上；搬家只改設定。
+    "paths.eval_events": "~/lab/orch-tools/state/dispatch_events.jsonl",
+    "paths.bus_backups": "~/lab/backups",
+    "paths.archive_dirs": ("~/lab",),
 }
 
 
 def setting(path):
     """有登記預設值的設定：config 有寫用 config，沒寫用 DEFAULTS。沒登記的 key 直接 KeyError（用 get）。"""
     return get(path, DEFAULTS[path])
+
+
+def path(key):
+    """路徑類設定（DEFAULTS 的 paths.*）：展開 ~；清單回 tuple。"""
+    value = setting(key)
+    if isinstance(value, (list, tuple)):
+        return tuple(os.path.expanduser(v) for v in value)
+    return os.path.expanduser(value)
 
 
 # worker 的 --permission-mode（DESIGN-stage-dag §5.1 第 6 項：做成開關、預設 auto，Leon 2026-10-24）。

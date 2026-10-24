@@ -239,6 +239,16 @@ def read_stream(stream, path=None):
         conn.close()
 
 
+def _default_backup_dir():
+    """orchestrator 設定的 paths.bus_backups；設定載不到時用同一個預設值（備份不能因為設定壞了就不做）。"""
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import config
+        return config.path("paths.bus_backups")
+    except (ImportError, RuntimeError, KeyError, ValueError):
+        return os.path.expanduser("~/lab/backups")
+
+
 def backup(dest_dir, path=None, keep=14, now=None):
     """線上備份（sqlite3 backup API，WAL 下安全）到 dest_dir/event-bus-YYYYMMDD.sqlite3；同一天重跑覆蓋；留最近 keep 份。
     回 (備份檔路徑, 刪掉的舊檔)。"""
@@ -361,7 +371,7 @@ def main(argv=None):
     st = sub.add_parser("stream")
     st.add_argument("stream")
     bk = sub.add_parser("backup")
-    bk.add_argument("--dir", default=os.path.expanduser("~/lab/backups"))
+    bk.add_argument("--dir", default=None, help="預設：orchestrator 設定的 paths.bus_backups")
     bk.add_argument("--keep", type=int, default=14)
     args = ap.parse_args(argv)
     try:
@@ -372,7 +382,7 @@ def main(argv=None):
         elif args.cmd == "stream":
             rows = read_stream(args.stream)
         elif args.cmd == "backup":
-            target, removed = backup(args.dir, keep=args.keep)
+            target, removed = backup(args.dir or _default_backup_dir(), keep=args.keep)
             print(target + (f"（清掉舊的 {len(removed)} 份）" if removed else ""))
             return 0
         elif args.cmd == "ack":

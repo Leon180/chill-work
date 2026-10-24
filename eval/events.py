@@ -29,13 +29,34 @@ VALID_ACTORS = frozenset({"orchestrator", "worker", "watchdog", "human"})
 VALID_VERDICTS = frozenset({"pass", "fail"})
 
 
+DEFAULT_EVENTS = "~/lab/orch-tools/state/dispatch_events.jsonl"   # = dispatch config.DEFAULTS["paths.eval_events"]
+
+
+def _dispatch_config():
+    """dispatch 的私有設定檔（同 dispatch/config.private_dir 的規則）：release 裡在 ~/.chill-work/shared/dispatch/，
+    checkout 裡在 ../dispatch/。直接讀 JSON，不 import config（那支載入時會要求 repo.root 等必填值）。"""
+    here = os.path.dirname(os.path.realpath(__file__))
+    chill = os.path.expanduser(os.environ.get("CHILL_HOME") or "~/.chill-work")
+    releases = os.path.realpath(os.path.join(chill, "releases"))
+    in_release = here.startswith(releases + os.sep)
+    path = os.path.join(chill, "shared", "dispatch", "config.json") if in_release \
+        else os.path.join(here, os.pardir, "dispatch", "config.json")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def events_path():
-    """事件檔位置——環境變數優先，否則 orch-tools/state 下的預設。"""
+    """事件檔位置：環境變數 DISPATCH_EVENTS_PATH → dispatch 設定的 paths.eval_events → 預設。
+    以前是「程式旁邊的 ../state/」——程式搬進唯讀的 release 之後那裡寫不進去，所以改成設定。"""
     override = os.environ.get("DISPATCH_EVENTS_PATH")
     if override:
         return override
-    here = os.path.dirname(os.path.abspath(__file__))
-    return os.path.join(here, os.pardir, "state", "dispatch_events.jsonl")
+    configured = (_dispatch_config().get("paths") or {}).get("eval_events")
+    return os.path.expanduser(configured if isinstance(configured, str) and configured else DEFAULT_EVENTS)
 
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")

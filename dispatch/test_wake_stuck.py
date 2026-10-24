@@ -55,7 +55,7 @@ if [ "${TZ:-}" = "UTC0" ]; then cat "$f"; else sed "s/06:32:14/14:32:14/" "$f"; 
 SLEEP_STUB = "#!/bin/bash\necho \"$*\" >> \"$FIX/sleep.log\"\n"
 
 CONFIG_PY = ("def render_worker_settings():\n    pass\n\ndef get(key, default=''):\n    return default\n\n"
-             "def permission_mode():\n    return 'acceptEdits'\n")
+             "def permission_mode():\n    return 'acceptEdits'\n\ndef path(key):\n    return ()\n")
 
 SETTINGS = {"permissions": {"defaultMode": "acceptEdits", "deny": [
     "Bash(rm:*)", "Bash(curl:*)", "Bash(git push:*)",

@@ -670,7 +670,9 @@ def broken_promises():
 
 # 產物歸檔地。expect 用相對路徑時，除了 worktree 也要找這裡——
 # 報告類產物的終點本來就不是 worktree。
-_ARCHIVE_DIRS = (os.path.expanduser("~/lab"),)
+def _archive_dirs():
+    """設定的 paths.archive_dirs（預設 ~/lab）。用到才讀：v2 借用這支時 import 到的是 orchestrator 的 config。"""
+    return config.path("paths.archive_dirs")
 
 
 def _artifact_exists(p, worktree):
@@ -686,7 +688,7 @@ def _artifact_exists(p, worktree):
         return os.path.exists(p)
     if worktree and os.path.exists(os.path.join(worktree, p)):
         return True
-    for root in _ARCHIVE_DIRS:
+    for root in _archive_dirs():
         rc = subprocess.run(["/usr/bin/find", root, "-name", os.path.basename(p)],
                             capture_output=True, text=True, timeout=30)
         if rc.stdout.strip():

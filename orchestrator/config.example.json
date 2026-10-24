@@ -34,6 +34,12 @@
   },
   "worker": { "_comment": "= config.DEFAULTS。worker 的 --permission-mode：auto 或 acceptEdits；env CHILL_PERMISSION_MODE 可覆寫。", "permission_mode": "auto" },
   "deploy": { "approval_envs": ["stg", "prod"] },
+  "paths": {
+    "_comment": "= config.DEFAULTS，與 dispatch 那份同值。",
+    "eval_events": "~/lab/orch-tools/state/dispatch_events.jsonl",
+    "bus_backups": "~/lab/backups",
+    "archive_dirs": ["~/lab"]
+  },
   "append_points": { "files": [] },
   "hooks": { "watched_roots": ["~/example-repo"] }
 }

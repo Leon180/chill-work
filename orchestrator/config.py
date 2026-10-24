@@ -104,12 +104,24 @@ DEFAULTS = {
     "control.constrain.enabled": False,
     "control.stop.enabled": False,
     "worker.permission_mode": "auto",
+    # 與 dispatch/config.py 同名同值（test_example_matches_defaults 擋分岔）。
+    "paths.eval_events": "~/lab/orch-tools/state/dispatch_events.jsonl",
+    "paths.bus_backups": "~/lab/backups",
+    "paths.archive_dirs": ("~/lab",),         # 借用的 v1 inbox.py（broken_promises）在 v2 底下讀這一份
 }
 
 
 def setting(path):
     """有登記預設值的設定：config 有寫用 config，沒寫用 DEFAULTS。沒登記的 key 直接 KeyError（用 get）。"""
     return get(path, DEFAULTS[path])
+
+
+def path(key):
+    """路徑類設定（DEFAULTS 的 paths.*）：展開 ~；清單回 tuple。"""
+    value = setting(key)
+    if isinstance(value, (list, tuple)):
+        return tuple(os.path.expanduser(v) for v in value)
+    return os.path.expanduser(value)
 
 
 

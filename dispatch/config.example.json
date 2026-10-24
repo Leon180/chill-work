@@ -54,6 +54,12 @@
   },
   "worker": { "_comment": "= config.DEFAULTS。worker 的 --permission-mode：auto 或 acceptEdits；env CHILL_PERMISSION_MODE 可覆寫。", "permission_mode": "auto" },
   "deploy": { "approval_envs": ["stg", "prod"] },
+  "paths": {
+    "_comment": "= config.DEFAULTS。資料放哪：eval 事件檔、事件匯流的備份、broken_promises 找產物的歸檔地。預設是 10/24 live 在用的位置。",
+    "eval_events": "~/lab/orch-tools/state/dispatch_events.jsonl",
+    "bus_backups": "~/lab/backups",
+    "archive_dirs": ["~/lab"]
+  },
   "append_points": { "files": [] },
   "hooks": { "watched_roots": ["~/example-repo"] },
   "regression": {}

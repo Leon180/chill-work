@@ -26,6 +26,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 # 一律絕對路徑 + `env -C` / `git -C`。
 PY() { python3 "$V2_DIR/_run.py" "$@"; }
 
+EVENTS_PY="$V2_DIR/../eval/events.py"      # 同一個 release 裡的 eval；事件檔位置由它讀設定（paths.eval_events）
 V1_DIR="$(python3 -c "import sys;sys.path.insert(0,'$V2_DIR');import config;print(config.V1_LIB)")"
 CONTRACT="$V1_DIR/worker-contract.md"
 # 私有契約層（gitignore）：與 dispatch.sh 同一份。release 是唯讀的，先找 dispatch 的 config.private_dir()，沒有再找契約旁邊。
@@ -133,7 +134,7 @@ _launch() {   # cwd slug name prompt_file [add_dir...]
   # 意向書**共用 v1 的那一份**（~/.claude/dispatch-intent.json）。
   # 分家的話兩邊的 --inbox 都會看到對方派的 session 卻沒有 why。
   sid=$(printf '%s' "$out" | awk '{print $3}')
-  [ -n "$sid" ] && python3 "$HOME/lab/orch-tools/eval/events.py" "$sid" dispatch --actor orchestrator --detail "{\"slug\":\"$slug\",\"launcher\":\"orch.sh\"}" >/dev/null 2>&1 || true
+  [ -n "$sid" ] && python3 "$EVENTS_PY" "$sid" dispatch --actor orchestrator --detail "{\"slug\":\"$slug\",\"launcher\":\"orch.sh\"}" >/dev/null 2>&1 || true
   if [ -n "$sid" ] && [ -n "${INTENT_JSON:-}" ]; then
     python3 -c "
 import json,sys; sys.path.insert(0,'$V2_DIR')
@@ -190,7 +191,7 @@ case "${1:-}" in
   --review-common) _review_common; exit $? ;;
   --report)   PY --report "${2:?用法: --report <session-id>}"; exit $? ;;
   --verify)   PY --verify "${2:?用法: --verify <session-id>}"; exit $? ;;
-  --close)    _require_active --close || exit 4; PY --close "${2:?用法: --close <id> [理由]}" "${3:-}"; _rc=$?; if [ "$_rc" = 0 ]; then python3 "$HOME/lab/orch-tools/eval/events.py" "${2}" close --actor orchestrator >/dev/null 2>&1 || true; fi; exit "$_rc" ;;
+  --close)    _require_active --close || exit 4; PY --close "${2:?用法: --close <id> [理由]}" "${3:-}"; _rc=$?; if [ "$_rc" = 0 ]; then python3 "$EVENTS_PY" "${2}" close --actor orchestrator >/dev/null 2>&1 || true; fi; exit "$_rc" ;;
   --reopen)   _require_active --reopen || exit 4; PY --reopen "${2:?用法: --reopen <id>}"; exit $? ;;
   --respawn)  _require_active --respawn || exit 4; shift; python3 "$V2_DIR/respawn.py" "$@"; exit $? ;;
   --drain)

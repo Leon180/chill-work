@@ -8,9 +8,10 @@
 # 路徑都可用環境變數改（測試用）：EVENT_BUS_DB、TASK_SPOOL、BUS_BACKUP_DIR、BUS_MAINT_LOG、CHILL_ORCH_DIR、CHILL_SKILL_DIR。
 
 DB="${EVENT_BUS_DB:-$HOME/.claude/event-bus.sqlite3}"
-BACKUP_DIR="${BUS_BACKUP_DIR:-$HOME/lab/backups}"
 LOG="${BUS_MAINT_LOG:-$HOME/.claude/logs/bus-maintenance.log}"
-ORCH_DIR="${CHILL_ORCH_DIR:-$HOME/orchestrator}"
+# 預設跑這支旁邊的 event_bus.py（release 裡就是 release 那份）；~/orchestrator 是凍結的舊版，不能再當預設。
+ORCH_DIR="${CHILL_ORCH_DIR:-$(python3 -c 'import os,sys;print(os.path.dirname(os.path.abspath(sys.argv[1])))' "$0")}"
+BACKUP_DIR="${BUS_BACKUP_DIR:-$(python3 -c 'import sys;sys.path.insert(0,sys.argv[1]);import config;print(config.path("paths.bus_backups"))' "$ORCH_DIR" 2>/dev/null || echo "$HOME/lab/backups")}"
 SKILL_DIR="${CHILL_SKILL_DIR:-$HOME/.claude/skills/dispatch}"
 KEEP="${BUS_BACKUP_KEEP:-14}"
 

@@ -1,6 +1,6 @@
 # PLAN P1：id 與紀錄（影子模式）
 
-> 狀態：**計畫草稿，待 Leon 審**（2026-10-25）。依據 [`DESIGN-stage-dag.md`](DESIGN-stage-dag.md) §4.5、§5.4 P1 列。
+> 狀態：**Leon 10/25 核可**（三題照建議：清理卡住的任務；成本在 Stop hook 算、超過 1 秒改用 sweep；PR-6 一起做）。依據 [`DESIGN-stage-dag.md`](DESIGN-stage-dag.md) §4.5、§5.4 P1 列。
 > 證據標記同設計文件：🟢 讀過程式或在 live 量過、🟡 推論。量測都在 release 0.9.0、live 唯讀。
 
 ## 1. 目標與結束條件
@@ -108,7 +108,7 @@
 - 新寫入一律 fail-open，原本 fail-closed 的 `task.created` 維持原樣。
 - 面板不讀新的表，只有 `replies_view` 那個修正例外。
 
-## 5. 要 Leon 決定的
+## 5. 決定（Leon 10/25：三題都照建議）
 
 1. **1221 個卡住的任務要不要清**？做法是同標題只留最新一筆，其他寫 `abandoned`／`dedup-cleanup`：只加事件、不刪。不清的話，`tasks` 投影的 `created` 數字會一直是雜訊，但不影響 P1 的量測（P1 只看第 0 天之後的 attempt）。
 2. **成本在哪裡算**？

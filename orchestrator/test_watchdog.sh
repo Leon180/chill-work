@@ -33,7 +33,8 @@ run() { # run <daemon.log 內容檔> [額外 env...]
   local logfile=$1; shift
   env CLAUDE_BIN="$TMP/claude" DAEMON_LOG="$logfile" ACTIVE_FILE="$TMP/active" \
       ORCH_REGISTRY="$TMP/registry" SKIP_STATE="$TMP/skip" KILL_SWITCH="$TMP/nokill" \
-      INSTANCE_KILL_SWITCH="$TMP/nokill-instance" FAKE_RESPAWN_LOG="$TMP/respawned" "$@" /bin/bash "$WD" 2>&1
+      INSTANCE_KILL_SWITCH="$TMP/nokill-instance" FAKE_RESPAWN_LOG="$TMP/respawned" \
+      ORCH_REGISTRATIONS_FILE="$TMP/no-regs.json" "$@" /bin/bash "$WD" 2>&1
 }
 reset() { rm -f "$TMP/skip" "$TMP/respawned"; }
 
@@ -147,6 +148,18 @@ contains "log 寫明是互動 session" "$out" "互動 session"
 mkdir -p "$TMP/jobs/d92c8abd"
 reset; out=$(run "$TMP/log-dead" ORCH_JOBS_DIR="$TMP/jobs" CHILL_INBOX_DIR="$TMP/chill")
 check "有 jobs 目錄（bg job）→ 照舊叫回" "$(cat "$TMP/respawned" 2>/dev/null)" "d92c8abd"
+
+echo "=== 註冊紀錄說 kind=interactive → 不叫回（不靠 chill-inbox 目錄）==="
+printf '{"d92c8abd": {"id": "d92c8abd", "kind": "interactive", "instance": "work"}}\n' > "$TMP/regs.json"
+reset; out=$(run "$TMP/log-dead" ORCH_JOBS_DIR="$TMP/jobs" CHILL_INBOX_DIR="$TMP/no-chill" ORCH_REGISTRATIONS_FILE="$TMP/regs.json")
+check "interactive 紀錄：沒有呼叫 respawn" "$(cat "$TMP/respawned" 2>/dev/null)" ""
+contains "log 寫明 kind 不能 respawn" "$out" "kind 不能 respawn"
+printf '{"d92c8abd": {"id": "d92c8abd", "kind": "bg", "instance": "work"}}\n' > "$TMP/regs.json"
+reset; out=$(run "$TMP/log-dead" ORCH_JOBS_DIR="$TMP/jobs" CHILL_INBOX_DIR="$TMP/no-chill" ORCH_REGISTRATIONS_FILE="$TMP/regs.json")
+check "bg 紀錄：照舊叫回" "$(cat "$TMP/respawned" 2>/dev/null)" "d92c8abd"
+printf 'not json' > "$TMP/regs.json"
+reset; out=$(run "$TMP/log-dead" ORCH_JOBS_DIR="$TMP/jobs" CHILL_INBOX_DIR="$TMP/no-chill" ORCH_REGISTRATIONS_FILE="$TMP/regs.json")
+check "註冊檔壞掉：bg 照舊叫回（不因此停擺）" "$(cat "$TMP/respawned" 2>/dev/null)" "d92c8abd"
 
 printf '\n通過 %d、失敗 %d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

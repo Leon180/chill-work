@@ -98,14 +98,6 @@ class Ownership(Base):
         with self.assertRaises(instances.UnknownInstance):
             instances.current(env={"ORCH_INSTANCE": "ghost"})
 
-    def test_orchestrator_kind_defaults_and_validates(self):
-        self.write({"instances": [{"name": "desk", "root_cwd": "/tmp", "orchestrator_kind": "desktop", "panel_port": 18799, "term_port": 18800}]})
-        kinds = {s["name"]: s["orchestrator_kind"] for s in instances.load()}
-        self.assertEqual(kinds, {"work": "bg", "desk": "desktop"})
-        self.write({"instances": [{"name": "desk", "root_cwd": "/tmp", "orchestrator_kind": "cloud", "panel_port": 18799, "term_port": 18800}]})
-        with self.assertRaises(instances.InstanceConfigError):
-            instances.load()
-
     def test_filter_rows_returns_new_list(self):
         self.personal()
         instances.tag("ab12cd34", "personal")

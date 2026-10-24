@@ -2,26 +2,25 @@
 """orch-instance：建立／列出／檢查 orchestrator 實例。**只寫檔，從不 launchctl load。**
 
   orch-instance new <name> --root <cwd> --port <n> [--term-port <n>] [--max-workers <n>]
-                    [--orch-id <8碼>] [--kind bg|desktop] [--force]
+                    [--orch-id <8碼>] [--force]
       寫進 ~/.claude/orch-instances.json、建登記檔（已存在就不動）、產生兩份 plist：
-        <plist-dir>/com.leon.orch-watchdog.<name>.plist   （watchdog，每 10 分鐘；--kind desktop 不產生）
+        <plist-dir>/com.leon.orch-watchdog.<name>.plist   （watchdog，每 10 分鐘）
         <plist-dir>/com.leon.cat-panel.<name>.plist       （面板常駐，開機自動起）
       之後由人跑：launchctl bootstrap gui/$(id -u) <plist>
-      --kind desktop：orchestrator 是桌面 app 的互動 session（不是 claude --bg job），由 adopt 登記，沒有 watchdog、不能 spawn。
-  orch-instance adopt <name>
-      在要當 orchestrator 的桌面 app session 裡跑：把自己（$CLAUDE_CODE_SESSION_ID）寫進 <name> 登記檔最後一行，
-      建 ~/.claude/chill-inbox/<id>/ 當信箱（下一個回合結束時由 Stop hook 投遞）。只接受 --kind desktop 的實例。
   orch-instance list            每個實例的埠、登記檔、現任 orchestrator、plist 在不在
   orch-instance status          加上：worker 數（依實例標記）、面板埠有沒有人聽、launchd 有沒有載入
   orch-instance plist <name> [watchdog|panel] [--port N --label L]   印出 plist 內容（不寫檔）；--port 多開一個面板
   orch-instance spawn <name> [--dry-run] [--force] [--prompt-file <f>]
       起這個實例的 orchestrator（全新、乾淨：prompt 只有實例資訊，見 templates/orchestrator-prompt.md），
       id 寫進登記檔最後一行並標記實例。現任還在（agents 查得到、不是 stopped）就不另起。
-      **這是唯一會起 session 的子命令**；new 不會。
+      **這是唯一會起 session 的子命令**；new 不會。起好之後走 orchestrators.register（kind=bg）寫紀錄與登記檔。
+  orch-instance register <name> [--force]   在要當 orchestrator 的 session 裡跑：把自己註冊成 <name> 的現任
+      （任何 kind：bg job 或桌面 app 的 session；見 dispatch/orchestrators.py）
+  orch-instance unregister [<id>]           取消註冊（預設呼叫者自己）
 
 new 也會在 ~/.cat-cafe-panel/default-pick.json 不存在時寫入吉伊卡娃組合（所有實例共用；已存在不動）。
 
-路徑覆寫（測試一律用暫存）：ORCH_INSTANCES_FILE、ORCH_JOBS_DIR、ORCH_SESSIONS_DIR、CHILL_INBOX_DIR、
+路徑覆寫（測試一律用暫存）：ORCH_INSTANCES_FILE、ORCH_JOBS_DIR、
 ORCH_PLIST_DIR（預設 ~/Library/LaunchAgents）、ORCH_DISPATCH_DIR（instances.py 所在，預設 v1 lib）。
 """
 import argparse
@@ -33,7 +32,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import time
 
 V2_DIR = os.path.dirname(os.path.abspath(__file__))
 # 面板是 repo 裡的相鄰目錄。用 realpath：方案 A 下 ~/orchestrator 是指向 <repo>/orchestrator 的 symlink，
@@ -113,6 +111,12 @@ def _instances():
         sys.path.insert(0, path)
     import instances
     return instances
+
+
+def _orchestrators():
+    _instances()
+    import orchestrators
+    return orchestrators
 
 
 def plist_dir():
@@ -272,9 +276,6 @@ def cmd_new(args):
              "term_port": args.term_port or args.port + 1}
     if args.max_workers is not None:
         entry["max_workers"] = args.max_workers
-    desktop = args.kind == "desktop"
-    if desktop:
-        entry["orchestrator_kind"] = "desktop"
     state, cfg = upsert_instance(entry, force=args.force)
     spec = inst.get(args.name)
     print(f"設定檔 {cfg}：{state}")
@@ -282,16 +283,11 @@ def cmd_new(args):
     print(f"預設角色 {default_pick_path()}：{ensure_default_pick()}")
     os.makedirs(spec["user_dir"], exist_ok=True)
     paths = plist_paths(spec)
-    kinds = ("panel",) if desktop else ("panel", "watchdog")       # 互動 session 不能 respawn：desktop 沒有 watchdog
-    builders = {"watchdog": watchdog_plist, "panel": panel_plist}
-    for kind in reversed(kinds):
-        print(f"plist  {paths[kind]}：{_write_if_changed(paths[kind], plistlib.dumps(builders[kind](spec)))}")
+    for kind, data in (("watchdog", watchdog_plist(spec)), ("panel", panel_plist(spec))):
+        print(f"plist  {paths[kind]}：{_write_if_changed(paths[kind], plistlib.dumps(data))}")
     print("\n未載入任何東西、也沒有起 orchestrator。要啟用：")
-    if desktop:
-        print(f"  在要當 orchestrator 的桌面 app session 裡跑：python3 {os.path.join(V2_DIR, 'orch_instance.py')} adopt {args.name}")
-    else:
-        print(f"  python3 {os.path.join(V2_DIR, 'orch_instance.py')} spawn {args.name}")
-    for kind in kinds:
+    print(f"  python3 {os.path.join(V2_DIR, 'orch_instance.py')} spawn {args.name}")
+    for kind in ("panel", "watchdog"):
         print(f"  launchctl bootstrap gui/$(id -u) {paths[kind]}")
     return 0
 
@@ -436,9 +432,6 @@ def cmd_spawn(args):
     現任還在（agents 查得到且不是 stopped）就不另起，除非 --force。"""
     inst = _instances()
     spec = inst.get(args.name)
-    if spec.get("orchestrator_kind") == "desktop":
-        raise SystemExit(f"{args.name} 的 orchestrator 是桌面 app 的互動 session，不能 spawn；"
-                         f"在那個 session 裡跑：orch_instance.py adopt {args.name}")
     current = _current_orch(spec)
     state = _agent_state(current) if current else None
     if current and state not in (None, "stopped") and not args.force:
@@ -450,95 +443,20 @@ def cmd_spawn(args):
         return 0
     os.makedirs(spec["root_cwd"], exist_ok=True)
     jid = _launch_orchestrator(spec, prompt)
-    line = f"{jid}  # {spec['name']} orchestrator（orch-instance spawn {time.strftime('%F %T')}）\n"
-    try:
-        with open(spec["registry"], "rb") as handle:
-            ends_clean = handle.read().endswith(b"\n") or handle.tell() == 0
-    except FileNotFoundError:
-        ends_clean = True
-    with open(spec["registry"], "a", encoding="utf-8") as handle:
-        handle.write(("" if ends_clean else "\n") + line)
+    # 現任還在不在上面已經查過（或人加了 --force），這裡一律交接
+    _orchestrators().register(spec["name"], force=True,
+                              who={"id": jid, "kind": "bg", "name": f"orch-{spec['name']}", "registered_by": "spawn"})
     inst.tag(jid, spec["name"], [spec])
     print(f"已起 {jid}，寫進 {spec['registry']} 最後一行，並標記為 {spec['name']}")
     return 0
 
 
-def _sessions_dir():
-    return os.path.expanduser(os.environ.get("ORCH_SESSIONS_DIR") or "~/.claude/sessions")
+def cmd_register(args):
+    return _orchestrators().main(["register", args.name] + (["--force"] if args.force else []))
 
 
-def _read_session(path):
-    try:
-        with open(path, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
-
-
-def interactive_self(env=None):
-    """呼叫者是桌面 app 的互動 session 嗎？是 → 回它在 ~/.claude/sessions/ 的登記（dict）；不是 → SystemExit 說明原因。
-    先找 $CLAUDE_PID 那一份，找不到再掃整個目錄比對 sessionId。"""
-    env = os.environ if env is None else env
-    full = str(env.get("CLAUDE_CODE_SESSION_ID") or "").strip()
-    if not re.match(r"^[0-9a-f]{8}-", full):
-        raise SystemExit("adopt 要在桌面 app 的 session 裡跑（沒有 $CLAUDE_CODE_SESSION_ID）")
-    if env.get("CLAUDE_JOB_DIR"):
-        raise SystemExit("這是 claude --bg job（有 $CLAUDE_JOB_DIR），不是互動 session；bg orchestrator 用 spawn")
-    sdir = _sessions_dir()
-    pid = str(env.get("CLAUDE_PID") or "").strip()
-    candidates = [os.path.join(sdir, f"{pid}.json")] if pid.isdigit() else []
-    try:
-        candidates += sorted(os.path.join(sdir, f) for f in os.listdir(sdir) if f.endswith(".json"))
-    except OSError:
-        pass
-    rec = next((r for r in map(_read_session, candidates) if r and r.get("sessionId") == full), None)
-    if rec is None:
-        raise SystemExit(f"{_sessions_dir()} 找不到 session {full} 的登記檔")
-    if rec.get("kind") != "interactive":
-        raise SystemExit(f"session {full[:8]} 的 kind 是 {rec.get('kind')!r}，不是 interactive")
-    return rec
-
-
-def _append_registry(spec, line):
-    """原子地把一行加在登記檔最後（讀全文 → 加一行 → tmp＋os.replace）。登記檔不存在就先建標頭。"""
-    ensure_registry(spec)
-    with open(spec["registry"], encoding="utf-8") as handle:
-        text = handle.read()
-    text = text if not text or text.endswith("\n") else text + "\n"
-    return _write_if_changed(spec["registry"], (text + line).encode())
-
-
-def cmd_adopt(args):
-    """把呼叫者（桌面 app 的互動 session）登記成 desktop 實例的現任 orchestrator。可重複執行。"""
-    inst = _instances()
-    specs = inst.load()
-    spec = inst.get(args.name, specs)
-    if spec.get("orchestrator_kind") != "desktop":
-        raise SystemExit(f"{args.name} 不是 desktop 實例（orchestrator_kind={spec.get('orchestrator_kind')!r}）；"
-                         "只有 new --kind desktop 建的實例能 adopt，避免搶走 bg orchestrator 的面板")
-    rec = interactive_self()
-    jid = rec["sessionId"][:8]
-    if os.path.isdir(os.path.join(inst.jobs_dir(), jid)):
-        raise SystemExit(f"{jid} 有 jobs 目錄（bg job），不是桌面 app 的互動 session")
-    elsewhere = [s["name"] for s in specs if s["name"] != spec["name"] and jid in inst.registry_ids(s["registry"])]
-    if elsewhere:
-        raise SystemExit(f"{jid} 已登記在 {'、'.join(elsewhere)} 的登記檔；一支 session 只能是一個實例的 orchestrator")
-    box = os.path.join(inst.chill_inbox_root(), jid)
-    os.makedirs(box, exist_ok=True)
-    if _current_orch(spec) == jid:
-        print(f"{jid} 已經是 {spec['name']} 的現任 orchestrator（{spec['registry']} 最後一行）")
-    else:
-        label = re.sub(r"[\r\n#]+", " ", str(rec.get("name") or "")).strip()[:80]
-        stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        _append_registry(spec, f"{jid}  # desktop orchestrator（adopt {stamp}，{label or '-'}）\n")
-        print(f"已登記 {jid}：寫進 {spec['registry']} 最後一行")
-    print(f"信箱   {box}（下一個回合結束時由 Stop hook 投遞）")
-    print(f"面板   http://localhost:{spec['panel_port']}/")
-    host = str(rec.get("hostSessionId") or "")
-    if host:
-        print(f"app    claude://claude.ai/epitaxy/{host}")
-    return 0
+def cmd_unregister(args):
+    return _orchestrators().main(["unregister"] + ([args.id] if args.id else []))
 
 
 def cmd_plist(args):
@@ -561,11 +479,7 @@ def _parser():
     new.add_argument("--term-port", type=int)
     new.add_argument("--max-workers", type=int)
     new.add_argument("--orch-id")
-    new.add_argument("--kind", choices=("bg", "desktop"), default="bg",
-                     help="desktop：orchestrator 是桌面 app 的互動 session（adopt 登記；沒有 watchdog）")
     new.add_argument("--force", action="store_true")
-    adopt = sub.add_parser("adopt")
-    adopt.add_argument("name")
     sub.add_parser("list")
     sub.add_parser("status")
     spawn = sub.add_parser("spawn")
@@ -573,6 +487,11 @@ def _parser():
     spawn.add_argument("--prompt-file")
     spawn.add_argument("--force", action="store_true")
     spawn.add_argument("--dry-run", action="store_true")
+    reg = sub.add_parser("register")
+    reg.add_argument("name")
+    reg.add_argument("--force", action="store_true")
+    unreg = sub.add_parser("unregister")
+    unreg.add_argument("id", nargs="?")
     pl = sub.add_parser("plist")
     pl.add_argument("name")
     pl.add_argument("kind", nargs="?", default="panel", choices=("watchdog", "panel"))
@@ -584,7 +503,7 @@ def _parser():
 def main(argv=None):
     args = _parser().parse_args(argv)
     handler = {"new": cmd_new, "list": cmd_list, "status": cmd_status, "plist": cmd_plist,
-               "spawn": cmd_spawn, "adopt": cmd_adopt}[args.cmd]
+               "spawn": cmd_spawn, "register": cmd_register, "unregister": cmd_unregister}[args.cmd]
     try:
         return handler(args)
     except (ValueError, KeyError, RuntimeError) as exc:

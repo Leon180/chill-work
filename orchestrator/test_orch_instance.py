@@ -119,89 +119,42 @@ class OrchInstance(unittest.TestCase):
             self.assertEqual(orch_instance.orch_dir_for("work"), os.path.join(chill, "current-work", "orchestrator"))
 
 
-class DesktopKind(unittest.TestCase):
-    """--kind desktop 與 adopt：orchestrator 是桌面 app 的互動 session（沒有 jobs 目錄、信箱在 chill-inbox）。"""
+class Registration(unittest.TestCase):
+    """spawn 起好的 bg job 走 orchestrators.register；register／unregister 子指令轉呼叫 orchestrators.py。"""
     SID = "cafef00d-1111-2222-3333-444444444444"
 
     def setUp(self):
         OrchInstance.setUp(self)
         self.sessions = os.path.join(self.home, ".claude", "sessions")
-        self.chill = os.path.join(self.home, ".claude", "chill-inbox")
         os.makedirs(self.sessions)
-        extra = {"ORCH_SESSIONS_DIR": self.sessions, "CHILL_INBOX_DIR": self.chill,
-                 "CLAUDE_CODE_SESSION_ID": self.SID, "CLAUDE_PID": "4242"}
+        extra = {"ORCH_SESSIONS_DIR": self.sessions, "CHILL_INBOX_DIR": os.path.join(self.home, ".claude", "chill-inbox"),
+                 "ORCH_REGISTRATIONS_FILE": os.path.join(self.home, ".claude", "orch-registrations.json")}
         patcher = mock.patch.dict(os.environ, extra)
         patcher.start()
         self.addCleanup(patcher.stop)
-        os.environ.pop("CLAUDE_JOB_DIR", None)
-        self.session_file(kind="interactive")
+        for key in ("CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID"):
+            os.environ.pop(key, None)
+        orch_instance.upsert_instance({"name": "desktop", "root_cwd": self.home, "panel_port": 18799, "term_port": 18800})
+        self.orch = orch_instance._orchestrators()
+
+    def test_spawn_registers_bg(self):
+        with mock.patch.object(orch_instance, "_launch_orchestrator", return_value="0e0e0e0e"), \
+                mock.patch.object(orch_instance, "_agent_state", return_value=None), \
+                mock.patch("sys.stdout", io.StringIO()):
+            orch_instance.main(["spawn", "desktop"])
+        self.assertEqual(self.inst.current_orchestrator("desktop"), "0e0e0e0e")
+        self.assertEqual(self.orch.record("0e0e0e0e")["kind"], "bg")
+        self.assertEqual(self.inst.read_tag("0e0e0e0e"), "desktop")
+
+    def test_register_subcommand_from_desktop_session(self):
+        with open(os.path.join(self.sessions, f"{os.getpid()}.json"), "w") as handle:
+            json.dump({"pid": os.getpid(), "sessionId": self.SID, "kind": "interactive", "name": "桌面"}, handle)
+        os.environ.update({"CLAUDE_CODE_SESSION_ID": self.SID, "CLAUDE_PID": str(os.getpid())})
         with mock.patch("sys.stdout", io.StringIO()):
-            orch_instance.main(["new", "desktop", "--root", self.home, "--port", "18799", "--kind", "desktop"])
-
-    def session_file(self, **fields):
-        rec = {"pid": 4242, "sessionId": self.SID, "name": "桌面 orchestrator", "hostSessionId": "local_abc", **fields}
-        with open(os.path.join(self.sessions, "4242.json"), "w", encoding="utf-8") as handle:
-            json.dump(rec, handle)
-
-    def adopt(self, name="desktop"):
-        out = io.StringIO()
-        with mock.patch("sys.stdout", out):
-            orch_instance.main(["adopt", name])
-        return out.getvalue()
-
-    def test_new_desktop_writes_kind_and_panel_but_no_watchdog(self):
-        spec = self.inst.get("desktop")
-        self.assertEqual(spec["orchestrator_kind"], "desktop")
-        paths = orch_instance.plist_paths(spec)
-        self.assertTrue(os.path.exists(paths["panel"]))
-        self.assertFalse(os.path.exists(paths["watchdog"]))
-        self.assertEqual(self.inst.get("work")["orchestrator_kind"], "bg")
-
-    def test_spawn_refuses_desktop(self):
-        with self.assertRaises(SystemExit):
-            orch_instance.main(["spawn", "desktop", "--dry-run"])
-
-    def test_adopt_registers_self_and_creates_chill_inbox_only(self):
-        out = self.adopt()
-        self.assertEqual(self.inst.current_orchestrator("desktop"), "cafef00d")
-        self.assertTrue(os.path.isdir(os.path.join(self.chill, "cafef00d")))
-        self.assertFalse(os.path.exists(os.path.join(self.home, ".claude", "jobs", "cafef00d")))
-        self.assertIn("claude://claude.ai/epitaxy/local_abc", out)
-        self.assertEqual(self.inst.inbox_dir("cafef00d"), os.path.join(self.chill, "cafef00d"))
-        owner = self.inst.owner_for_caller({"CLAUDE_CODE_SESSION_ID": self.SID, "PWD": "/"})
-        self.assertEqual(owner, {"instance": "desktop", "orchestrator": "cafef00d", "parent": "cafef00d"})
-
-    def test_adopt_twice_does_not_duplicate(self):
-        self.adopt()
-        self.assertIn("已經是", self.adopt())
-        with open(self.inst.get("desktop")["registry"], encoding="utf-8") as handle:
-            self.assertEqual(handle.read().count("cafef00d"), 1)
-
-    def test_adopt_refuses_bg_instance(self):
-        with self.assertRaises(SystemExit):
-            self.adopt("work")
-        self.assertNotIn("cafef00d", self.inst.registry_ids(self.inst.get("work")["registry"]))
-
-    def test_adopt_refuses_non_interactive_session(self):
-        self.session_file(kind="background")
-        with self.assertRaises(SystemExit):
-            self.adopt()
-
-    def test_adopt_refuses_bg_job_env(self):
-        with mock.patch.dict(os.environ, {"CLAUDE_JOB_DIR": os.path.join(self.home, "jobs", "cafef00d")}):
-            with self.assertRaises(SystemExit):
-                self.adopt()
-
-    def test_adopt_refuses_without_session_env(self):
-        os.environ.pop("CLAUDE_CODE_SESSION_ID")
-        with self.assertRaises(SystemExit):
-            self.adopt()
-
-    def test_adopt_finds_session_file_without_pid(self):
-        os.environ.pop("CLAUDE_PID")
-        os.rename(os.path.join(self.sessions, "4242.json"), os.path.join(self.sessions, "9999.json"))
-        self.adopt()
-        self.assertEqual(self.inst.current_orchestrator("desktop"), "cafef00d")
+            self.assertEqual(orch_instance.main(["register", "desktop"]), 0)
+            self.assertEqual(self.orch.kind_of("cafef00d"), "interactive")
+            self.assertEqual(orch_instance.main(["unregister"]), 0)
+        self.assertEqual(self.inst.current_orchestrator("desktop"), "")
 
 
 class SymlinkedInstall(unittest.TestCase):

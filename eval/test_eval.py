@@ -9,9 +9,60 @@ import json
 import os
 import tempfile
 import unittest
+import unittest.mock
 
 import events
 import metrics
+
+
+class EventsPathTest(unittest.TestCase):
+    """事件檔位置：DISPATCH_EVENTS_PATH → dispatch 設定 paths.eval_events → 預設（DESIGN-stage-dag §5.2）。
+    以前是「程式旁邊的 ../state/」，程式在唯讀 release 裡時就寫不進去。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="evpath-")
+        self.chill = os.path.join(self.tmp, "chill")
+        self.env = unittest.mock.patch.dict(os.environ, {"CHILL_HOME": self.chill})
+        self.env.start()
+        os.environ.pop("DISPATCH_EVENTS_PATH", None)
+        self.addCleanup(self.env.stop)
+
+    def release_events(self):
+        """把 events.py 放進暫存的 release，回它的 events_path() 結果。"""
+        import importlib.util
+        import shutil
+        rel = os.path.join(self.chill, "releases", "0.9.0+aaaaaaaaaaaa", "eval")
+        os.makedirs(rel)
+        shutil.copy(events.__file__, rel)
+        spec = importlib.util.spec_from_file_location("events_rel", os.path.join(rel, "events.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.events_path()
+
+    def write_shared(self, data):
+        os.makedirs(os.path.join(self.chill, "shared", "dispatch"), exist_ok=True)
+        with open(os.path.join(self.chill, "shared", "dispatch", "config.json"), "w") as handle:
+            json.dump(data, handle)
+
+    def test_env_wins(self):
+        os.environ["DISPATCH_EVENTS_PATH"] = "/tmp/x.jsonl"
+        self.write_shared({"paths": {"eval_events": "/tmp/y.jsonl"}})
+        self.assertEqual(self.release_events(), "/tmp/x.jsonl")
+
+    def test_release_reads_shared_config(self):
+        self.write_shared({"paths": {"eval_events": "~/elsewhere/events.jsonl"}})
+        self.assertEqual(self.release_events(), os.path.expanduser("~/elsewhere/events.jsonl"))
+
+    def test_release_without_config_uses_default_not_its_own_dir(self):
+        got = self.release_events()
+        self.assertEqual(got, os.path.expanduser(events.DEFAULT_EVENTS))
+        self.assertNotIn(os.path.join(self.chill, "releases"), got)
+
+    def test_broken_config_falls_back_to_default(self):
+        os.makedirs(os.path.join(self.chill, "shared", "dispatch"))
+        with open(os.path.join(self.chill, "shared", "dispatch", "config.json"), "w") as handle:
+            handle.write("{nope")
+        self.assertEqual(self.release_events(), os.path.expanduser(events.DEFAULT_EVENTS))
 
 
 class ValidationTest(unittest.TestCase):

@@ -110,7 +110,8 @@ def records():
     return out
 
 
-EVENTS_PY = os.path.expanduser("~/lab/orch-tools/eval/events.py")
+# 跟這支同一個 release（或 checkout）裡的 eval/events.py；事件檔位置由它讀 dispatch 設定 paths.eval_events。
+EVENTS_PY = os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir, "eval", "events.py")
 
 
 def _emit_event(jid, phase, verdict=None):

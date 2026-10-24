@@ -727,7 +727,7 @@ def _(w):
 
 
 # ── inbox.report 接線 ────────────────────────────────────────
-INBOX_CONFIG = "def get(key, default=''):\n    return default\nREPO = ''\n"
+INBOX_CONFIG = "def get(key, default=''):\n    return default\ndef path(key):\n    return ()\nREPO = ''\n"
 NA_STUB = r"""import json, os, sys
 mode = open(os.path.join(os.environ["FIX"], "na.mode")).read().strip()
 if mode == "crash":

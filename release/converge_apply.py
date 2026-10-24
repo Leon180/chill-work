@@ -5,11 +5,13 @@
 
 動作（每個都能重跑，重跑結果一樣；第二次 apply 應該是 0 個動作）：
   link    原子換 symlink（tmp + os.replace）；目的地是實體檔案或目錄就拒絕，不覆蓋
+  marketplace  chill-guards 的 marketplace 改指 ~/.chill-work/current/mods（converge_plugins.py）
+  plugin  claude plugin update chill-guards@chill-work（cache 跟 release 同版）
   plist   用 plistlib 寫 tmp 再 os.replace，接著 launchctl bootout + bootstrap
   load    launchctl bootstrap（plist 已經對，只是沒載入）
   manual  只列出提示，不做（私有值、settings 的 hooks 清單、實體目錄）
 
-動手前把會被改到的東西備份到 ~/.chill-work/backups/<ts>/：plist 原檔、symlink 原目標（links.tsv）、actions.json。
+動手前把會被改到的東西備份到 ~/.chill-work/backups/<ts>/：plist 與 settings／plugins 的 json 原檔、symlink 原目標（links.tsv）、actions.json。
 exit：--dry-run 有任何動作（含 manual）＝1；apply 之後 check 還有 drift＝1；動作失敗＝2。
 """
 import json
@@ -21,9 +23,10 @@ import sys
 import time
 
 import converge
+import converge_plugins
 import rel_layout
 
-ORDER = {"link": 0, "plist": 1, "load": 2, "manual": 3}
+ORDER = {"link": 0, "marketplace": 1, "plugin": 2, "plist": 3, "load": 4, "manual": 5}
 BOOTSTRAP_TRIES = 3
 
 
@@ -50,6 +53,10 @@ def describe(fix):
         return f"plist  重寫 {fix['path']} 並重新載入 {fix['label']}"
     if op == "load":
         return f"load   launchctl bootstrap {fix['label']}"
+    if op == "marketplace":
+        return f"marketplace  {converge_plugins.MARKET} 改指 {fix['path']}（settings.json、known_marketplaces.json）"
+    if op == "plugin":
+        return f"plugin claude plugin update {fix['plugin']}"
     return f"manual {fix['hint']}"
 
 
@@ -133,10 +140,14 @@ def execute(steps):
                 _do_link(fix, backup)
             elif fix["op"] == "plist":
                 _do_plist(fix, backup)
+            elif fix["op"] == "marketplace":
+                converge_plugins.fix_marketplace(fix, backup)
+            elif fix["op"] == "plugin":
+                converge_plugins.fix_plugin(fix, backup)
             else:
                 _bootstrap(fix["path"], fix["label"])
             results.append((fix, None))
-        except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             results.append((fix, str(exc)))
     return results, backup.dir if actionable else None
 

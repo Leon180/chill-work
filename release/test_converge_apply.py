@@ -6,6 +6,7 @@ launchctl 換成有狀態的替身：bootstrap／bootout 會改「已載入」�
 """
 import argparse
 import io
+import json
 import os
 import plistlib
 import shutil
@@ -32,6 +33,23 @@ exit 1
 """
 
 
+CLAUDE_STUB = """#!/bin/bash
+# claude plugin update <id>：把 installed_plugins.json 的版本改成 $NEW_VERSION；其他子指令只記 log
+echo "$*" >> "$CLAUDE_LOG"
+[ -n "$FAIL_CLAUDE" ] && { echo "boom" >&2; exit 1; }
+if [ "$1 $2" = "plugin update" ]; then
+  python3 - "$HOME/.claude/plugins/installed_plugins.json" "$3" "$NEW_VERSION" <<'PY'
+import json, sys
+path, plugin, version = sys.argv[1:]
+data = json.load(open(path))
+data["plugins"][plugin][0]["version"] = version
+json.dump(data, open(path, "w"))
+PY
+fi
+exit 0
+"""
+
+
 class Apply(test_converge.Machine):
     def setUp(self):
         super().setUp()
@@ -43,7 +61,14 @@ class Apply(test_converge.Machine):
         with open(stub, "w") as handle:
             handle.write(STATEFUL_LAUNCHCTL)
         os.chmod(stub, 0o755)
-        os.environ.update({"CHILL_LAUNCHCTL": stub, "LOADED_FILE": self.state, "LAUNCHCTL_LOG": self.log})
+        claude = os.path.join(self.home, "claude-stub")
+        with open(claude, "w") as handle:
+            handle.write(CLAUDE_STUB)
+        os.chmod(claude, 0o755)
+        self.claude_log = os.path.join(self.home, "claude.log")
+        os.environ.update({"CHILL_LAUNCHCTL": stub, "LOADED_FILE": self.state, "LAUNCHCTL_LOG": self.log,
+                           "CHILL_CLAUDE": claude, "CLAUDE_LOG": self.claude_log,
+                           "NEW_VERSION": test_converge.PLUGIN_VERSION})
         mock.patch.object(converge_apply.time, "sleep", lambda _s: None).start()
         self.addCleanup(mock.patch.stopall)
 
@@ -168,6 +193,36 @@ class Apply(test_converge.Machine):
         rc, out = self.apply()
         self.assertEqual(rc, 2)
         self.assertIn("bootstrap", out)
+
+    def test_marketplace_on_checkout_is_repointed_and_plugin_refreshed(self):
+        checkout = os.path.join(self.home, "project", "chill-work", "mods")
+        self.write_plugins(checkout, "0.2.0")
+        self.assertEqual(self.ops(), ["marketplace", "plugin"])
+        rc, out = self.apply()
+        self.assertEqual(rc, 0, out)
+        want = os.path.join(self.chill, "current", "mods")
+        with open(os.path.join(self.home, ".claude", "settings.json")) as handle:
+            settings = json.load(handle)
+        self.assertEqual(settings["extraKnownMarketplaces"]["chill-work"]["source"]["path"], want)
+        self.assertIn("hooks", settings)                                   # 其他欄位原樣保留
+        with open(os.path.join(self.home, ".claude", "plugins", "known_marketplaces.json")) as handle:
+            self.assertEqual(json.load(handle)["chill-work"]["installLocation"], want)
+        with open(self.claude_log) as handle:
+            self.assertEqual(handle.read().splitlines(),
+                             ["plugin marketplace update chill-work", "plugin update chill-guards@chill-work"])
+        self.assertEqual(converge_apply.plan(), [])
+        (stamp,) = os.listdir(os.path.join(self.chill, "backups"))
+        files = os.path.join(self.chill, "backups", stamp, "files", self.home.lstrip(os.sep), ".claude")
+        self.assertTrue(os.path.isfile(os.path.join(files, "settings.json")))
+        self.assertTrue(os.path.isfile(os.path.join(files, "plugins", "known_marketplaces.json")))
+
+    def test_claude_cli_failure_exits_2(self):
+        self.write_plugins(os.path.join(self.chill, "current", "mods"), "0.2.0")
+        os.environ["FAIL_CLAUDE"] = "1"
+        self.addCleanup(os.environ.pop, "FAIL_CLAUDE", None)
+        rc, out = self.apply()
+        self.assertEqual(rc, 2)
+        self.assertIn("boom", out)
 
     def test_cli_routes_apply(self):
         with mock.patch("sys.stdout", io.StringIO()):

@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import converge  # noqa: E402
 
 RELEASE = "0.5.0+aaaaaaaaaaaa"
+PLUGIN_VERSION = "0.2.1"
 LAUNCHCTL_STUB = """#!/bin/bash
 # launchctl print gui/<uid>/<label>：label 在 $LOADED（以空白分隔）裡才算載入
 label="${2##*/}"
@@ -51,8 +52,12 @@ class Machine(unittest.TestCase):
     # ── 一台完全收斂的機器 ──
     def converged(self):
         rel = os.path.join(self.chill, "releases", RELEASE)
-        for sub in ("dispatch/hooks", "orchestrator"):
+        for sub in ("dispatch/hooks", "orchestrator", "mods/.claude-plugin", "mods/chill-guards/.claude-plugin"):
             os.makedirs(os.path.join(rel, sub))
+        with open(os.path.join(rel, "mods", ".claude-plugin", "marketplace.json"), "w") as handle:
+            json.dump({"name": "chill-work", "plugins": [{"name": "chill-guards", "source": "./chill-guards"}]}, handle)
+        with open(os.path.join(rel, "mods", "chill-guards", ".claude-plugin", "plugin.json"), "w") as handle:
+            json.dump({"name": "chill-guards", "version": PLUGIN_VERSION}, handle)
         with open(os.path.join(rel, "BUILD.json"), "w") as handle:
             json.dump({"name": RELEASE}, handle)
         for script in ("hwmon.py", "watchdog.sh"):
@@ -77,6 +82,21 @@ class Machine(unittest.TestCase):
         self.write_hwmon(os.path.join(self.chill, "current", "orchestrator", "hwmon.py"))
         os.environ["LOADED"] = " ".join(labels + [converge.HWMON_LABEL])
         self.write_settings(converge.USER_SETTINGS_HOOKS)
+        self.write_plugins(os.path.join(self.chill, "current", "mods"), PLUGIN_VERSION)
+
+    def write_plugins(self, mods, version):
+        """known_marketplaces.json 與 installed_plugins.json 照 live 的形狀（settings 那半在 write_settings）。"""
+        plugins = os.path.join(self.home, ".claude", "plugins")
+        os.makedirs(plugins, exist_ok=True)
+        with open(os.path.join(plugins, "known_marketplaces.json"), "w") as handle:
+            json.dump({"chill-work": {"source": {"source": "directory", "path": mods}, "installLocation": mods}}, handle)
+        with open(os.path.join(plugins, "installed_plugins.json"), "w") as handle:
+            json.dump({"version": 2, "plugins": {"chill-guards@chill-work": [{"scope": "user", "version": version}]}}, handle)
+        with open(os.path.join(self.home, ".claude", "settings.json")) as handle:
+            settings = json.load(handle)
+        settings["extraKnownMarketplaces"] = {"chill-work": {"source": {"source": "directory", "path": mods}}}
+        with open(os.path.join(self.home, ".claude", "settings.json"), "w") as handle:
+            json.dump(settings, handle)
 
     def write_instances(self, rows):
         os.makedirs(os.path.dirname(self.instances_file), exist_ok=True)
@@ -102,8 +122,14 @@ class Machine(unittest.TestCase):
         paths = [h.replace("{home}", self.home) for h in hooks]
         commands = [{"type": "command", "command": c} for c in paths + list(extra)]
         os.makedirs(os.path.join(self.home, ".claude", "hooks"), exist_ok=True)
-        with open(os.path.join(self.home, ".claude", "settings.json"), "w") as handle:
-            json.dump({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": commands}]}}, handle)
+        path = os.path.join(self.home, ".claude", "settings.json")
+        old = {}
+        if os.path.exists(path):
+            with open(path) as handle:
+                old = json.load(handle)
+        with open(path, "w") as handle:
+            json.dump({**old, "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": commands}]},
+                       "enabledPlugins": {"chill-guards@chill-work": True}}, handle)
         user_hooks = os.path.join(self.home, ".claude", "hooks")
         dispatch_hooks = os.path.join(self.home, ".claude", "skills", "dispatch", "hooks")
         for path in paths:
@@ -238,6 +264,28 @@ class Machine(unittest.TestCase):
     def test_missing_user_hook_is_drift(self):
         self.write_settings(converge.USER_SETTINGS_HOOKS[1:])
         self.assertTrue(any(f["area"] == "user-settings" for f in self.drift()))
+
+    def test_marketplace_on_checkout_is_drift_with_logical_path_fix(self):
+        """以前是 deferred；現在要指 current/mods（邏輯路徑），而不是 releases/<名>/mods 或主 checkout。"""
+        for where in (os.path.join(self.home, "project", "chill-work", "mods"),
+                      os.path.join(self.chill, "releases", RELEASE, "mods")):
+            self.write_plugins(where, PLUGIN_VERSION)
+            row = next(f for f in self.drift() if f["item"] == "chill-guards marketplace")
+            self.assertEqual(row["fix"], {"op": "marketplace", "path": os.path.join(self.chill, "current", "mods")})
+
+    def test_stale_plugin_cache_is_drift(self):
+        self.write_plugins(os.path.join(self.chill, "current", "mods"), "0.2.0")
+        row = next(f for f in self.drift() if f["item"] == "chill-guards plugin")
+        self.assertIn("0.2.0", row["detail"])
+        self.assertEqual(row["fix"]["op"], "plugin")
+
+    def test_disabled_plugin_is_drift_with_enable_fix(self):
+        with open(os.path.join(self.home, ".claude", "settings.json")) as handle:
+            settings = json.load(handle)
+        with open(os.path.join(self.home, ".claude", "settings.json"), "w") as handle:
+            json.dump({**settings, "enabledPlugins": {}}, handle)
+        row = next(f for f in self.drift() if f["item"] == "chill-guards plugin")
+        self.assertEqual(row["fix"]["op"], "plugin_enable")
 
     def test_json_output_and_instance_filter(self):
         out = io.StringIO()

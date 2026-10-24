@@ -6,6 +6,7 @@ launchctl 換成有狀態的替身：bootstrap／bootout 會改「已載入」�
 """
 import argparse
 import io
+import json
 import os
 import plistlib
 import shutil
@@ -33,6 +34,32 @@ exit 1
 """
 
 
+CLAUDE_STUB = """#!/bin/bash
+# 照 10/24 真的 CLI 的行為：update 換版本、install 加一筆並啟用、enable 寫 enabledPlugins；其他子指令只記 log
+echo "$*" >> "$CLAUDE_LOG"
+[ -n "$FAIL_CLAUDE" ] && { echo "boom" >&2; exit 1; }
+case "$1 $2" in
+  "plugin update"|"plugin install"|"plugin enable")
+  python3 - "$HOME/.claude" "$2" "$3" "$NEW_VERSION" <<'PY'
+import json, sys
+home, verb, plugin, version = sys.argv[1:]
+installed_path, settings_path = home + "/plugins/installed_plugins.json", home + "/settings.json"
+installed, settings = json.load(open(installed_path)), json.load(open(settings_path))
+if verb == "update":
+    installed["plugins"][plugin][0]["version"] = version
+if verb == "install":
+    installed["plugins"][plugin] = [{"scope": "user", "version": version}]
+if verb in ("install", "enable"):
+    settings["enabledPlugins"] = {**settings.get("enabledPlugins", {}), plugin: True}
+json.dump(installed, open(installed_path, "w"))
+json.dump(settings, open(settings_path, "w"))
+PY
+  ;;
+esac
+exit 0
+"""
+
+
 class Apply(test_converge.Machine):
     def setUp(self):
         super().setUp()
@@ -44,7 +71,14 @@ class Apply(test_converge.Machine):
         with open(stub, "w") as handle:
             handle.write(STATEFUL_LAUNCHCTL)
         os.chmod(stub, 0o755)
-        os.environ.update({"CHILL_LAUNCHCTL": stub, "LOADED_FILE": self.state, "LAUNCHCTL_LOG": self.log})
+        claude = os.path.join(self.home, "claude-stub")
+        with open(claude, "w") as handle:
+            handle.write(CLAUDE_STUB)
+        os.chmod(claude, 0o755)
+        self.claude_log = os.path.join(self.home, "claude.log")
+        os.environ.update({"CHILL_LAUNCHCTL": stub, "LOADED_FILE": self.state, "LAUNCHCTL_LOG": self.log,
+                           "CHILL_CLAUDE": claude, "CLAUDE_LOG": self.claude_log,
+                           "NEW_VERSION": test_converge.PLUGIN_VERSION})
         mock.patch.object(converge_apply.time, "sleep", lambda _s: None).start()
         self.addCleanup(mock.patch.stopall)
 
@@ -169,6 +203,91 @@ class Apply(test_converge.Machine):
         rc, out = self.apply()
         self.assertEqual(rc, 2)
         self.assertIn("bootstrap", out)
+
+    def test_marketplace_on_checkout_is_repointed_and_plugin_refreshed(self):
+        checkout = os.path.join(self.home, "project", "chill-work", "mods")
+        self.write_plugins(checkout, "0.2.0")
+        self.assertEqual(self.ops(), ["marketplace", "plugin"])
+        rc, out = self.apply()
+        self.assertEqual(rc, 0, out)
+        want = os.path.join(self.chill, "current", "mods")
+        with open(os.path.join(self.home, ".claude", "settings.json")) as handle:
+            settings = json.load(handle)
+        self.assertEqual(settings["extraKnownMarketplaces"]["chill-work"]["source"]["path"], want)
+        self.assertIn("hooks", settings)                                   # 其他欄位原樣保留
+        with open(os.path.join(self.home, ".claude", "plugins", "known_marketplaces.json")) as handle:
+            self.assertEqual(json.load(handle)["chill-work"]["installLocation"], want)
+        with open(self.claude_log) as handle:
+            self.assertEqual(handle.read().splitlines(),
+                             ["plugin marketplace update chill-work", "plugin marketplace update chill-work",
+                              "plugin update chill-guards@chill-work"])
+        self.assertEqual(converge_apply.plan(), [])
+        (stamp,) = os.listdir(os.path.join(self.chill, "backups"))
+        files = os.path.join(self.chill, "backups", stamp, "files", self.home.lstrip(os.sep), ".claude")
+        self.assertTrue(os.path.isfile(os.path.join(files, "settings.json")))
+        self.assertTrue(os.path.isfile(os.path.join(files, "plugins", "known_marketplaces.json")))
+
+    def test_one_sided_marketplace_is_manual(self):
+        """reviewer：只有一邊登記時，路徑永遠「不對」、每次 apply 都白跑 marketplace update。"""
+        known = os.path.join(self.home, ".claude", "plugins", "known_marketplaces.json")
+        with open(known, "w") as handle:
+            json.dump({}, handle)
+        self.assertEqual(self.ops(), ["manual"])
+
+    def test_uninstalled_plugin_is_installed(self):
+        installed = os.path.join(self.home, ".claude", "plugins", "installed_plugins.json")
+        with open(installed, "w") as handle:
+            json.dump({"version": 2, "plugins": {}}, handle)
+        self.assertEqual(self.ops(), ["plugin_install"])
+        self.assertEqual(self.apply()[0], 0)
+        with open(self.claude_log) as handle:
+            self.assertIn("plugin install chill-guards@chill-work --scope user", handle.read())
+        self.assertEqual(converge_apply.plan(), [])
+
+    def test_disabled_plugin_is_enabled(self):
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        with open(settings) as handle:
+            data = json.load(handle)
+        with open(settings, "w") as handle:
+            json.dump({**data, "enabledPlugins": {}}, handle)
+        self.assertEqual(self.ops(), ["plugin_enable"])
+        self.assertEqual(self.apply()[0], 0)
+        self.assertEqual(converge_apply.plan(), [])
+
+    def test_plugin_actions_clear_the_threshold(self):
+        for op in ("marketplace", "plugin", "plugin_install", "plugin_enable"):
+            self.assertGreaterEqual(converge_apply.CONFIDENCE[op], converge_apply.THRESHOLD, op)
+
+    def test_corrupt_plugin_json_is_manual_not_a_crash(self):
+        with open(os.path.join(self.home, ".claude", "plugins", "known_marketplaces.json"), "w") as handle:
+            handle.write("{nope")
+        rc, out = self.apply("--dry-run")
+        self.assertEqual(rc, 1)
+        self.assertIn("讀不了", out)
+
+    def test_settings_rewrite_keeps_mode_and_symlink(self):
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        real = os.path.join(self.home, "dotfiles", "settings.json")
+        os.makedirs(os.path.dirname(real))
+        shutil.move(settings, real)
+        os.symlink(real, settings)
+        os.chmod(real, 0o600)
+        self.write_plugins(os.path.join(self.home, "project", "chill-work", "mods"), test_converge.PLUGIN_VERSION)
+        os.chmod(real, 0o600)
+        self.assertEqual(self.apply()[0], 0)
+        self.assertTrue(os.path.islink(settings))
+        self.assertEqual(os.stat(real).st_mode & 0o777, 0o600)
+        with open(real) as handle:
+            self.assertEqual(json.load(handle)["extraKnownMarketplaces"]["chill-work"]["source"]["path"],
+                             os.path.join(self.chill, "current", "mods"))
+
+    def test_claude_cli_failure_exits_2(self):
+        self.write_plugins(os.path.join(self.chill, "current", "mods"), "0.2.0")
+        os.environ["FAIL_CLAUDE"] = "1"
+        self.addCleanup(os.environ.pop, "FAIL_CLAUDE", None)
+        rc, out = self.apply()
+        self.assertEqual(rc, 2)
+        self.assertIn("boom", out)
 
     def test_engine_link_to_missing_target_is_manual(self):
         """reviewer：current 那一版沒有 dispatch/ 時，不能把 skills/dispatch 換成斷掉的連結。"""

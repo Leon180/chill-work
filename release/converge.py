@@ -7,8 +7,8 @@
 每一列 {area, instance, item, status, detail}：
   ok        符合
   drift     不符，而且在這一期範圍內 → exit 1
-  deferred  已知、刻意留到下一期（marketplace；work 實例沒寫 panel_port 時的 8787 面板）→ 列出，不算失敗
-drift 列可以帶 fix：{op: link|plist|load|manual, …}，apply 只做這些；manual 是只能由人做的（附提示）。
+  deferred  已知、刻意留到下一期（work 實例沒寫 panel_port 時的 8787 面板）→ 列出，不算失敗
+drift 列可以帶 fix：{op: link|marketplace|plugin|plist|load|manual, …}，apply 只做這些；manual 是只能由人做的（附提示）。
 
 期望值一律是「裝在 release 上時」該有的樣子（current-<實例>/panel、current/orchestrator），不管這支從哪裡跑。
 根目錄 CHILL_HOME；plist 目錄 ORCH_PLIST_DIR；實例 ORCH_INSTANCES_FILE；launchctl 可換（CHILL_LAUNCHCTL）。
@@ -26,6 +26,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, "orchestrator"))
+import converge_plugins  # noqa: E402
 import orch_instance  # noqa: E402
 import rel_layout  # noqa: E402
 
@@ -289,12 +290,6 @@ def check_user_settings():
             _manual(f"在 {path} 的 hooks 加上 {hook}（改 settings 要先問 Leon）")
         rows.append(_row("user-settings", hook.replace(_home(), "~"), "drift" if problems else "ok", "；".join(problems),
                          fix=fix))
-    source = (((settings.get("extraKnownMarketplaces") or {}).get("chill-work") or {}).get("source") or {})
-    where = source.get("path") or ""
-    if where:
-        in_release = os.path.realpath(where).startswith(os.path.realpath(rel_layout.home()) + os.sep)
-        rows.append(_row("user-settings", "chill-guards marketplace", "ok" if in_release else "deferred",
-                         "" if in_release else f"還指著 {where}（marketplace 改指 release 留到下一期）"))
     return rows
 
 
@@ -388,7 +383,8 @@ def check_engine_paths():
 
 
 def check(instance=None):
-    rows = check_links() + check_plists() + check_hwmon() + check_private_config() + check_user_settings() + check_engine_paths()
+    rows = check_links() + check_plists() + check_hwmon() + check_private_config() + check_user_settings() + \
+        converge_plugins.check(_row) + check_engine_paths()
     if instance:
         rows = [r for r in rows if r["instance"] in (instance, None)]
     return rows

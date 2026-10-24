@@ -5,6 +5,8 @@
 
 動作（每個都能重跑，重跑結果一樣；第二次 apply 應該是 0 個動作）：
   link    原子換 symlink（tmp + os.replace）；目的地是實體檔案或目錄就拒絕，不覆蓋
+  marketplace  chill-guards 的 marketplace 改指 ~/.chill-work/current/mods（converge_plugins.py）
+  plugin  claude plugin update chill-guards@chill-work（cache 跟 release 同版）
   plist   用 plistlib 寫 tmp 再 os.replace，接著 launchctl bootout + bootstrap
   load    launchctl bootstrap（plist 已經對，只是沒載入）
   manual  只列出提示，不做（私有值、settings 的 hooks 清單、實體目錄）
@@ -27,16 +29,21 @@ import sys
 import time
 
 import converge
+import converge_plugins
 import rel_layout
 
-ORDER = {"link": 0, "plist": 1, "load": 2, "manual": 3}
+ORDER = {"link": 0, "marketplace": 1, "plugin_install": 2, "plugin_enable": 2, "plugin": 2, "plist": 3, "load": 4,
+         "manual": 5}
 BOOTSTRAP_TRIES = 3
 BOOTOUT_WAIT_SECONDS = 10
 PASSES = 2
 NO_FIX = {"op": "manual", "hint": "check 回報 drift，但沒有自動修法：看 detail"}
 THRESHOLD = 0.5
 # 依據：修法確定、動手前有備份、可以重跑；plist 稍低（會重啟服務）。數字是 10/24 的判斷 🟡，之後用實際失敗率校準。
-CONFIDENCE = {"link": 0.9, "plist": 0.85, "load": 0.9, "manual": 0.0}
+# marketplace／plugin：10/24 在拋棄式 HOME 用真的 claude CLI 跑過（手改 known_marketplaces 的路徑 → marketplace update
+# → plugin update 換到新版；disable→enable；uninstall→install），都成功而且不用互動；比 link 低是因為 CLI 行為會隨版本變。
+CONFIDENCE = {"link": 0.9, "plist": 0.85, "load": 0.9, "marketplace": 0.8, "plugin": 0.8, "plugin_install": 0.7,
+              "plugin_enable": 0.7, "manual": 0.0}
 
 
 def confidence(fix):
@@ -88,6 +95,14 @@ def describe(fix):
         return f"plist  重寫 {fix['path']} 並重新載入 {fix['label']}"
     if op == "load":
         return f"load   launchctl bootstrap {fix['label']}"
+    if op == "marketplace":
+        return f"marketplace  {converge_plugins.MARKET} 改指 {fix['path']}（settings.json、known_marketplaces.json）"
+    if op == "plugin":
+        return f"plugin claude plugin update {fix['plugin']}"
+    if op == "plugin_install":
+        return f"plugin claude plugin install {fix['plugin']} --scope user"
+    if op == "plugin_enable":
+        return f"plugin claude plugin enable {fix['plugin']}"
     return f"✋ 要人決定 {fix['hint']}"
 
 
@@ -198,6 +213,12 @@ def execute(steps):
                 _do_link(fix, backup)
             elif fix["op"] == "plist":
                 _do_plist(fix, backup)
+            elif fix["op"] == "marketplace":
+                converge_plugins.fix_marketplace(fix, backup)
+            elif fix["op"] == "plugin":
+                converge_plugins.fix_plugin(fix, backup)
+            elif fix["op"] in ("plugin_install", "plugin_enable"):
+                converge_plugins.fix_plugin_state(fix, backup)
             else:
                 _bootstrap(fix["path"], fix["label"], already_ok=True)
             results.append((fix, None))

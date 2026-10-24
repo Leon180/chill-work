@@ -63,6 +63,58 @@ class ContractTest(Base):
         self.assertEqual([e["v"] for e in got["events"]], [1, 2])
 
 
+class DedupTest(Base):
+    """PLAN-P1 PR-2：同一件事（同實例、slug／標題、DoD）還沒結束 → 重用；否則另建。"""
+
+    def intent(self, instance="work", **extra):
+        return {**INTENT, "owner": {"instance": instance, "orchestrator": "33301f36", "parent": None}, **extra}
+
+    def test_same_open_work_reuses_the_task(self):
+        first = tk.create(self.intent(), path=self.db, dedup=True)
+        self.assertEqual(tk.create(self.intent(), path=self.db, dedup=True), first)
+        tk.attempt(first, "abcd1234", path=self.db)                        # 跑起來了也一樣：再派一次＝下一個 attempt
+        self.assertEqual(tk.create(self.intent(), path=self.db, dedup=True), first)
+        self.assertEqual(len(tk.show(path=self.db)), 1)
+
+    def test_different_work_instance_or_closed_task_gets_a_new_one(self):
+        first = tk.create(self.intent(), path=self.db, dedup=True)
+        self.assertNotEqual(tk.create(self.intent(instance="personal"), path=self.db, dedup=True), first)
+        self.assertNotEqual(tk.create(self.intent(expect=["~/OTHER.md"]), path=self.db, dedup=True), first)
+        tk.close(first, "abandoned", path=self.db)
+        self.assertNotEqual(tk.create(self.intent(), path=self.db, dedup=True), first)
+
+    def test_without_flag_behaves_as_before(self):
+        self.assertNotEqual(tk.create(self.intent(), path=self.db), tk.create(self.intent(), path=self.db))
+
+    def test_cleanup_keeps_newest_per_work_and_only_adds_events(self):
+        olds = [tk.create(self.intent(), path=self.db, now=1_790_000_000 + i) for i in range(3)]
+        other = tk.create(self.intent(expect=["~/OTHER.md"]), path=self.db, now=1_790_000_010)
+        ran = tk.create(self.intent(name="跑過的"), path=self.db, now=1_790_000_020)
+        tk.attempt(ran, "abcd1234", path=self.db)
+        self.assertIn("會寫", tk.cleanup(path=self.db))
+        self.assertEqual({r["end_state"] for r in tk.show(path=self.db)}, {""})       # dry-run 什麼都沒寫
+        self.assertIn("abandoned：2 個", tk.cleanup(apply=True, path=self.db))
+        ends = {r["id"]: r["end_state"] for r in tk.show(path=self.db)}
+        self.assertEqual((ends[olds[0]], ends[olds[1]], ends[olds[2]], ends[other], ends[ran]),
+                         ("abandoned", "abandoned", "", "", ""))
+        self.assertIn("abandoned：0 個", tk.cleanup(apply=True, path=self.db))       # 冪等
+
+
+class SpoolTest(Base):
+    def test_spool_follows_the_bus_it_replays_into(self):
+        with mock.patch.dict(os.environ, {"TASK_SPOOL": ""}):
+            self.assertEqual(tk.spool_path(self.db), self.db + ".spool.jsonl")
+
+    def test_bad_spool_line_is_quarantined_not_fatal(self):
+        spool = os.environ["TASK_SPOOL"]
+        with open(spool, "w") as handle:
+            handle.write("{not json\n")
+        task = tk.create(dict(INTENT), path=self.db)                 # 以前：replay 丟例外 → create 拒派
+        self.assertTrue(tk.show(task, self.db))
+        with open(spool + ".bad") as handle:
+            self.assertIn("{not json", handle.read())
+
+
 class VerifiedTest(Base):
     def test_all_true_closes_done(self):
         task = self.make()

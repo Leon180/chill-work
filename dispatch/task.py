@@ -66,8 +66,15 @@ class TaskError(Exception):
     pass
 
 
-def spool_path():
-    return os.path.expanduser(os.environ.get("TASK_SPOOL") or "~/.claude/task-spool.jsonl")
+def spool_path(path=None):
+    """spool 跟著它要重放進去的那個匯流走（PLAN-P1 PR-2）：<bus>.spool.jsonl。以前是全機一份
+    ~/.claude/task-spool.jsonl，A 實例寫不進去的事件會被 B 實例重放進 B 的匯流。TASK_SPOOL 可覆寫（測試）。"""
+    if os.environ.get("TASK_SPOOL"):
+        return os.path.expanduser(os.environ["TASK_SPOOL"])
+    try:
+        return f"{path or bus.db_path()}.spool.jsonl"
+    except Exception:  # noqa: BLE001 — 算不出實例的匯流（設定壞了）也要有地方 spool
+        return os.path.expanduser("~/.claude/task-spool.jsonl")
 
 
 def new_task_id(now=None):
@@ -118,14 +125,14 @@ def emit(task, kind, payload, writer, path=None, spool=True, now=None):
     except Exception as exc:  # noqa: BLE001 — BusError／sqlite3.Error／OSError 都算寫不進去
         if isinstance(exc, TaskError) or not spool:
             raise TaskError(f"事件匯流寫不進去：{type(exc).__name__}: {exc}") from exc
-        _spool_append(ev)
+        _spool_append(ev, path)
         return None, "spooled"
     apply_event(seq, path)
     return seq, how
 
 
-def _spool_append(ev):
-    path = spool_path()
+def _spool_append(ev, bus_path=None):
+    path = spool_path(bus_path)
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "a", encoding="utf-8") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
@@ -134,7 +141,7 @@ def _spool_append(ev):
 
 def replay(path=None):
     """重放 spool（保序）。全部成功才清空；中途失敗留下未寫的（已寫的靠 dedup_key 冪等）。回寫入數。"""
-    spath = spool_path()
+    spath = spool_path(path)
     if not os.path.exists(spath):
         return 0
     with open(spath, "r+", encoding="utf-8") as handle:
@@ -142,7 +149,13 @@ def replay(path=None):
         lines = [line for line in handle.read().splitlines() if line.strip()]
         done = 0
         for line in lines:
-            ev = json.loads(line)
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                # 壞掉的一行以前會讓 replay 每次都丟例外，連帶 fail-closed 的 create 拒派所有派工。搬到 .bad 留證據，跳過。
+                with open(spath + ".bad", "a", encoding="utf-8") as bad:
+                    bad.write(line + "\n")
+                continue
             seq, _ = _write(ev, path)
             apply_event(seq, path)
             done += 1
@@ -162,13 +175,47 @@ def _owner(intent):
         return None
 
 
-def create(intent, writer="dispatch.sh", path=None, now=None):
-    """派工前：寫 task.created。**fail-closed**（寫不進去就丟例外，dispatch.sh 據此拒派）。回 task id。"""
+def _same_work(contract, owner):
+    """去重的鍵：同一個實例、同一個 slug／標題、同一組 DoD 條件＝同一件事（PLAN-P1 PR-2）。"""
+    return (str((owner or {}).get("instance") or ""), contract.get("slug", ""), contract.get("title", ""),
+            tuple(sorted(c["id"] for c in contract.get("dod") or [])))
+
+
+def find_open(contract, owner, path=None):
+    """還沒到終態、而且跟這份契約是同一件事的任務 id（最新的那個）；沒有回 ""。讀不到投影＝當成沒有。"""
+    want = _same_work(contract, owner)
+    try:
+        conn = _proj(path)
+        try:
+            rows = conn.execute("SELECT id, contract, owner FROM tasks WHERE end_state = '' AND title = ? "
+                                "ORDER BY created_ts DESC", (contract.get("title", ""),)).fetchall()
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001
+        return ""
+    for tid, raw, row_owner in rows:
+        try:
+            got = _same_work(json.loads(raw), {"instance": row_owner})
+        except (ValueError, KeyError, TypeError):
+            continue
+        if got == want:
+            return tid
+    return ""
+
+
+def create(intent, writer="dispatch.sh", path=None, now=None, dedup=False):
+    """派工前：寫 task.created。**fail-closed**（寫不進去就丟例外，dispatch.sh 據此拒派）。回 task id。
+    dedup=True：同一個實例裡已經有同一件事、還沒結束的任務 → 直接回它的 id，不另建（滿載排隊、重派同一件事
+    以前每次都多一個 created：10/22–23 work 有 1069 個同標題的任務）。"""
     task = intent.get("task") if isinstance(intent, dict) and TASK_RE.match(str(intent.get("task") or "")) \
         else new_task_id(now)
     contract = contract_from_intent(task, intent)
     payload = {"contract": contract}
     owner = _owner(intent)
+    if dedup and not (isinstance(intent, dict) and intent.get("task")):
+        existing = find_open(contract, owner, path)
+        if existing:
+            return existing
     if owner:
         payload["owner"] = owner                       # 歸屬（instances.owner_for_caller；2026-10-15）
     emit(task, "task.created", payload, writer, path, spool=False, now=now)
@@ -208,6 +255,29 @@ def amend(task, remove=(), scope_out=(), add=(), decision="", reason="", writer=
                                 "diff": {"removed": list(remove), "added": list(add), "scope_out": list(scope_out)},
                                 "decision": decision, "reason": reason[:500], "contract": new}, writer, path, now=now)
     return new
+
+
+def cleanup(apply=False, path=None):
+    """PLAN-P1 PR-2 的一次性清理（Leon 10/25 核可）：從沒接到 attempt 的任務（state=created），同一件事只留最新一筆，
+    其他寫 task.closed{abandoned, report: dedup-cleanup}。只加事件、不刪任何東西；投影可以從事件重建。預設 dry-run。"""
+    conn = _proj(path)
+    try:
+        rows = conn.execute("SELECT id, contract, owner, created_ts FROM tasks WHERE state = 'created' AND end_state = '' "
+                            "ORDER BY created_ts DESC").fetchall()
+    finally:
+        conn.close()
+    keep, drop = {}, []
+    for tid, raw, owner, _ in rows:
+        key = _same_work(json.loads(raw), {"instance": owner})
+        if key in keep:
+            drop.append((tid, keep[key]))
+        else:
+            keep[key] = tid
+    if apply:
+        for tid, kept in drop:
+            close(tid, "abandoned", report=f"dedup-cleanup: 同一件事保留 {kept}", writer="task.py-cleanup", path=path)
+    verb = "已寫" if apply else "會寫（dry-run，加 --apply 照做）"
+    return f"從沒派出去的任務 {len(rows)} 個、{len(keep)} 件事；{verb} abandoned：{len(drop)} 個"
 
 
 def close(task, end, report="", children=(), writer="task.py", path=None, now=None):
@@ -464,6 +534,9 @@ def _parser():
     c = sub.add_parser("create")
     c.add_argument("--intent", required=True)
     c.add_argument("--writer", default="dispatch.sh")
+    c.add_argument("--dedup", action="store_true", help="同一件事已有未結束的任務就重用它的 id")
+    cu = sub.add_parser("cleanup", help="一次性清理：重複而且從沒派出去的任務寫 abandoned（只加事件、不刪）")
+    cu.add_argument("--apply", action="store_true")
     a = sub.add_parser("attempt")
     a.add_argument("task")
     a.add_argument("--session", required=True)
@@ -518,7 +591,9 @@ def main(argv=None):
     args = _parser().parse_args(argv)
     try:
         if args.cmd == "create":
-            print(create(json.loads(args.intent), writer=args.writer))
+            print(create(json.loads(args.intent), writer=args.writer, dedup=args.dedup))
+        elif args.cmd == "cleanup":
+            print(cleanup(apply=args.apply))
         elif args.cmd == "attempt":
             print(attempt(args.task, args.session, args.worktree, writer=args.writer, attempt_id=args.attempt_id,
                           launcher=args.launcher)[1])

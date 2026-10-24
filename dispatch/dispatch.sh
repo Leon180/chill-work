@@ -599,7 +599,7 @@ export INTENT_JSON
 # 派工（或排隊）前先寫 task.created。**fail-closed**——這時還沒起任何 session，拒派沒有副作用。
 # DISPATCH_TASKS=0（預設）＝今天的行為、零匯流寫入。task id 放進 intent，之後的 attempt／verified 都靠它串起來。
 if [ "$(_tasks_on)" = 1 ]; then
-  TASK_ID=$(python3 "$SKILL_DIR/task.py" create --intent "$INTENT_JSON") || {
+  TASK_ID=$(python3 "$SKILL_DIR/task.py" create --dedup --intent "$INTENT_JSON") || {
     echo "task.created 寫不進事件匯流，拒絕派發。原因見上一行；DISPATCH_TASKS=0 可暫時退回舊路徑。" >&2
     exit 2
   }

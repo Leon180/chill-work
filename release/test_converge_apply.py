@@ -24,7 +24,8 @@ state="$LOADED_FILE"
 echo "$*" >> "$LAUNCHCTL_LOG"
 case "$1" in
   print) grep -qx "${2##*/}" "$state" && exit 0; exit 113 ;;
-  bootout) grep -vx "${2##*/}" "$state" > "$state.tmp"; mv "$state.tmp" "$state"; exit 0 ;;
+  bootout) [ "${2##*/}" = "$STUCK" ] && exit 0      # 卸不下來的 job：回 0 但還在
+           grep -vx "${2##*/}" "$state" > "$state.tmp"; mv "$state.tmp" "$state"; exit 0 ;;
   bootstrap) [ -n "$FAIL_BOOTSTRAP" ] && { echo "Bootstrap failed: 5" >&2; exit 5; }
              basename "$3" .plist >> "$state"; exit 0 ;;
 esac
@@ -168,6 +169,85 @@ class Apply(test_converge.Machine):
         rc, out = self.apply()
         self.assertEqual(rc, 2)
         self.assertIn("bootstrap", out)
+
+    def test_engine_link_to_missing_target_is_manual(self):
+        """reviewer：current 那一版沒有 dispatch/ 時，不能把 skills/dispatch 換成斷掉的連結。"""
+        link = os.path.join(self.home, ".claude", "skills", "dispatch")
+        other = os.path.join(self.home, "old-dispatch")
+        shutil.copytree(os.path.join(self.chill, "releases", test_converge.RELEASE, "dispatch"), other)
+        os.unlink(link)
+        os.symlink(other, link)
+        shutil.move(os.path.join(self.chill, "releases", test_converge.RELEASE, "dispatch"), os.path.join(self.home, "gone"))
+        engine = [f for r, f in converge_apply.plan() if r["item"] == "~/.claude/skills/dispatch"]
+        self.assertEqual([f["op"] for f in engine], ["manual"])
+        self.apply()
+        self.assertEqual(os.readlink(link), other)
+
+    def test_deferred_work_panel_is_never_written(self):
+        """reviewer：work 沒寫 panel_port 時 8787 是 deferred（B5 切換）；plist 不見了也不能由 apply 補上。"""
+        self.write_instances([{"name": "work"}, {"name": "app", "root_cwd": self.home, "panel_port": 8802,
+                                                 "term_port": 8803}])
+        want = next(w for w in converge.expected_plists() if w["defer"])
+        if os.path.exists(want["path"]):
+            os.unlink(want["path"])
+        items = [r["item"] for r, _ in converge_apply.plan()]
+        self.assertNotIn(want["plist"]["Label"], items)
+        self.apply()
+        self.assertFalse(os.path.exists(want["path"]))
+
+    def test_stuck_bootout_is_an_error_not_a_reload(self):
+        """reviewer：bootout 沒卸掉時，舊設定還在跑；不能因為「label 有載入」就當 bootstrap 成功。"""
+        app = self.break_machine()
+        os.environ["STUCK"] = app["plist"]["Label"]
+        self.addCleanup(os.environ.pop, "STUCK", None)
+        mock.patch.object(converge_apply, "BOOTOUT_WAIT_SECONDS", 0).start()
+        rc, out = self.apply()
+        self.assertEqual(rc, 2)
+        self.assertIn("還在載入", out)
+        with open(self.log) as handle:
+            self.assertNotIn(f"bootstrap gui/{os.getuid()} {app['path']}", handle.read())
+
+    def test_instance_flag_skips_global_rows_and_says_so(self):
+        self.break_machine()
+        steps = converge_apply.plan("app")
+        self.assertTrue(steps)
+        self.assertTrue(all(row["instance"] == "app" for row, _ in steps), steps)
+        args = argparse.Namespace(instance="app", dry_run=False, json=False)
+        with mock.patch("sys.stdout", io.StringIO()) as out:
+            rc = converge_apply.main(args)
+        self.assertEqual(rc, 1)                                           # 全機的還沒修
+        self.assertIn("全機的 drift", out.getvalue())
+        self.assertTrue(os.path.islink(os.path.join(self.chill, "current-app")))
+        self.assertFalse(os.path.lexists(os.path.join(self.home, ".claude", "hooks", "block-cd.sh")))
+
+    def test_unknown_instance_is_an_error(self):
+        args = argparse.Namespace(instance="wrok", dry_run=True, json=False)
+        with mock.patch("sys.stdout", io.StringIO()), mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(converge_apply.main(args), 2)
+
+    def test_fixless_drift_counts_in_dry_run(self):
+        with open(os.path.join(self.home, ".claude", "settings.json"), "w") as handle:
+            handle.write("{broken")
+        self.assertEqual(self.apply("--dry-run")[0], 1)
+
+    def test_same_second_backups_do_not_share_a_directory(self):
+        first, second = converge_apply.Backup(), converge_apply.Backup()
+        self.assertEqual(first.dir, second.dir)
+        first.file(os.path.join(self.home, ".claude", "settings.json"))
+        second.file(os.path.join(self.home, ".claude", "settings.json"))
+        self.assertNotEqual(first.dir, second.dir)
+        self.assertTrue(os.path.isdir(first.dir) and os.path.isdir(second.dir))
+
+    def test_second_pass_fixes_what_the_first_uncovered(self):
+        """先換 skills/dispatch，hook 的來源才找得到：一次 apply 要把兩樣都修好。"""
+        link = os.path.join(self.home, ".claude", "skills", "dispatch")
+        os.unlink(link)
+        os.symlink(os.path.join(self.home, "nowhere"), link)
+        os.unlink(os.path.join(self.home, ".claude", "hooks", "block-cd.sh"))
+        rc, out = self.apply()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("第 2 輪", out)
+        self.assertTrue(os.path.isfile(os.path.join(self.home, ".claude", "hooks", "block-cd.sh")))
 
     def test_cli_routes_apply(self):
         with mock.patch("sys.stdout", io.StringIO()):

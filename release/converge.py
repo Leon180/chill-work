@@ -147,23 +147,25 @@ def _loaded(label):
 def check_plists():
     rows = []
     for want in expected_plists():
-        label, inst = want["plist"]["Label"], want["instance"]
+        label, inst, defer = want["plist"]["Label"], want["instance"], want["defer"]
+        bad = "deferred" if defer else "drift"           # deferred 的列不帶 fix：apply 不能替人做那次切換
         try:
             with open(want["path"], "rb") as handle:
                 got = plistlib.load(handle)
         except FileNotFoundError:
-            rows.append(_row("plist", label, "drift", f"沒有 {want['path']}", inst, _plist_fix(want["path"], want["plist"])))
+            rows.append(_row("plist", label, bad, f"沒有 {want['path']}" + (f"（{defer}）" if defer else ""), inst,
+                             _plist_fix(want["path"], want["plist"])))
             continue
         except (OSError, plistlib.InvalidFileException) as exc:
-            rows.append(_row("plist", label, "drift", f"讀不了：{exc}", inst, _plist_fix(want["path"], want["plist"])))
+            rows.append(_row("plist", label, bad, f"讀不了：{exc}", inst, _plist_fix(want["path"], want["plist"])))
             continue
         diffs = _plist_diff(want["plist"], got)
-        status = "ok" if not diffs else "deferred" if want["defer"] else "drift"
-        detail = "；".join(diffs[:6]) + (f"（{want['defer']}）" if diffs and want["defer"] else "")
+        status = "ok" if not diffs else bad
+        detail = "；".join(diffs[:6]) + (f"（{defer}）" if diffs and defer else "")
         rows.append(_row("plist", label, status, detail, inst, _plist_fix(want["path"], _keep_interpreter(want["plist"], got))))
         loaded = _loaded(label)
-        rows.append(_row("launchd", label, "ok" if loaded else "drift", "" if loaded else "沒有載入", inst,
-                         _load_fix(want["path"], label)))
+        rows.append(_row("launchd", label, "ok" if loaded else "deferred" if defer and diffs else "drift",
+                         "" if loaded else "沒有載入", inst, _load_fix(want["path"], label)))
     return rows
 
 
@@ -204,8 +206,12 @@ def check_hwmon():
 
 
 def _good_target(link):
+    """連結真的指進 releases/ 裡存在的那一版才算好（只比 basename 會把同名的外部路徑當成好的）。"""
     target = rel_layout.link_target(link)
-    return target if target and os.path.isdir(os.path.join(rel_layout.releases_dir(), target)) else ""
+    path = os.path.join(rel_layout.home(), link)
+    real = os.path.realpath(path)
+    ok = target and os.path.isdir(real) and real == os.path.realpath(os.path.join(rel_layout.releases_dir(), target))
+    return target if ok else ""
 
 
 def _link_fix(link):
@@ -360,8 +366,12 @@ def check_engine_paths():
     rows = []
     dispatch = os.path.join(_home(), ".claude", "skills", "dispatch")
     want = os.path.join(rel_layout.home(), "current", "dispatch")
-    fix = _link(dispatch, want) if os.path.islink(dispatch) or not os.path.lexists(dispatch) else \
-        _manual(f"{dispatch} 是實體目錄：改名搬到 {rel_layout.home()}/legacy/ 再跑 apply（不刪）")
+    if os.path.lexists(dispatch) and not os.path.islink(dispatch):
+        fix = _manual(f"{dispatch} 是實體目錄：改名搬到 {rel_layout.home()}/legacy/ 再跑 apply（不刪）")
+    elif not os.path.isdir(want):
+        fix = _manual(f"{want} 不存在（current 壞了或那一版沒有 dispatch/）：先修 current，不換成斷掉的連結")
+    else:
+        fix = _link(dispatch, want)
     if not os.path.lexists(dispatch):
         rows.append(_row("engine", "~/.claude/skills/dispatch", "drift", "不存在", fix=fix))
     else:

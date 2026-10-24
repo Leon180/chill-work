@@ -1,0 +1,5319 @@
+[
+ {
+  "path": "~/commeet/cts-member-server",
+  "head": "ea883eb81192f3a920692f338281301ef0c6db14",
+  "branch": "develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": true,
+  "exists": true,
+  "sessions": [],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [],
+  "unpushed": 0,
+  "size_kb": null,
+  "verdict": "keep",
+  "reasons": [
+   "主 checkout"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/.claude/jobs/82b334bb/tmp/bp-origin-main",
+  "head": "372c10a57e3f4b7626721b64f860d30216857248",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "82b334bb"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "log/"
+  ],
+  "unpushed": 8,
+  "size_kb": 111440,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：82b334bb",
+   "有 8 個 commit 只在本機"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/.claude/jobs/82b334bb/tmp/bp-v3-2-10",
+  "head": "274f90469a2424ffbd89b223b449ef83a0289c30",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "82b334bb"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "log/"
+  ],
+  "unpushed": 1,
+  "size_kb": 108080,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：82b334bb",
+   "有 1 個 commit 只在本機"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/.claude/jobs/82b334bb/tmp/bp-v3-2-9",
+  "head": "6c1f083ebdd6c72c8b5f4e6726fffa6cb53e7ec1",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "82b334bb"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "log/"
+  ],
+  "unpushed": 5,
+  "size_kb": 106904,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：82b334bb",
+   "有 5 個 commit 只在本機"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/.claude/jobs/82b334bb/tmp/dev-ratchet",
+  "head": "937b3dd7e473d219ed3aa46ac3000fd3c5c2cf44",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "82b334bb"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [],
+  "unpushed": 0,
+  "size_kb": 104764,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：82b334bb"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/.claude/jobs/82b334bb/tmp/fix-main-v2",
+  "head": "b5ee406cc6131e58b96505b8bfc97d60a854fa6d",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "82b334bb"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 111512,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：82b334bb"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/.claude/jobs/82b334bb/tmp/hotfix-3211",
+  "head": "e2f0c2d069528bbe0007855384b1b672e821d9ca",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "82b334bb"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 108144,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：82b334bb"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/.claude/jobs/82b334bb/tmp/verify7822",
+  "head": "a489e4ad4f9436b43f16bad445b5c54f88b552a8",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "82b334bb"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [],
+  "unpushed": 0,
+  "size_kb": 110600,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：82b334bb"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/.claude/jobs/82b334bb/tmp/verify7839",
+  "head": "80f987df5dcc6f760a051139996c620073597c0a",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "82b334bb"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 112408,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：82b334bb"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/commeet/cts-member-server-wt-j1-filters",
+  "head": "82bec3320230155ca94eb3a7141da5d1f01c301d",
+  "branch": "fix/LeonLi/CU-86eyrujwa-j1-list-filters",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [],
+  "unpushed": 0,
+  "size_kb": 87896,
+  "verdict": "keep",
+  "reasons": [
+   "對不到 session（不猜，留著）"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/a7043",
+  "head": "d64376d5d86603504fb449f3bf279b3c4aa1967c",
+  "branch": "worktree-a7043",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "794950bd"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7043.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 384496,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7043.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/additional-nodes",
+  "head": "7fd6f306f98b56cc231dc72b4515c08e6d799629",
+  "branch": "fix/LeonLi/CU-86eyx5exd-additional-nodes-cumulative",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "be755a8b"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 346584,
+  "verdict": "keep",
+  "reasons": [
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/additional-nodes-seven",
+  "head": "e6ee98b1ca0d88fb2f26a82c6f23d2faacc449bf",
+  "branch": "worktree-additional-nodes-seven",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "e2bbb7fa"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [
+   "REPORT-seven-endpoints.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 346796,
+  "verdict": "keep",
+  "reasons": [
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "REPORT-seven-endpoints.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/ap8092",
+  "head": "da5f8e7dacbbdc206d5e0ee52bbe74e0c82dcbbd",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "REPORT-applyrv.md",
+   "autotest/__pycache__/",
+   "autotest/results.jsonl",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 116340,
+  "verdict": "keep",
+  "reasons": [
+   "對不到 session（不猜，留著）"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-applyrv.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/applyrv",
+  "head": "968797b9c2bf4dd83df955a6af0861efa060e385",
+  "branch": "worktree-applyrv",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "2528cb8e"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 385032,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/apportion1469",
+  "head": "cc28798ad22af4574606487966ccfe6601945d3a",
+  "branch": "worktree-apportion1469",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "f717cf97"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "APPORTION-ATTACH-1469.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 364476,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "APPORTION-ATTACH-1469.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/approval-v2-proposal",
+  "head": "9fa1f7dd992ecb6b8378c52b37ecd410a64a91bd",
+  "branch": "worktree-approval-v2-proposal",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "d6f2eb6e"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 1,
+  "size_kb": 351212,
+  "verdict": "keep",
+  "reasons": [
+   "有 1 個 commit 只在本機"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/approvalv2",
+  "head": "ec20823324d93f9b7f95f3b35c70aa6f2662586e",
+  "branch": "feat/LeonLi/CU-86eyy8hny-approval-procedure-v2",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "4648c67d",
+   "771bba8d",
+   "c1b2be88"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "APPROVAL-V2-IMPL.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 381000,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "APPROVAL-V2-IMPL.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/archive-prepay-gate",
+  "head": "d48ee1cb551898ee8435eadf5258182b146b99b3",
+  "branch": "feat/LeonLi/CU-86eyp3qhx-archive-prepay-settlement-gate",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 432,
+  "untracked": [],
+  "ignored": [
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "internal/api/google/log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 95068,
+  "verdict": "keep",
+  "reasons": [
+   "對不到 session（不猜，留著）",
+   "有 432 個未提交的追蹤檔變更"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/autotest2",
+  "head": "4608ba2601dadd8a033b8ebda66c933af6b6d51f",
+  "branch": "feat/LeonLi/autotest-redgreen-step2",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "70905caf"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-autotest2.md",
+   "autotest/__pycache__/",
+   "autotest/results.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 386016,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-autotest2.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/autotestres",
+  "head": "a1d677d129c6f650f20a6c95757baad7d7f71340",
+  "branch": "feat/LeonLi/autotest-redgreen-poc",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "7936c794"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-autotest.md",
+   "autotest/__pycache__/",
+   "autotest/results.jsonl",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 381992,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-autotest.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/budgetpend",
+  "head": "0c200e8c72c25ac9f7f29cdc95bc7a85c473cfd7",
+  "branch": "worktree-budgetpend",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "3e2cff06"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-budget-pending.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 391320,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-budget-pending.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1009a",
+  "head": "801f8764650dc86073b71764e2b3d374bf02dc0c",
+  "branch": "fix/LeonLi/cf1009a-archived-user-cards-main-backport",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "a6b75bbf"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "pr"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 389200,
+  "verdict": "manual",
+  "reasons": [
+   "封存報告後仍有 1 個其他未追蹤檔（remove 不加 --force 會拒絕）：pr"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1009guard",
+  "head": "b2cdd4d09a3508843e1462c9a55457d20dda9513",
+  "branch": "worktree-cf1009guard",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "6eb46bae"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "CF1009-GUARD-FAILURE.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 364488,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CF1009-GUARD-FAILURE.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1010f2",
+  "head": "61dd261042624f84809cc2c0ed5c303daa614677",
+  "branch": "fix/LeonLi/cf1010-f2-site-default-settings-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "f11155a6"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 393124,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1036-frontend",
+  "head": "069a13185ea4f78f7360136cb7bf2a12ec24d952",
+  "branch": "worktree-cf1036-frontend",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "429ec9fb"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [
+   "CF1036-FRONTEND-PATHS.md",
+   "CF1036-OBSERVABILITY-REVIEW.md",
+   "CLICKUP-COMMENT-DRAFT.md",
+   "ISSUE-client-failure-observability.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 336772,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：429ec9fb",
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "CF1036-FRONTEND-PATHS.md",
+   "CF1036-OBSERVABILITY-REVIEW.md",
+   "CLICKUP-COMMENT-DRAFT.md",
+   "ISSUE-client-failure-observability.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1061order",
+  "head": "0ea5d458bd2c214738cea250fe798b9a830e7e21",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "3b8f98e1"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "CF1061-FIELDORDER.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 368888,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CF1061-FIELDORDER.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cf1074",
+  "head": "fe7515f353f391b80c0313aa040f9e592bf64fc1",
+  "branch": "worktree-cf1074",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "882a455b"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-cf1074.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 388736,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-cf1074.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/chillp1",
+  "head": "09a4772aa26e36cf338451e2d63738772f0854c4",
+  "branch": "worktree-chillp1",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "90eb8784"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-chill-p1.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375568,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-chill-p1.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/chillwork",
+  "head": "0c200e8c72c25ac9f7f29cdc95bc7a85c473cfd7",
+  "branch": "worktree-chillwork",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "d6646c64",
+   "fb4e0af4"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "STATUS-chillwork.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 391336,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "STATUS-chillwork.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/ci7879",
+  "head": "e4f85c47db8808d85358d1be31df0cdc5fef0ddc",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "f0f3658e"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7879-7622.md",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 398144,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7879-7622.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/clean6963",
+  "head": "781c2bec2cbe4f5751323f4fea0a2ee07f02227c",
+  "branch": "fix/LeonLi/6963-remove-duplicate-transactor-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "503193dc"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-6963.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 379912,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-6963.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/closedt",
+  "head": "59b0d9247cf39370dfb572e9da363609aa8531d8",
+  "branch": "worktree-closedt",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "2ec1d98a"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-closedt.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 390060,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-closedt.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/conflict7603",
+  "head": "385582fc6557d387f2e712f2e596ff78050b13da",
+  "branch": "fix/LeonLi/CU-86eyuzf78-travel-prepay-net-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "7f6da040"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "CONFLICT-RESOLVE-7603.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "NEXT_ACTION.json",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 376680,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 3 個報告檔"
+  ],
+  "archive": [
+   "CONFLICT-RESOLVE-7603.md",
+   "CLAIMS.jsonl",
+   "NEXT_ACTION.json"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/cr4",
+  "head": "71d7cba3022d99efc73c17e6eaf676c8906fabac",
+  "branch": "fix/LeonLi/customfield-api-param-cr-card-supplier-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "52c3f3e3"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 385612,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/datasyncpaths",
+  "head": "cb5bee9370794c3d0c6688c5796ea4cfc5b82c35",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "d44d2762"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "DATASYNC-PATHS-PLAN.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 369032,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "DATASYNC-PATHS-PLAN.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/deletedeptxt",
+  "head": "279b1479acd05e3637ec4d016215cfed90c4988c",
+  "branch": "fix/LeonLi/deletedept-xtenant-shared",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "4b138578"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-DELETEDEPT-XTENANT.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 367216,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-DELETEDEPT-XTENANT.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/dept-code-shape",
+  "head": "9e582a347737e2a36eb88a23ca6b5a5b98f4023f",
+  "branch": "feat/LeonLi/86eyy8jph-dept-code-shape",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "26ddfb4a"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 3,
+  "untracked": [],
+  "ignored": [
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 337392,
+  "verdict": "keep",
+  "reasons": [
+   "有 3 個未提交的追蹤檔變更"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/deptcode-maxlen",
+  "head": "2fa98a10f0a55157a0cdc633b4c501fbe9ff3c38",
+  "branch": "fix/LeonLi/openapi-dept-code-maxlen",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "4bdf3d44"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "DEPT-CODE-MAXLEN.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 372312,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "DEPT-CODE-MAXLEN.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/deptdup",
+  "head": "79b1d7026df9b6141a668bfeacee07d1a637ac98",
+  "branch": "fix/LeonLi/z8y71x0faa-dept-dup-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "6105cadb"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-deptfix.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 390604,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-deptfix.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/deptfix",
+  "head": "59b0d9247cf39370dfb572e9da363609aa8531d8",
+  "branch": "fix/LeonLi/z8y71x0faa-dept-name-dup",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "8a50c3e0"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 367220,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：8a50c3e0"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/devconflicts",
+  "head": "79b18e2d7c4b1ab0ca9617230168ada908f40353",
+  "branch": "worktree-devconflicts",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "0196e699"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "DEV-CONFLICTS.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 371880,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "DEV-CONFLICTS.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/develop-refresh",
+  "head": "54f9f42a17b8dc824609bfc7db230a843e5ba962",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "24599628"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "DEVELOP-REFRESH.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "NEXT_ACTION.json",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 340864,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 3 個報告檔"
+  ],
+  "archive": [
+   "DEVELOP-REFRESH.md",
+   "CLAIMS.jsonl",
+   "NEXT_ACTION.json"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/docs7622",
+  "head": "5abfd8cd5258cef55d799e46cc65c5ea45455853",
+  "branch": "feat/LeonLi/openapi-modernization-phase0",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "deb14026"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7622-DOCS.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "build/",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/",
+   "tools/openapi/node_modules/"
+  ],
+  "unpushed": 0,
+  "size_kb": 685896,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-7622-DOCS.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/draftrefs3",
+  "head": "a2533c25c7dddf69d876f00539719034cd7edd87",
+  "branch": "fix/LeonLi/pe-draft-refund-s3url",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "32c588c0"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-draftrefund-s3.md",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 384616,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-draftrefund-s3.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/esg7618",
+  "head": "72cba23a49c593ec48e75c66542cd06076e6d6fd",
+  "branch": "worktree-esg7618",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "5c728e26"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "REPORT.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 361360,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/etax-crosscheck",
+  "head": "d0b60ead01c73039a25c5d8b610202c2253da013",
+  "branch": "worktree-etax-crosscheck",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "ec1374b8"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 3,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl"
+  ],
+  "unpushed": 1,
+  "size_kb": 91400,
+  "verdict": "keep",
+  "reasons": [
+   "有 1 個 commit 只在本機",
+   "有 3 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/eval-cf-security-skill",
+  "head": "10a3ccca567b04978e394c3acc42d15411693b6b",
+  "branch": "worktree-eval-cf-security-skill",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "2282d1f0"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 1,
+  "size_kb": 338192,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：2282d1f0",
+   "有 1 個 commit 只在本機",
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/eventflow",
+  "head": "6d36622380f0897f900828beff667a23298486ab",
+  "branch": "worktree-eventflow",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "4dc0b4bf"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-eventflow.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375496,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-eventflow.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/f7043",
+  "head": "adf8de12fd46be26d5a16ff206ec1d72790240ae",
+  "branch": "fix/LeonLi/7043-rounding-normalize",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "87fd9175"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7043-fix.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 385104,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7043-fix.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/faa",
+  "head": "ece778b592f22af611c855e821992b68fd02e9f4",
+  "branch": "worktree-faa",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "2527d9b6"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "REPORT-z8y71x0faa.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 366944,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：2527d9b6"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-z8y71x0faa.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fedoc78",
+  "head": "6d36622380f0897f900828beff667a23298486ab",
+  "branch": "worktree-fedoc78",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "59c3207f"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "FE-API-86eyuzf78.md",
+   "REPORT-fe-doc.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375548,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 3 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "FE-API-86eyuzf78.md",
+   "REPORT-fe-doc.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/feeitem-options-labor",
+  "head": "02073ea80dacd5e698051f770e06bf254cd95e6a",
+  "branch": "worktree-feeitem-options-labor",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "068ebe80"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FEEITEM-OPTIONS-LABOR.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 345056,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FEEITEM-OPTIONS-LABOR.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix-7542-merge",
+  "head": "06bdde066a7a8a970d70dc96bca147b793d0a457",
+  "branch": "fix7542-work",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "d656d8d4"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7542.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 359636,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-7542.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix-prepaid-flag",
+  "head": "cae4c938d0e378f5fa483d43ae3416b4bc083c18",
+  "branch": "fix/LeonLi/CU-86eywyy9j-prepaid-flag-docswitch-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "3f9850e7"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-PREPAID-FLAG.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 360024,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-PREPAID-FLAG.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix6963",
+  "head": "f87433bf859a077f7028c7ad2ccf52b737db301c",
+  "branch": "fix/LeonLi/6963-duplicate-ctx-tx-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "7c7e9054"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "FIX-6963.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 372744,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "FIX-6963.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7030",
+  "head": "3925345696460cb1a6ec0ca79626410f68a892ee",
+  "branch": "fix/LeonLi/7030-apportion-submit-gate-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "a181dad2"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "FIX-7030.md",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 372956,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "FIX-7030.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7426p3",
+  "head": "3d09403517a94a1da4cc73c8abdf21f4255a3d90",
+  "branch": "fix/LeonLi/7426-p3-openapi-v3-tenant-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "888b1f03"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7426-P3.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 372748,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-7426-P3.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7603",
+  "head": "cc5283e382fcfc5a1398e16ddbb960341480aa64",
+  "branch": "fix/LeonLi/CU-86eyuzf78-travel-prepay-net",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "76956779"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7603.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 376116,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7603.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7609",
+  "head": "fbc687517f0b529b93c35ffe60012b0df5565b30",
+  "branch": "fix/LeonLi/7609-export-task-terminal-state-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "c1d29e6d"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7609.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 372580,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-7609.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7618",
+  "head": "be8f563135a7055ac9a926b22b043dc88d4dda90",
+  "branch": "fix/LeonLi/7618-member-s3-bucket-scope-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "9fc9bf1b"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7618.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 3,
+  "size_kb": 377280,
+  "verdict": "keep",
+  "reasons": [
+   "有 3 個 commit 只在本機"
+  ],
+  "archive": [
+   "FIX-7618.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7644",
+  "head": "808d24335519d3e15215cba8d91218493ac41314",
+  "branch": "fix/LeonLi/7644-uploadfile-tenant-scope",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "61b41611"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7644.md",
+   "REVIEW-7860.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 1,
+  "size_kb": 380432,
+  "verdict": "keep",
+  "reasons": [
+   "有 1 個 commit 只在本機"
+  ],
+  "archive": [
+   "FIX-7644.md",
+   "REVIEW-7860.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7685",
+  "head": "a54f0ac20604ba175d4826f848dfacaaefec3725",
+  "branch": "fix/LeonLi/7685-redact-log-credentials-prod",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "2868ce9f"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7685.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 367952,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-7685.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7823lint",
+  "head": "aa777f1c41bb264b4e1f14e7bbbf549bf84c8042",
+  "branch": "worktree-fix7823lint",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "ea9617e0"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7823.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 376972,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7823.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7839",
+  "head": "748b999d1263fb15ae7b1be9bf30abd3b38d9bcb",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "2c9f9528"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7839.md",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 386300,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7839.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7874",
+  "head": "2a7c133b391c86a62ff04afb0957fa2c62f5b598",
+  "branch": "fix/LeonLi/7874-doc-enablement-docs-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "4d68ed40"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7874.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 380476,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-7874.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7875",
+  "head": "bf62eaf45d24a9e32ad173dafd0cfdb002635e5f",
+  "branch": "fix/LeonLi/7875-taxi-ea-site-provision-gate-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "ad775b39"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7875.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375756,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-7875.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7876",
+  "head": "3672d34be71f2a9dd2d42fe9f3e6e4a3b99137c5",
+  "branch": "worktree-fix7876",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "189b49aa"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7876.md"
+  ],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 347508,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-7876.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7917",
+  "head": "9d3f38242d35713c409d21ff703d954c60ce8ed4",
+  "branch": "fix/LeonLi/7917-travel-prepay-reimburse-guard",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "003e5b2c"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-7917.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 372692,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-7917.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7932",
+  "head": "a38c9b2cbc99741fc1d4d31faf21dfc3f76be92b",
+  "branch": "fix/LeonLi/7932-openapi-approve-lock-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "057c841b"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "FIX-7932.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 352640,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：057c841b"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "FIX-7932.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7933",
+  "head": "36655d887ecbfb6f68e2dc56d717e5209df8de83",
+  "branch": "fix/LeonLi/7933-refund-reconcile-primary-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "24082044"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "FIX-7933.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 378508,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "FIX-7933.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7934",
+  "head": "513db79b069c25f48f50bc4171007a0af48a95c3",
+  "branch": "fix/LeonLi/7934-apv-doc-lookup-primary-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "7506e35a"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7934.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 380004,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7934.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix7939",
+  "head": "dedbc1b0979ff886c50db8c972f9f934726fc86a",
+  "branch": "wip-7940",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "723dc828"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7939-fix.md",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 389460,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7939-fix.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix8096",
+  "head": "f63dc6e91d9c0b080c1bf0b679d0c0390495b80d",
+  "branch": "fix8096-develop-twin",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "dcac1e5d"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 386416,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix8103",
+  "head": "803d9d529a0da210f1cf0d6675f79ec232b8bc6a",
+  "branch": "fix8104-work",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "f4ae975b"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "REPORT-fix8103.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 363676,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-fix8103.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fix8151",
+  "head": "96e6aa052b7cc2098d90740c5dba50e766129481",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "d8b80a38"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-fix8151.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 389396,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-fix8151.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixcf1061",
+  "head": "1db2ae04907483dc31d05be128b4f1c736618b68",
+  "branch": "fix/LeonLi/cf1061-custom-field-order-prod",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "217347ba",
+   "f2f6b202"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-CF1061.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 364884,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-CF1061.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixperdfia",
+  "head": "8d51cd0e4c671ba12dd371ec7b07d74b484fead0",
+  "branch": "fix/LeonLi/per-apportion-dfia-sync-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "acaadd83"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "REPORT-per-dfia-prod.sql"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-per-dfia.md",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 380844,
+  "verdict": "manual",
+  "reasons": [
+   "封存報告後仍有 1 個其他未追蹤檔（remove 不加 --force 會拒絕）：REPORT-per-dfia-prod.sql"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-per-dfia.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixratchet",
+  "head": "4bb9cec1e8f29b516764702493c270f3c44ad983",
+  "branch": "fix/LeonLi/develop-ratchet-convergence",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "4ec57baa"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-RATCHET.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 372688,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-RATCHET.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixratchet2",
+  "head": "ba63116e5b0691941d60d36c648a641b0c256db0",
+  "branch": "fix/LeonLi/develop-ratchet-hierarchybudget",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "5dca4c08"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "FIX-RATCHET-2.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 376496,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "FIX-RATCHET-2.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixv3dept",
+  "head": "dd4b55a3be9cdb6a9ff27108b5bebd5bf0200e6a",
+  "branch": "fix/LeonLi/v3-dept-use-status-warn-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "d2bc40c4"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-V3DEPT.md"
+  ],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 349008,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-V3DEPT.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixzcxz",
+  "head": "2791fb711cbee961fed228fb12faf0aa60e4acd8",
+  "branch": "fix/LeonLi/zcxz-apportion-guard-amount",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "462cfbce"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "REPORT-zcxz-prod.sql"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-zcxz-fix.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375220,
+  "verdict": "manual",
+  "reasons": [
+   "封存報告後仍有 1 個其他未追蹤檔（remove 不加 --force 會拒絕）：REPORT-zcxz-prod.sql"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-zcxz-fix.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/fixzm9w",
+  "head": "c70c0166521325cdaf58834951b2b99eb497c107",
+  "branch": "fix/LeonLi/zm9w-apportion-nonmember-validity-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "5d21c4c1"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-zm9w.md",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 389020,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-zm9w.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/hfdept",
+  "head": "39351f759d7d040e84c2864274cbb822a536f2b5",
+  "branch": "fix/LeonLi/86eyy8jph-dept-code-all",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "273d64a0"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-86eyy8jph.md",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 392792,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-86eyy8jph.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/hotfix-2517",
+  "head": "e4981ac6c8c3793f27e20d87421ff35c49142386",
+  "branch": "fix/LeonLi/2-51-7-openapi-picks",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "e3652945"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [
+   "HOTFIX-2517.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 341148,
+  "verdict": "keep",
+  "reasons": [
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "HOTFIX-2517.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/hotfixcf1061",
+  "head": "79b18e2d7c4b1ab0ca9617230168ada908f40353",
+  "branch": "worktree-hotfixcf1061",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "8aa472e9"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "HOTFIX-CF1061.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 371848,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "HOTFIX-CF1061.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/hotfixuploadtemp",
+  "head": "24831a3e33dd293194095101ab864ff7f24aa1b5",
+  "branch": "test/LeonLi/z8y71wykxm-app-compat",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "2db94808",
+   "afcb4e34"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "APP-COMPAT-z8y71wykxm.md",
+   "HOTFIX-UPLOADTEMP.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 2,
+  "size_kb": 379084,
+  "verdict": "keep",
+  "reasons": [
+   "有 2 個 commit 只在本機"
+  ],
+  "archive": [
+   "APP-COMPAT-z8y71wykxm.md",
+   "HOTFIX-UPLOADTEMP.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7084",
+  "head": "d4f49ad37f244b9dd84be2e277ccdfbef831cefd",
+  "branch": "feat/LeonLi/7084-acceptance-gates-shadow-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "09205b1c"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 386296,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7408",
+  "head": "9c0369a43c97b0b8513e72f54e29b44c806b7c01",
+  "branch": "feat/LeonLi/client-telemetry-metric-7408-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "e7dbc22d"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "pr"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 385684,
+  "verdict": "manual",
+  "reasons": [
+   "封存報告後仍有 1 個其他未追蹤檔（remove 不加 --force 會拒絕）：pr"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7618",
+  "head": "1780afaa9ab41bc00c36ab1d3c8460c4f251fe00",
+  "branch": "worktree-i7618",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "63f6c09f"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 381276,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7874",
+  "head": "512c1a592860b2dc96ffec45becac53bd6e12f4d",
+  "branch": "feat/LeonLi/7874-doc-ids-single-helper-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "d64e54c2"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 385800,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7989",
+  "head": "d95ecc8129496f1fdb1f5e3a78bec6d9382f390c",
+  "branch": "fix/LeonLi/7989-internal-sync-guard-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "85320a4e"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7989.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 383504,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7989.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/i7995",
+  "head": "381800a5a504327684f07540837826b71e5214bc",
+  "branch": "fix/LeonLi/7995-prepay-suite-red",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "db3314f7"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 382380,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/idlestop",
+  "head": "09a4772aa26e36cf338451e2d63738772f0854c4",
+  "branch": "worktree-idlestop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "f77a8028"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-idlestop.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375584,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-idlestop.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/inv7042",
+  "head": "f3efb2e75913e64924517656e9bebf52d8f57279",
+  "branch": "fix/LeonLi/7042-finance-edit-state-guard-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "3acc63e9"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "FIX-7042.md",
+   "INVESTIGATE-7042.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 372780,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 3 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "FIX-7042.md",
+   "INVESTIGATE-7042.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/invcf1066",
+  "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
+  "branch": "worktree-invcf1066",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "2fd6d5ab"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "REPORT-cf1066.sql"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-cf1066.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375280,
+  "verdict": "manual",
+  "reasons": [
+   "封存報告後仍有 1 個其他未追蹤檔（remove 不加 --force 會拒絕）：REPORT-cf1066.sql"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-cf1066.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/invzcxz",
+  "head": "1fcd76c8570885a9926c6da6f68b1e65282def65",
+  "branch": "worktree-invzcxz",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "c1f44b26"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "INVESTIGATE-zcxz.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375128,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "INVESTIGATE-zcxz.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/is7752",
+  "head": "4d26fa4a337b67f3e1e962690e77cea4ec4703d3",
+  "branch": "fix/LeonLi/7752-v3-required-tag-guard",
+  "detached": false,
+  "locked": "claude session is7752 (pid 64836 start Wed Oct 14 06:20:46 2026)",
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "9342a06b"
+  ],
+  "closed": false,
+  "lock_alive": true,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7752.md",
+   "graft/"
+  ],
+  "unpushed": 1,
+  "size_kb": 411336,
+  "verdict": "keep",
+  "reasons": [
+   "被活著的 session 鎖住",
+   "session 還沒結案：9342a06b",
+   "有 1 個 commit 只在本機"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7752.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/issue-7030-gaps",
+  "head": "cab9fbd60bad7cf7175245506867820f7c27be6a",
+  "branch": "fix/LeonLi/CU-86eyt97b8-apportion-add-refresh-and-eventlog",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "8ec2007d"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 339332,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/issuesweep",
+  "head": "a8ba64999222c86e394fe5cbd8ccb3723a39fb82",
+  "branch": "worktree-issuesweep",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "27abf4f5"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "ISSUE-SWEEP-20261005.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 371600,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "ISSUE-SWEEP-20261005.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/jinsskip",
+  "head": "b58bbd217ee3cfa5377e760601ae151defd0e722",
+  "branch": "worktree-jinsskip",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "47514cef"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "REPORT-jinsskip.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 367240,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：47514cef"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-jinsskip.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/last-reimburse",
+  "head": "1689c9ee5bded25c1746d254db560d96b19daf03",
+  "branch": "fix/LeonLi/CU-86ep5b0dk-last-reimburse-company-single",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "5e4595a1"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 1,
+  "size_kb": 338952,
+  "verdict": "keep",
+  "reasons": [
+   "有 1 個 commit 只在本機",
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/lastreimb",
+  "head": "41969ac35d738503d5fd01366ee7e1f283c69a36",
+  "branch": "fix/LeonLi/submit-requirement-is-last-reimburse",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "8cf9d893"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-lastreimburse.md",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 395176,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-lastreimburse.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/m1pr1",
+  "head": "afb7d8573baeb1021f60fe203db2b1f4fc7b3f83",
+  "branch": "feat/LeonLi/CU-86eywg34q-data-sync-record-foundation",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "e59fc1a7"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-m1-pr1.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 376548,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-m1-pr1.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/m22qa",
+  "head": "029972a1db31416a8f406b82d10f32b9f79dee92",
+  "branch": "worktree-m22qa",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "5f5cd19f"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-m22qa.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 380680,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-m22qa.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/main-develop-sync",
+  "head": "7e6b749b3a741c97e841f4ebeb5f166a8c4f1f62",
+  "branch": "main",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [
+   "MAIN-DEVELOP-SYNC.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 337612,
+  "verdict": "keep",
+  "reasons": [
+   "對不到 session（不猜，留著）",
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "MAIN-DEVELOP-SYNC.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/nhirepro",
+  "head": "0b45612a261483ef4309de7b7bdea50a4a9e8dca",
+  "branch": "feat/LeonLi/nhi-repro",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "a1f05c13"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   ".nhi-tmp/"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 383516,
+  "verdict": "manual",
+  "reasons": [
+   "封存報告後仍有 1 個其他未追蹤檔（remove 不加 --force 會拒絕）：.nhi-tmp/"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/nit8098",
+  "head": "a0894dfa708969fcb8cd16692917c3ea17b5a157",
+  "branch": "nit8099-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "8bce2a3c"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-nit8098.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 388756,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-nit8098.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/o78",
+  "head": "c4a1536d311a72d8fa94d575e0ca074ead4fc4fb",
+  "branch": "feat/LeonLi/86eyuzf78-orange-note-fields-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "0848f05e"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 396924,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/openapi-crosstenant",
+  "head": "9b4bb2378628dd2662cdf27cbef19d0ae282f2e9",
+  "branch": "worktree-openapi-crosstenant",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "8c6a46ca"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [
+   "OPENAPI-CROSS-TENANT.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 337416,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：8c6a46ca",
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "OPENAPI-CROSS-TENANT.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/p7618",
+  "head": "72cba23a49c593ec48e75c66542cd06076e6d6fd",
+  "branch": "worktree-p7618",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "0f0f6458"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 383912,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/perefundflip",
+  "head": "1da7421183c30505f24fb0c63683f78df7f67e0d",
+  "branch": "fix/LeonLi/pe-refund-info-on-submit",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "4494be77"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-PE-REFUND-FLIP.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 1,
+  "size_kb": 371472,
+  "verdict": "keep",
+  "reasons": [
+   "有 1 個 commit 只在本機"
+  ],
+  "archive": [
+   "FIX-PE-REFUND-FLIP.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/prfix",
+  "head": "1bedbb122dcf49f22b523ea707d0b252af83d803",
+  "branch": "fix/LeonLi/7932-openapi-approve-lock",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "a24440ab"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-prfix.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 385040,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-prfix.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/qa-sync-develop",
+  "head": "ff742a8d5706ae1d429edca7bf66106487f1ceff",
+  "branch": "merge/LeonLi/qa-labor-fixes-to-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "b0430cfc"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 341360,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rachelview",
+  "head": "2a15eb9fd1b5781de4bef66e16f1ff1c6e94c13e",
+  "branch": "worktree-rachelview",
+  "detached": false,
+  "locked": "claude session rachelview (pid 90498 start Wed Oct 14 03:45:04 2026)",
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "9ac7b2b8"
+  ],
+  "closed": true,
+  "lock_alive": true,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rachel-view-0000087071.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 408284,
+  "verdict": "keep",
+  "reasons": [
+   "被活著的 session 鎖住"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rachel-view-0000087071.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/recut7622",
+  "head": "a0a200002bb29c44f60817509a489403ede2e884",
+  "branch": "feat/LeonLi/openapi-entry-86eyy8hkn",
+  "detached": false,
+  "locked": "claude session recut7622 (pid 79679 start Wed Oct 14 03:42:01 2026)",
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "215be809"
+  ],
+  "closed": false,
+  "lock_alive": true,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "PLAN-86eyy8hkn-mcp-v1.md",
+   "REPORT-86eyy8hkn-recut.md",
+   "build/",
+   "graft/",
+   "tools/openapi/node_modules/"
+  ],
+  "unpushed": 0,
+  "size_kb": 729440,
+  "verdict": "keep",
+  "reasons": [
+   "被活著的 session 鎖住",
+   "session 還沒結案：215be809"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "PLAN-86eyy8hkn-mcp-v1.md",
+   "REPORT-86eyy8hkn-recut.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/refunds3url",
+  "head": "dbf57dead0ec833342f7a83fc8efb9761714411b",
+  "branch": "fix/LeonLi/pe-refund-upload-s3url-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "26901976"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "FIX-REFUND-S3URL.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 376412,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "FIX-REFUND-S3URL.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/report-rounding",
+  "head": "0d4246eea521479bf71567785860173f9745f94b",
+  "branch": "fix/LeonLi/payment-report-twd-rounding",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "93777a62"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-PAYMENT-REPORT-ROUNDING.md"
+  ],
+  "ignored": [
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 327488,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "FIX-PAYMENT-REPORT-ROUNDING.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rescope7622",
+  "head": "096e022a15040088160dbb2418c09cc3320cf75f",
+  "branch": "worktree-rescope7622",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "7dc21056"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7622-rescope.md",
+   "build/",
+   "graft/",
+   "tools/openapi/node_modules/"
+  ],
+  "unpushed": 0,
+  "size_kb": 716196,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7622-rescope.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/researchplanverify",
+  "head": "3672d34be71f2a9dd2d42fe9f3e6e4a3b99137c5",
+  "branch": "worktree-researchplanverify",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "b821046f"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 347500,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：b821046f"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rev7747",
+  "head": "e5e7a19b18e133bbbccdbf376d6b957a42c73a3e",
+  "branch": "fix/LeonLi/revert-7985-7986-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "d2c11ca6"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7747-revert.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 390028,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7747-revert.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/review5pr",
+  "head": "8de27a09fb8869823188e978258898021e8adf00",
+  "branch": "worktree-review5pr",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "7d54aac5"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-review-5pr.md",
+   "REVIEW-5pr.md",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 376892,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 3 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-review-5pr.md",
+   "REVIEW-5pr.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/review7843",
+  "head": "372c10a57e3f4b7626721b64f860d30216857248",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "f32a44a2"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "REVIEW-APPROVAL-V2-MAIN.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 8,
+  "size_kb": 367024,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：f32a44a2",
+   "有 8 個 commit 只在本機"
+  ],
+  "archive": [
+   "REVIEW-APPROVAL-V2-MAIN.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv7895",
+  "head": "b997dabe735fa85e1863c9e6a092362451e2da00",
+  "branch": "rv7895-head",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "14af5305"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv7895.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375604,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv7895.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv7959",
+  "head": "2b3192d40a670500f641b4c0a1635eed3b01de0d",
+  "branch": "pr-7959",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "a3de2c23"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv7959.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 373540,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv7959.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv7961",
+  "head": "7a73447ff84c241e2b9e738f91f40a9dab3e7ec2",
+  "branch": "pr-7961",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "2b923844"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv7961.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375404,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv7961.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv7990",
+  "head": "775229642dddf28b26792525426fb2f06919a471",
+  "branch": "pr-7990",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "c15a9bba"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv7990.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 381532,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv7990.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8046",
+  "head": "439425f42ab042738278132f969e1f1396b5aa31",
+  "branch": "",
+  "detached": true,
+  "locked": "claude session rv8046 (pid 53861 start Wed Oct 14 05:49:32 2026)",
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "c2a9c7f6"
+  ],
+  "closed": false,
+  "lock_alive": true,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv-8046.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 382872,
+  "verdict": "keep",
+  "reasons": [
+   "被活著的 session 鎖住",
+   "session 還沒結案：c2a9c7f6"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv-8046.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8092",
+  "head": "4608ba2601dadd8a033b8ebda66c933af6b6d51f",
+  "branch": "pr-8092",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "8799ee71"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv8092.md",
+   "autotest/__pycache__/",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 385940,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv8092.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8094",
+  "head": "e9ab264ba1798a8ed4eddabb7804c61954e1987d",
+  "branch": "pr-8094",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "cfa09de3"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "REPORT-rv8094.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 384392,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "REPORT-rv8094.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8094b",
+  "head": "e9ab264ba1798a8ed4eddabb7804c61954e1987d",
+  "branch": "rv8094-head",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "54ff3df3"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv8094.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 384412,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv8094.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8096",
+  "head": "a06d990c0fdda73e69df44888cecaed4bbf57e20",
+  "branch": "rv8096-head",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "91dd6f49"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv8096.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 385060,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv8096.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8098",
+  "head": "e8c937849811264ace7594522b5b75b5fb4e1870",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "c4fcc0d4"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "model/datamodel/zz_rv8098_equiv_test.go",
+   "model/datamodel/zz_rv8098_probe.go"
+  ],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "REPORT-rv8098.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 363144,
+  "verdict": "manual",
+  "reasons": [
+   "封存報告後仍有 2 個其他未追蹤檔（remove 不加 --force 會拒絕）：model/datamodel/zz_rv8098_equiv_test.go, model/datamodel/zz_rv8098_probe.go"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv8098.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8103",
+  "head": "adf8de12fd46be26d5a16ff206ec1d72790240ae",
+  "branch": "rv8103-head",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "5ce24a65"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv8103.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 385132,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv8103.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rv8151",
+  "head": "2d3732344b8b398f07968fc77dc05dc187719fe6",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "96243660"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "REPORT-rv8151.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 366072,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：96243660"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv8151.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rvg34q",
+  "head": "28f63e886fa39c5fe0d78fd66dd446f731ddc042",
+  "branch": "",
+  "detached": true,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "ffb02c6e"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv-86eywg34q.md",
+   "VERIFY-rv-86eywg34q.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 391432,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：ffb02c6e"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv-86eywg34q.md",
+   "VERIFY-rv-86eywg34q.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/rvt2s83",
+  "head": "3a161f32ebadf50a155a5435761caf188198d8b0",
+  "branch": "worktree-rvt2s83",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "4c43d85c"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-rv-t2s83.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 386004,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-rv-t2s83.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/s3bucketscope",
+  "head": "221d7649e84c659bcb82851b1aca3bee3ea4c32d",
+  "branch": "fix/LeonLi/openapi-download-bucket-scope",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "54a37ab0"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "FIX-OPENAPI-BUCKET.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/",
+   "log/"
+  ],
+  "unpushed": 0,
+  "size_kb": 367748,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "FIX-OPENAPI-BUCKET.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/sandbox-spike",
+  "head": "f8c41e0d5c648036953cec4a3be6e01f44333a77",
+  "branch": "worktree-sandbox-spike",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "c2744faa"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 346056,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：c2744faa"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/shortfall-per-feeitem",
+  "head": "43a433718f85f3c2b32481cc7e08c0bff5f10e2d",
+  "branch": "feat/LeonLi/shortfall-per-feeitem",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [],
+  "ignored": [],
+  "unpushed": 0,
+  "size_kb": 81592,
+  "verdict": "keep",
+  "reasons": [
+   "對不到 session（不猜，留著）",
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/sprint-plan",
+  "head": "41763cd6ca723868eb7b587eddc4c18a1474f431",
+  "branch": "worktree-sprint-plan",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "ed13afc3"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 1,
+  "untracked": [
+   "SPRINT-PLAN.md",
+   "prompts/"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 338852,
+  "verdict": "keep",
+  "reasons": [
+   "有 1 個未提交的追蹤檔變更"
+  ],
+  "archive": [
+   "SPRINT-PLAN.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/syncmaindev",
+  "head": "885b791f173d4028862a14fc201516218b68b489",
+  "branch": "merge/LeonLi/main-into-develop-20261002b",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "529b69d9"
+  ],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "MAIN-NOT-IN-DEVELOP.md",
+   "PR-BODY.md"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "NEXT_ACTION.json",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 380076,
+  "verdict": "keep",
+  "reasons": [
+   "session 還沒結案：529b69d9"
+  ],
+  "archive": [
+   "MAIN-NOT-IN-DEVELOP.md",
+   "PR-BODY.md",
+   "CLAIMS.jsonl",
+   "NEXT_ACTION.json"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2s75",
+  "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
+  "branch": "worktree-t2s75",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "4d6584c2"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-t2s-75.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375276,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-t2s-75.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sconfig",
+  "head": "6d36622380f0897f900828beff667a23298486ab",
+  "branch": "worktree-t2sconfig",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "9abdc44f"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-t2s-config.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375488,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-t2s-config.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sdocker",
+  "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
+  "branch": "worktree-t2sdocker",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "86286f83"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-t2s-docker.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375268,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-t2s-docker.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2seval",
+  "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
+  "branch": "worktree-t2seval",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "19afd7a8",
+   "56b51829"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-t2s-eval.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375264,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-t2s-eval.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sexec",
+  "head": "6d36622380f0897f900828beff667a23298486ab",
+  "branch": "worktree-t2sexec",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "130080ae"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-t2s-execute.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375484,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-t2s-execute.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sfin",
+  "head": "d64376d5d86603504fb449f3bf279b3c4aa1967c",
+  "branch": "worktree-t2sfin",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "cb3c361c"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-t2s.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 384468,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-t2s.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sfix83",
+  "head": "09c113847cffa3031f741360e21455dd4493e494",
+  "branch": "worktree-t2sfix83",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "eee67ec8"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "REPORT-t2sfix83.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 365864,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-t2sfix83.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/t2sknobs",
+  "head": "6d36622380f0897f900828beff667a23298486ab",
+  "branch": "worktree-t2sknobs",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "a3eedebc"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-t2s-knobs.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375488,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-t2s-knobs.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/testdeploy",
+  "head": "09c113847cffa3031f741360e21455dd4493e494",
+  "branch": "worktree-testdeploy",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "9f3e98ce"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "REPORT-testdeploy.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 365864,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-testdeploy.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/unblock7549",
+  "head": "e973bd53a8cd51422209991ee49da45dd8bf2811",
+  "branch": "fix/LeonLi/configswitch-docswitch-union",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [],
+  "closed": false,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "UNBLOCK-7549.md"
+  ],
+  "ignored": [
+   "CLAIMS.jsonl",
+   "docs/openapi/openAPI_swagger.json",
+   "docs/openapi/openAPI_swagger.yaml",
+   "docs/openapiV3/commeetOpenAPI_swagger.json",
+   "docs/openapiV3/commeetOpenAPI_swagger.yaml",
+   "docs/swagger.json",
+   "docs/swagger.yaml"
+  ],
+  "unpushed": 0,
+  "size_kb": 119496,
+  "verdict": "keep",
+  "reasons": [
+   "對不到 session（不猜，留著）"
+  ],
+  "archive": [
+   "UNBLOCK-7549.md",
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/v4y",
+  "head": "72cba23a49c593ec48e75c66542cd06076e6d6fd",
+  "branch": "fix/LeonLi/er-refund-date-optional-submit",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "5761c8f9"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 383920,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/vcc7603",
+  "head": "80e47f7c28e93fbb337a55f388c440c27371dc9a",
+  "branch": "fix/LeonLi/CU-86eyuzf78-vcc-subtotal-develop",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "684cf010"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-7603-vcc.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 388656,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 2 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-7603-vcc.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/vdd",
+  "head": "e80aa3d1ea2c6c12c3d6e9341b25b8d8c0fa0abe",
+  "branch": "fix/LeonLi/z8y71wzvdd-void-er-revert-pe-clearing",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "91832ae4"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 383940,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更；先封存 1 個報告檔"
+  ],
+  "archive": [
+   "CLAIMS.jsonl"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/wfgaps",
+  "head": "72cba23a49c593ec48e75c66542cd06076e6d6fd",
+  "branch": "worktree-wfgaps",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "5cc14e87"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [],
+  "ignored": [
+   ".ignore",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 383900,
+  "verdict": "remove",
+  "reasons": [
+   "已結案、沒有未推 commit、沒有未提交變更"
+  ],
+  "archive": []
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/wikiguards",
+  "head": "71b5cffea8b8318d446b85f6267aba21dc6910a4",
+  "branch": "feat/LeonLi/wiki-guards",
+  "detached": false,
+  "locked": "claude session wikiguards (pid 717 start Wed Oct 14 05:35:33 2026)",
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "8afb0101"
+  ],
+  "closed": false,
+  "lock_alive": true,
+  "tracked_changes": 0,
+  "untracked": [
+   "wikiguard"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "ISSUE-DRAFT-wiki-config-provider.md",
+   "PR-BODY-wikiguards.md",
+   "REPORT-wikiguards.md",
+   "graft/"
+  ],
+  "unpushed": 2,
+  "size_kb": 414376,
+  "verdict": "keep",
+  "reasons": [
+   "被活著的 session 鎖住",
+   "session 還沒結案：8afb0101",
+   "有 2 個 commit 只在本機"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "ISSUE-DRAFT-wiki-config-provider.md",
+   "PR-BODY-wikiguards.md",
+   "REPORT-wikiguards.md"
+  ]
+ },
+ {
+  "path": "~/commeet/cts-member-server/.claude/worktrees/zcxzverify",
+  "head": "36a3785ec208bb0fb79d592a946cfdbf006ee0dc",
+  "branch": "worktree-zcxzverify",
+  "detached": false,
+  "locked": null,
+  "prunable": null,
+  "main": false,
+  "exists": true,
+  "sessions": [
+   "a086a2e1"
+  ],
+  "closed": true,
+  "lock_alive": false,
+  "tracked_changes": 0,
+  "untracked": [
+   "REPORT-zcxz-prod-verify.sql"
+  ],
+  "ignored": [
+   ".ignore",
+   "CLAIMS.jsonl",
+   "REPORT-zcxz-prod-verify.md",
+   "graft/"
+  ],
+  "unpushed": 0,
+  "size_kb": 375304,
+  "verdict": "manual",
+  "reasons": [
+   "封存報告後仍有 1 個其他未追蹤檔（remove 不加 --force 會拒絕）：REPORT-zcxz-prod-verify.sql"
+  ],
+  "archive": [
+   "CLAIMS.jsonl",
+   "REPORT-zcxz-prod-verify.md"
+  ]
+ }
+]

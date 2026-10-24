@@ -21,3 +21,5 @@ panel/tests/test_tracking_bus.py	^CU-86eyuzf78$
 panel/tests/open-items-browser.cjs	^CU-86eyuzf78$
 # URL 安全測試用 RFC1918 私有 IP 作為被拒絕的輸入值
 pets/ChillPets/Tests/ChillPetsCoreTests/CoreTests.swift	^10\.0\.0\.1$
+# worktree-sweep 的核准紀錄（DESIGN-stage-dag §5.5 第 9 項：原樣保留）：分支名裡的真實 ClickUp 單號是紀錄的一部分；公開前要改寫
+docs/APPROVED-worktree-sweep-20261014.json	^CU-86e[0-9a-z]+$

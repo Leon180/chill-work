@@ -410,10 +410,12 @@ def orchestrator_settings(spec):
 
 
 def launch_argv(spec, prompt):
+    """model：實例的 models.orchestrator → config models.orchestrator；空＝不帶，沿用使用者層（§5.5 第 8 項）。"""
     label = f"orch-{spec['name']}"
     settings = orchestrator_settings(spec)
+    model = _instances().model("orchestrator", spec["name"])
     return [_claude_bin(), "--bg", "--remote-control", label, "-n", label,
-            *(["--settings", settings] if settings else []), prompt]
+            *(["--settings", settings] if settings else []), *(["--model", model] if model else []), prompt]
 
 
 def _launch_orchestrator(spec, prompt):

@@ -162,6 +162,7 @@ def _validate_one(raw):
         port = spec[key]
         if not isinstance(port, int) or isinstance(port, bool) or not 1024 <= port <= 65535:
             raise InstanceConfigError(f"實例 {name} 的 {key} 不合法：{port!r}")
+    _validate_models(name, spec.get("models"))
     for key in ("max_workers", "max_awaiting_human"):
         mw = spec.get(key)
         if mw is not None and (not isinstance(mw, int) or isinstance(mw, bool) or mw < 0):
@@ -176,6 +177,38 @@ def _validate_one(raw):
                 raise InstanceConfigError(f"實例 {name} 的 {key} 必須是字串或 null")
             spec[key] = os.path.expanduser(spec[key])
     return spec
+
+
+ROLES = ("orchestrator", "worker", "ai_functions")
+_MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\[\]-]{0,79}$")
+
+
+def _validate_models(name, models):
+    """實例的 models 覆寫：{角色: model 名}，角色只能是 ROLES；model 名照 CLI 接受的字元（例 sonnet、claude-opus-5-5[1m]）。"""
+    if models is None:
+        return
+    if not isinstance(models, dict):
+        raise InstanceConfigError(f"實例 {name} 的 models 必須是物件")
+    for role, value in models.items():
+        if role not in ROLES:
+            raise InstanceConfigError(f"實例 {name} 的 models 有不認得的角色：{role!r}（只有 {', '.join(ROLES)}）")
+        if value not in ("", None) and (not isinstance(value, str) or not _MODEL.match(value)):
+            raise InstanceConfigError(f"實例 {name} 的 models.{role} 不合法：{value!r}")
+
+
+def model(role, instance=None, specs=None):
+    """這個角色要帶的 --model；"" ＝不帶（沿用使用者層 model）。順序：實例的 models 覆寫 → config models.<角色>。"""
+    if role not in ROLES:
+        raise ValueError(f"沒有這個角色：{role!r}")
+    if instance:
+        override = (get(instance, specs).get("models") or {}).get(role)
+        if override:
+            return override
+    import config
+    value = config.setting(f"models.{role}") or ""
+    if value and not _MODEL.match(value):
+        raise ValueError(f"config models.{role} 不合法：{value!r}")
+    return value
 
 
 def _check_unique(specs):

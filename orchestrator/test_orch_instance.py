@@ -48,6 +48,16 @@ class OrchInstance(unittest.TestCase):
         with open(path, encoding="utf-8") as handle:
             self.assertEqual(json.load(handle)["instances"][0]["panel_port"], 8792)
 
+    def test_launch_argv_carries_the_orchestrator_model(self):
+        """§5.5 第 8 項：實例的 models.orchestrator 覆寫 config；沒設就不帶 --model（沿用使用者層）。"""
+        orch_instance.upsert_instance(self.entry())
+        argv = orch_instance.launch_argv(self.inst.get("personal"), "hi")
+        self.assertNotIn("--model", argv)
+        orch_instance.upsert_instance(self.entry(models={"orchestrator": "claude-opus-5-5"}), force=True)
+        argv = orch_instance.launch_argv(self.inst.get("personal"), "hi")
+        self.assertEqual(argv[argv.index("--model") + 1], "claude-opus-5-5")
+        self.assertEqual(argv[-1], "hi")
+
     def test_invalid_candidate_is_not_written(self):
         with self.assertRaises(SystemExit):
             orch_instance.upsert_instance(self.entry(panel_port=8787))   # collides with work

@@ -24,7 +24,7 @@ V1_LIB = config.V1_LIB
 V2_FILES = ("orch.sh", "config.py", "config.json", "active.py", "spawn_requests.py", "_run.py",
             "worker-settings.template.json")
 V1_FILES = ("capacity.py", "auto_verify.py", "inbox.py", "config.py", "config.json", "verify.py",
-            "next_action.py", "worker-contract.md", "verify_rules.py")
+            "next_action.py", "worker-contract.md", "verify_rules.py", "instances.py")
 
 CLAUDE_STUB = r"""#!/bin/bash
 printf '%s\n' "$*" >> "$FIX/claude.log"

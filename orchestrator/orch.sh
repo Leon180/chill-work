@@ -125,6 +125,14 @@ _launch() {   # cwd slug name prompt_file [add_dir...]
   # 權限模式開關：與 dispatch.sh 同一個 config key／環境變數（config.permission_mode）。值不合法就不派。
   local mode
   mode="$(env -C "$V2_DIR" python3 -c "$PERMISSION_MODE_PY")" || { echo "權限模式設定無效，拒絕派發。" >&2; return 1; }
+  # 按角色的 model：與 dispatch.sh 同一個規則（instances.model("worker")），config 用 v2 這份。
+  local model
+  model="$(env -C "$V2_DIR" python3 -c "import sys;sys.path.insert(1,'$V1_DIR');import instances
+try:
+    print(instances.model('worker', instances.current()))
+except (ValueError, KeyError, instances.InstanceConfigError) as error:
+    sys.exit(str(error))")" || { echo "worker model 設定無效，拒絕派發。" >&2; return 1; }
+  [ -n "$model" ] && args+=(--model "$model")
   local out sid
   out=$( env -C "$cwd" claude --bg --permission-mode "$mode" --remote-control "$slug" \
       --settings "$SETTINGS" ${args[@]+"${args[@]}"} \

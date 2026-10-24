@@ -55,7 +55,8 @@ if [ "${TZ:-}" = "UTC0" ]; then cat "$f"; else sed "s/06:32:14/14:32:14/" "$f"; 
 SLEEP_STUB = "#!/bin/bash\necho \"$*\" >> \"$FIX/sleep.log\"\n"
 
 CONFIG_PY = ("def render_worker_settings():\n    pass\n\ndef get(key, default=''):\n    return default\n\n"
-             "def permission_mode():\n    return 'acceptEdits'\n\ndef path(key):\n    return ()\n")
+             "def permission_mode():\n    return 'acceptEdits'\n\ndef path(key):\n    return ()\n\n"
+             "def setting(key):\n    return ''\n")
 
 SETTINGS = {"permissions": {"defaultMode": "acceptEdits", "deny": [
     "Bash(rm:*)", "Bash(curl:*)", "Bash(git push:*)",
@@ -563,7 +564,7 @@ def _read(name):
 
 
 SOURCES = {"dispatch.sh": open(os.environ.get("NEW_DISPATCH", os.path.join(HERE, "dispatch.sh"))).read(),
-           "wake_stuck.py": _read("wake_stuck.py"), "inbox.py": _read("inbox.py")}
+           "wake_stuck.py": _read("wake_stuck.py"), "inbox.py": _read("inbox.py"), "instances.py": _read("instances.py")}
 
 # (說明, 檔名, 原字串, 突變後, 預期會抓到它的案例)
 MUTATIONS = [

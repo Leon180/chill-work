@@ -25,7 +25,7 @@ BRANCH = "fix/LeonLi/CU-86k2-gate"
 TRIP_URL = "git@github.com:example-org/example-repo.git"
 SKILL_FILES = ("verify.py", "next_action.py", "auto_verify.py", "capacity.py", "inbox.py",
                "config.py", "config.json", "dispatch.sh", "worker-contract.md",
-               "worker-settings.template.json", "verify_rules.py", "task.py")
+               "worker-settings.template.json", "verify_rules.py", "task.py", "instances.py")
 
 GH_STUB = r"""#!/bin/bash
 printf '%s\n' "$*" >> "$FIX/gh.log"
@@ -455,6 +455,24 @@ def _(w):
     assert rc == 0 and _bg_calls(w), (rc, out[-400:])
     book = json.load(open(os.path.join(w.home, ".claude", "dispatch-intent.json")))
     assert book.get("5eed5eed", {}).get("expect") == ["/abs/REPORT.md"], book
+
+
+@case("D9 dispatch.sh：config models.worker 有值 → claude --bg 帶 --model；空字串 → 不帶，沿用使用者層（§5.5 第 8 項）")
+def _(w):
+    w.agents()
+    rc, out = w.dispatch("k2-m0", "貓", _prompt(w), "--expect", "/abs/REPORT.md")
+    assert rc == 0 and _bg_calls(w) and "--model" not in _bg_calls(w)[-1], (rc, out[-300:], _bg_calls(w))
+    path = os.path.join(w.skill, "config.json")
+    data = json.load(open(path))
+    data["models"] = {**data.get("models", {}), "worker": "claude-sonnet-5-5"}
+    json.dump(data, open(path, "w"))
+    rc, out = w.dispatch("k2-m1", "貓", _prompt(w), "--expect", "/abs/REPORT.md")
+    assert rc == 0 and "--model claude-sonnet-5-5" in _bg_calls(w)[-1], (rc, out[-300:], _bg_calls(w)[-1:])
+    data["models"]["worker"] = "bad model; rm -rf"
+    json.dump(data, open(path, "w"))
+    before = len(_bg_calls(w))
+    rc, out = w.dispatch("k2-m2", "貓", _prompt(w), "--expect", "/abs/REPORT.md")
+    assert rc != 0 and len(_bg_calls(w)) == before and "model" in out, (rc, out[-300:])
 
 
 @case("D3 v1 dispatch.sh：滿載排隊 → 佇列項帶 intent 與必備宣稱段落")

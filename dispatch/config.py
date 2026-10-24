@@ -71,6 +71,11 @@ DEFAULTS = {
     "paths.eval_events": "~/lab/orch-tools/state/dispatch_events.jsonl",
     "paths.bus_backups": "~/lab/backups",
     "paths.archive_dirs": ("~/lab",),
+    # 按角色的 model（DESIGN-stage-dag §5.5 第 8 項）：空字串＝不帶 --model，沿用使用者層的 model。
+    # 實例可以在 orch-instances.json 的 "models" 覆寫（instances.model）。ai_functions 給 §3.5 的 AI 函式用（P3 起）。
+    "models.orchestrator": "",
+    "models.worker": "",
+    "models.ai_functions": "",
 }
 
 

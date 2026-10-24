@@ -9,9 +9,13 @@ worker 歸屬：派工的 launcher（dispatch.sh／orch.sh）在拿到 8 碼 id 
   標記檔 → 出現在哪個實例的登記檔（orchestrator 自己）→ 都沒有就是 `work`。
 沒有標記的舊 worker 一律歸 `work`——那正是它們被派出去時唯一存在的實例。
 
-launcher 怎麼知道自己屬於哪個實例：`ORCH_INSTANCE` 環境變數 → 呼叫者自己的 job id
-（`$CLAUDE_JOB_DIR` 的 basename）在哪個實例的登記檔裡 → `work`。
+launcher 怎麼知道自己屬於哪個實例：`ORCH_INSTANCE` 環境變數 → 呼叫者自己的 session id
+（`caller_id()`：`$CLAUDE_JOB_DIR` 的 basename；桌面 app 的互動 session 沒有它，用 `$CLAUDE_CODE_SESSION_ID`）
+在哪個實例的登記檔裡 → `work`。
 第二條讓 orchestrator 不必記得帶環境變數：它本來就登記在自己實例的登記檔。
+
+orchestrator 是**註冊**到某個實例的 session（`orchestrators.py`）：註冊紀錄記 kind（`bg`＝`claude --bg` job、
+`interactive`＝桌面 app 的 session），實例登記檔記綁定（最後一行＝現任）。這個檔只管實例與歸屬。
 
 用法（給 shell 用）：
   instances.py current                 印出呼叫者所屬實例
@@ -73,6 +77,17 @@ def config_path():
 
 def jobs_dir():
     return os.path.expanduser(os.environ.get("ORCH_JOBS_DIR") or "~/.claude/jobs")
+
+
+def caller_id(env=None):
+    """呼叫者自己的 session id（8 碼）：`$CLAUDE_JOB_DIR` 的 basename（bg job）→ `$CLAUDE_CODE_SESSION_ID`
+    （桌面 app 的互動 session 沒有 jobs 目錄）→ ""。"""
+    env = os.environ if env is None else env
+    own = os.path.basename((env.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
+    if _JID.match(own):
+        return own
+    own = str(env.get("CLAUDE_CODE_SESSION_ID") or "").strip()[:8]
+    return own if _JID.match(own) else ""
 
 
 ROOT_MARKER = "instance.json"
@@ -240,7 +255,7 @@ def _orchestrator_instance(jid, specs):
 
 def current(env=None, specs=None):
     """呼叫者（launcher）所屬實例：CHILL_INSTANCE／ORCH_INSTANCE（寫錯名字就失敗，不默默歸 work）
-    → cwd 在某個實例根目錄底下 → 呼叫者自己的 job 在哪個實例的登記檔 → work。"""
+    → cwd 在某個實例根目錄底下 → 呼叫者自己的 session（caller_id）在哪個實例的登記檔 → work。"""
     env = os.environ if env is None else env
     specs = specs if specs is not None else load()
     explicit = (env.get("CHILL_INSTANCE") or env.get("ORCH_INSTANCE") or "").strip()
@@ -255,8 +270,8 @@ def current(env=None, specs=None):
         root = spec.get("root")
         if root and (cwd == os.path.realpath(root) or cwd.startswith(os.path.realpath(root) + os.sep)):
             return spec["name"]
-    own = os.path.basename((env.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
-    if _JID.match(own):
+    own = caller_id(env)
+    if own:
         found = _orchestrator_instance(own, specs)
         if found:
             return found
@@ -307,14 +322,13 @@ def read_owner(jid):
 
 def owner_for_caller(env=None, specs=None):
     """派工當下的歸屬（Leon 2026-10-15：「屬於 work 的 orchestrator assign 出去的 worker 應該只出現在那個對應的 panel」）。
-    parent＝呼叫者自己的 session（$CLAUDE_JOB_DIR）。順序：
+    parent＝呼叫者自己的 session（`caller_id()`）。順序：
       parent 有 owner → 繼承它的 instance／orchestrator（manager／worker 再派出去的子 session 跟著父親）；
       parent 是某實例登記的 orchestrator → 那個實例、orchestrator＝parent；
       其他 → current()（ORCH_INSTANCE 或 work）與該實例現任 orchestrator。"""
     env = os.environ if env is None else env
     specs = specs if specs is not None else load()
-    parent = os.path.basename((env.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
-    parent = parent if _JID.match(parent) else ""
+    parent = caller_id(env)
     if parent:
         inherited = read_owner(parent)
         if inherited and inherited["instance"] in {s["name"] for s in specs}:

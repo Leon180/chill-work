@@ -69,16 +69,32 @@ def tag_for(tag, delivery):
     return f"{tag}{INT_MARK}" if delivery == "interrupt" else tag
 
 
+def chill_inbox_root():
+    """互動 session（桌面 app）的信箱根目錄；與 dispatch/orchestrators.py chill_inbox_root() 同一個定義。"""
+    return os.path.expanduser(os.environ.get("CHILL_INBOX_DIR") or "~/.claude/chill-inbox")
+
+
+def inbox_dir(jobs_dir, sid):
+    """收件匣位置（與 dispatch/orchestrators.py inbox_dir() 等價）：有 `jobs/<id>/` → `jobs/<id>/inbox`；
+    否則有 `chill-inbox/<id>/`（orchestrators.py register 替 kind=interactive 建的）→ 它本身；都沒有回 None。"""
+    if not SID_RE.match(sid or ""):
+        return None
+    job = os.path.join(jobs_dir, sid)
+    if os.path.isdir(job):
+        return os.path.join(job, "inbox")
+    box = os.path.join(chill_inbox_root(), sid)
+    return box if os.path.isdir(box) else None
+
+
 def write_inbox(jobs_dir, sid, text, tag, source, delivery="inbox", now=None):
     """寫一個新的 inbox 檔（不覆蓋）。回檔名。收件 job 不存在 → FileNotFoundError（呼叫端決定怎麼報）。"""
     if not SID_RE.match(sid or ""):
         raise ValueError(f"收件 session id 格式不符：{sid!r}")
     if not TAG_RE.match(tag or "") or not SOURCE_RE.match(source or ""):
         raise ValueError("tag／source 格式不符")
-    job = os.path.join(jobs_dir, sid)
-    if not os.path.isdir(job):
+    box = inbox_dir(jobs_dir, sid)
+    if box is None:
         raise FileNotFoundError(f"查無此 job：{sid}")
-    box = os.path.join(job, "inbox")
     os.makedirs(box, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(now))
     base = f"{stamp}-{tag_for(tag, delivery)}"

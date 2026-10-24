@@ -614,6 +614,9 @@ def _provenance():
         out["dispatched_by_session"] = own
     try:
         import instances
+        own = instances.caller_id()                     # 桌面 app 的互動 session 沒有 CLAUDE_JOB_DIR
+        if own:
+            out["dispatched_by_session"] = own
         owner = instances.owner_for_caller()
         out.update(instance=owner["instance"], owner=owner)
     except (ImportError, ValueError, KeyError, OSError):

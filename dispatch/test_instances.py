@@ -20,7 +20,8 @@ class Base(unittest.TestCase):
         self.cfg = os.path.join(self.tmp, "orch-instances.json")
         self.jobs = os.path.join(self.tmp, "jobs")
         patcher = mock.patch.dict(os.environ, {"ORCH_INSTANCES_FILE": self.cfg, "ORCH_JOBS_DIR": self.jobs,
-                                                "ORCH_INSTANCE": "", "CLAUDE_JOB_DIR": ""})
+                                                "ORCH_INSTANCE": "", "CLAUDE_JOB_DIR": "",
+                                                "CLAUDE_CODE_SESSION_ID": ""})
         patcher.start()
         self.addCleanup(patcher.stop)
 

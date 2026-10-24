@@ -356,7 +356,11 @@ sys.exit(0 if sys.argv[1][:8] in inbox._live_session_ids() else 1)" "$_id" 2>/de
       echo "   （--wake 會從 transcript 重起一個行程，帶完整脈絡，實測可重複）" >&2
       exit 3
     fi
-    _box="$HOME/.claude/jobs/$_id/inbox"; mkdir -p "$_box"
+    _box="$HOME/.claude/jobs/$_id/inbox"
+    # 桌面 app 的 orchestrator（orchestrators.py register 的 kind=interactive）沒有 jobs 目錄，信箱是 chill-inbox/<id>/（orchestrators.inbox_dir）
+    _chill="${CHILL_INBOX_DIR:-$HOME/.claude/chill-inbox}/${_id:0:8}"
+    if [ ! -d "$HOME/.claude/jobs/$_id" ] && [ -d "$_chill" ]; then _box="$_chill"; fi
+    mkdir -p "$_box"
     _dst="$_box/$(date -u +%Y%m%dT%H%M%SZ)-orchestrator.md"
     cp "$_msg" "$_dst" && echo "已投遞 → $_dst"
     echo "⚠️ 它要等該 session **結束當前回合**時才收得到（Stop hook 的觸發點）。"

@@ -102,10 +102,10 @@ def resolve_instance(sender="", instance="", recipient=""):
     if explicit:
         inst.get(explicit, specs)
         return explicit, "ORCH_INSTANCE"
-    # 呼叫者自己的 session（$CLAUDE_JOB_DIR）：subagent 與 hook 都跑在父 session 的 job 裡，--from 常是自取的名字
-    # （2026-10-15：研究 subagent 的 put 進了待歸屬）。跟著呼叫者的歸屬走。
-    own = os.path.basename((os.environ.get("CLAUDE_JOB_DIR") or "").rstrip("/"))[:8]
-    found = inst.instance_of_strict(own, specs) if re.match(r"^[0-9a-f]{8}$", own) else None
+    # 呼叫者自己的 session（caller_id：$CLAUDE_JOB_DIR，桌面 app 的互動 session 用 $CLAUDE_CODE_SESSION_ID）：
+    # subagent 與 hook 都跑在父 session 裡，--from 常是自取的名字（2026-10-15：研究 subagent 的 put 進了待歸屬）。跟著呼叫者的歸屬走。
+    own = inst.caller_id()
+    found = inst.instance_of_strict(own, specs) if own else None
     if found:
         return found, f"呼叫者 session {own}"
     return None, "寄件者／收件者都歸不到實例"

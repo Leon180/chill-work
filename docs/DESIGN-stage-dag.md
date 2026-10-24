@@ -28,7 +28,8 @@
 | **worker** | AI session | 做一個 stage | 決定下一步；判定自己有沒有通過 |
 
 **orchestrator 是註冊進來的，不是寫死的**（Leon 10/24）：
-- 每個 orchestrator 是一筆登記紀錄：id、`kind`、名稱、綁定的面板、inbox、liveness、能不能 wake／respawn。
+- 每個 orchestrator 是一筆登記紀錄。存的是 `id`、`kind`、`instance`、`name`、`session_uuid`、`host_session_id`、`registered_at`、`registered_by`、`retired_at`（`orchestrators.py:6`）。
+  - 綁哪個面板、inbox 在哪、能不能 respawn、是不是活著，都是**推導出來的**，不存：由 `kind`（`KINDS`，`:44-47`）、實例登記檔的最後一行、`_alive()` 決定。
 - `kind` 目前有 `bg`（背景 job，可以 respawn）和 `interactive`（桌面 app 的 session，沒有 job 目錄、不能 respawn）。之後要加別種，也是多一個 kind。
 - 只有一個入口 register／unregister。沒有紀錄就當成 `kind=bg`，所以既有的 orch-work／personal／app 不用遷移；`orchestrators.py backfill` 會把它們寫成明確的 bg 紀錄，行為不變。
 - 一個 orchestrator 對一個面板。綁定方式沒變：實例登記檔的最後一行就是目前的 orchestrator，面板綁的就是它。登記紀錄另外存在 `~/.claude/orch-registrations.json`。
@@ -37,7 +38,7 @@
   - 面板沒有終端，改成一個開啟 app 的連結。
   - 信件放在 `~/.claude/chill-inbox/<id>/`，在下一輪結束時投遞。
   - v1 沒有閒置時喚醒。
-- 實作由 desktop-orchestrator 那條線負責：`dispatch/orchestrators.py`、`~/.claude/orch-registrations.json`（PR #23 引擎、#24 面板）。
+- 實作在 0.7.0（desktop-orchestrator 那條線的 PR #23 引擎、#24 面板，10/24 已合併並上線）：`dispatch/orchestrators.py`、`~/.claude/orch-registrations.json`。
 - 對本設計的影響：
   - 框架只認登記紀錄，不認 session 的種類。投遞決策單、打斷、liveness 都經過登記紀錄去查該怎麼做（§5.1 第 5 項的 interrupt 投遞也走這條路）。
   - `stage_runs` 的 `plan`／`task` 記的是派工的 orchestrator 的登記 id（§4.5），不是 session id。
@@ -84,12 +85,12 @@
 |---|---|---|
 | 任務單位 | 一個任務＝一個 session、一次派工；沒有 stage | `dispatch.sh`、`orch.sh` |
 | 依賴 | `--after` 只記錄；佇列看不懂依賴；`parent` 寫死是 `None`；`split` 的 children 沒人排程 | 🟢 `task.py:79-88,210-213` |
-| 資源 | 派工那一刻做一次**全機二元**檢查（worker 數、load、hwmon、等人數）；沒有監控磁碟；佇列要人手動 drain | 🟢 `capacity.py:338-408` |
+| 資源 | 派工那一刻做一次**全機二元**檢查（worker 數、load、hwmon、等人數）；沒有監控磁碟；佇列要人手動 drain | 🟢 `capacity.py:339-410`（`admit`） |
 | 驗證 | Stop hook 跑 verify，**只記錄加隔離，不擋 worker** | 🟢 `auto_verify.py:304-305` |
 | 成本 | 沒有按任務記；`token_audit` 要手動跑、按時間窗算 | 🟢 `token_audit.py:484-506` |
 | 失敗原因 | 大多是自由文字；`error`/`rework` 事件從未寫過 | 🟢 `eval/events.py` |
 | id | eval 用 session id、bus 用 `t-…`、verify 用 jid，三者沒串起來 | 🟢 |
-| 指標 | live 派工 270 次、結案 5 次，success_rate 0.0037；work 的 bus 有 1221 個任務卡在 `created`，其中 1069 個標題相同 | 🟢 實測 |
+| 指標 | live 派工 270 次、結案 5 次，其中 verify 通過而結案的只有 1 次（`success_rate` 只算這種，`eval/metrics.py:110-114,125`）：0.0037；10/24 是 1/282＝0.0035；work 的 bus 有 1221 個任務卡在 `created`，其中 1069 個標題相同 | 🟢 實測 |
 
 ### 2.2 硬約束、軟約束、漏洞
 
@@ -124,11 +125,13 @@
 
 盤點出 50 項 live 上的腳本、patch、設定調校、實驗（處理方式見 §5.2）。最大的風險有這幾項：
 
-1. **release 的 shared 設定和 8790、8802 讀的 dispatch 設定，全是範例檔**（example-org、`00000000`、load 2.0、`approval_envs []`）。
-2. **公司專屬的 overlay 只在主 checkout**：4 條 allow、DDD 規則、review-common。
+1. ~~release 的 shared 設定和 8790、8802 讀的 dispatch 設定，全是範例檔~~ **10/24 已處理**：`~/.chill-work/shared/{dispatch,orchestrator}/config.json` 已填真值（load 1.2、max 4、`approval_envs [stg,prod]`）。
+2. ~~公司專屬的 overlay 只在主 checkout~~ **10/24 已處理**：4 條 allow 在 `shared/orchestrator/worker-settings.local.json`，`review-common.local.md` 在 shared。
 3. **bus-maintenance 一直沒裝**：spool 重播、每日備份從 10/14 起都沒跑過。
-4. **attribution、interrupt 投遞在 live 沒套用**。
-5. **chill 的 `dispatch.sh` 還會 `cd` 到 live 的目錄**；`chill-guards` 是從主 checkout 的 WIP 工作目錄載入。
+4. **interrupt 投遞在 live 沒套用到 orchestrator**：使用者層的 Stop hooks 沒有 `deliver-interrupt`（worker 的 settings 有）。attribution 的程式已在 release，剩 backfill（§5.2）。
+5. ~~`dispatch.sh` 會 `cd` 到 live 的目錄~~ 0.6.1 已修。**`chill-guards` 還是從主 checkout 的 WIP 工作目錄載入**（§5.2）。
+
+> 這一節是 10/23 對 v0.4.0 與切換前的 live 的盤點；10/24 起 live 跑 release（現在 0.7.0），`~/.claude/skills/dispatch` 與 `~/.claude/hooks/*` 都是指進 release 的連結。
 
 依 10/23 的決定，面板的 ClickUp 已經關掉，之後也不搬它的設定。
 
@@ -358,7 +361,14 @@ planned ─▶ waiting_deps ─▶ ready ─▶ waiting_resource ─▶ running 
 | `lock:<name>` | 獨佔 | 設定檔登記，例如 `simulator`、`go-build-cache` |
 | `external:<name>` | 速率型 | 例如 `github_api`、`ci_runner` |
 
-**排程迴圈**：由事件觸發，取代手動 drain。觸發時機是 stage 結束、新 plan 寫入、hwmon 每次取樣、decision inbox 回覆、租約到期。
+**排程迴圈**：由事件觸發，取代手動 drain。觸發時機和各自掛在哪裡（§5.5 第 5 項選 A：不新增常駐行程）🟡：
+
+| 觸發 | 掛在哪裡 | 最慢多久反應 |
+|---|---|---|
+| stage 結束 | worker 的 Stop hook | 立刻 |
+| 新 plan 寫入 | 寫入 plan 的那次呼叫結束前，順手跑一輪 | 立刻 |
+| decision inbox 回覆 | 收回覆的那個處理程式（面板端點）結束前跑一輪 | 立刻 |
+| 資源釋放、租約到期 | hwmon 每次取樣（60 秒）順便掃一次租約；watchdog（600 秒）當備援 | 60 秒 |
 
 ```
 ready = 所有任務中，依賴滿足而且 guard 通過的 stage
@@ -371,10 +381,9 @@ for s in ready:
         if s 等太久: 先替 s 預留資源，只放行預估在 s 開始前就會跑完的小 stage（backfill）
 ```
 
-- **預留帶租約**：worker 當掉時，租約到期就自動釋放資源。`reserve` 和 `launch` 在同一個 SQLite transaction 裡寫 `stage.admitted`，用 `UNIQUE(stage, attempt)` 防止重複放行。這也修正 live `/tmp/dispatch-capacity.json` 跨實例的 race。
+- **預留帶租約**：worker 當掉時，租約到期就自動釋放資源。`reserve` 和 `launch` 在同一個 SQLite transaction 裡寫 `stage.admitted`，用 `UNIQUE(stage, attempt)` 防止重複放行。這也補上跨實例「先檢查、後派工」之間的空窗（TOCTOU）：現在兩個實例可能同時看到有名額、同時派出去。（`/tmp/dispatch-capacity.json` 互相覆蓋的問題已經修了，現在是每次派工各自一份 `dispatch-capacity.$$.json`，`dispatch.sh:86`。）
 - **backfill 的時間上限**：用 §4.6 的歷史耗時估計。
 - **不佔 worker 的 stage**：review、等 CI 需要的資源是空集合，一律放行。「等 CI 的任務佔掉一個 worker 名額」這個現況會消失。
-- **等人數按實例算**：live 目前是全域計算。
 - **例子**：記憶體壓力 2 級時，A.test（需要 8 GB）進 `waiting_resource`；B.spec、C.review、C.pr 照樣放行；A.review 依賴 A.test，所以跟著等。
 
 ### 4.4 停止條件
@@ -394,7 +403,7 @@ for s in ready:
 
 **分類器沒信心**：
 1. **規則優先**（信心 1.0）：全 T 就往下走；F 而且還有重試額度就 retry；F 而且有回頭邊就回頭。重試依 `fail_reason` 決定次數和間隔；不可重試的類別（例如 `permission_block`）直接走回頭邊。
-   - **god-shadow 實驗的教訓**（9/15，🟢 `~/lab/god-session/GOD-SHADOW-P0.md`）：讓分類器讀自由文字的問句，19 題全部回 escalate，對自動化沒有貢獻；用關鍵字掃描也分不開「可以自動」和「要找人」。所以能結構化的判斷，一律走規則：verify 的 T/F/U、`fail_reason` enum、NEXT_ACTION。分類器只處理規則真的判不了的少數情況。
+   - **god-shadow 實驗的教訓**（9/16 的 19 題實測，🟢 `~/lab/god-session/GOD-SHADOW-P0.md:12`）：讓分類器讀自由文字的問句，19 題全部回 escalate，對自動化沒有貢獻；用關鍵字掃描也分不開「可以自動」和「要找人」。所以能結構化的判斷，一律走規則：verify 的 T/F/U、`fail_reason` enum、NEXT_ACTION。分類器只處理規則真的判不了的少數情況。
 2. **規則判不了才交給 `classify_next`**：回傳 `{choice, confidence, options[{id, why, evidence}]}`。
    - `confidence ≥ θ` 就自動照 `choice` 走。**θ 按 stage 類型分**（Leon 10/24 決定），寫在 `STAGE_KINDS` 的 `theta`。還沒有校準資料之前，一律先用 0.8 🟡。
    - 低於 θ 就由 decision inbox 開決策單。
@@ -445,7 +454,7 @@ for s in ready:
 4. orchestrator 也要有 deny 清單：至少擋跨實例寫入和危險類別。
 5. 安裝 interrupt 投遞：decision inbox 的回覆要能打斷正在工作的 orchestrator。
 6. **auto 權限模式做成開關，預設開**（Leon 10/24 決定：預設接受目前的風險）。
-   - 開關放在每個實例的設定裡，取代現在 live 用的環境變數。
+   - 0.6.1 已做：`worker.permission_mode`（預設 `auto`，`dispatch/config.py:69,83-89`）。目前放在 shared 設定，**還不是每個實例各一份**；環境變數 `CHILL_PERMISSION_MODE`／`DISPATCH_PERMISSION_MODE` 仍然**優先於**設定。
    - 1 到 3 項還沒補好時，panel 要顯示一條提醒：「auto 模式開著，`gh api` 還能繞過禁止 merge」，讓這個風險一直看得到。
 
 ### 5.2 live 腳本收進系統：`converge.py apply`
@@ -453,16 +462,17 @@ for s in ready:
 | 歸屬 | 項目 | 做法 |
 |---|---|---|
 | 已經在引擎裡 | K-2、K-2b、wake、next_action、hwgate、token-audit、askguard/ctxguard、phase1a、instance-isolation、orch-mail | 對過一次後，刪掉 `.bak-*`、`.orig`、`*.patch` |
-| 要補進 repo | eval 路徑（寫死 `~/lab`：`dispatch.sh:165`、`orch.sh:136,193`、`auto_verify.py:113`、`inbox.py:670`、`bus-maintenance.sh:4`、`worktree_sweep.py:15`）、auto 權限模式開關（§5.1）、interrupt 投遞、**通用的機密檔 guard**（從 content-farm 的 `.env` guard 一般化，各專案在設定列出要保護的檔案）、**按角色設定 model**（`models.orchestrator/worker/ai_functions`） | 一般 PR |
-| 設定預設值 | `load_ratio_ceiling 1.2`、`steer.cooldown 60`、`constrain/stop false`、`approval_envs [stg,prod]`：程式的預設值已經跟 live 一樣，**但 example 不一樣** | 把 example 改成跟程式一致，並註明來源實驗 |
+| 要補進 repo | eval 路徑（寫死 `~/lab`：`dispatch.sh:165`、`orch.sh:136,193`、`auto_verify.py:113`、`inbox.py:670`、`bus-maintenance.sh:4`、`worktree_sweep.py:15`）、interrupt 投遞（orchestrator 那側）、**通用的機密檔 guard**（從 content-farm 的 `.env` guard 一般化，各專案在設定列出要保護的檔案）、**按角色設定 model**（`models.orchestrator/worker/ai_functions`） | 一般 PR |
+| 設定預設值 | `load_ratio_ceiling 1.2`、`steer.cooldown 60`、`constrain/stop false`、`approval_envs [stg,prod]` | **已處理**（0.6.1）：example 已經跟 `DEFAULTS` 一致，`test_example_matches_defaults.py` 守著 |
 | 每個實例的私有設定 | 4 條公司 allow、DDD 規則、`model: sonnet`、projects 登記表、dispatch 的公司值、`orch-instances.json` | 放在 `~/.chill-work/` |
-| 安裝／收斂步驟 | 多實例、hwmon、watchdog、chill-guards、bus-maintenance、PostToolUse、user allow 清理、面板 plist | 收進 `converge.py apply` |
+| 安裝／收斂步驟 | P0 已收進 `converge.py apply`：多實例的面板與 watchdog plist、hwmon、release 連結、`~/.claude/hooks` 連結、`skills/dispatch` 連結、chill-guards（PR #26、#27）。**還沒收**：bus-maintenance、PostToolUse、user allow 清理、deny 規則的檢查 | 還沒收的在 §5.1 第 1–3 項時一起做 |
 | `tools/` | shell 變數 lint、radar、PR/CI 監看、`wait_any.sh`、merge/rerun 包裝、worktree-sweep | 搬進 repo，路徑改由設定提供 |
 | 已處理 | broken_promises 偵測（`dispatch/inbox.py:636-694`）、eval 程式（repo 版比 live 新）、實例 attribution（`instances.attribute()`）都已經在 repo 🟢 10/24；剩下 `~/lab` 路徑（上面）和 live 約 147 個 job 要跑 `instance_backfill.py --apply`。god-shadow：10/24 已卸下 launchd，結論收進 §4.4。content-farm 的 `.env` guard：改成通用機密檔 guard（見上一列）。**注意**：現在這支 guard 會誤擋——10/24 它擋下了一個只是在設計文件裡搜尋「`.env` guard」字樣的 grep，一般化時要一起修 | — |
 | 刪除 | 一次性腳本、沒採用的實驗 | 在 NOTEBOOK 留一行紀錄 |
 
 **`release/converge.py apply [--instance X] [--dry-run]`**（Leon 10/24 決定：不叫 `reconcile`，因為 `dispatch/reconcile.py` 已經是看板；接在既有的 `converge.py check` 旁邊）：
-- 讀 repo 定義的期望狀態：plist、settings 的 hooks／plugin／deny、私有設定的必填 key、release 指向哪個版本。
+- 讀 repo 定義的期望狀態：plist、settings 的 hooks 與 chill-guards plugin、私有設定的必填 key、release 指向哪個版本。deny 規則還不檢查（見上表）。
+- **跟 §4.4 危險清單的關係**：`apply` 是人在終端機下的收斂指令，不是 worker 或 orchestrator 的動作，所以不受 §4.4「在動作之前停」的管制；但它會改 launchd、`~/.claude/settings.json`、`known_marketplaces.json`，所以**在 live 上跑之前要 Leon 同意**，而且 settings 的 hooks 清單、plugin 的安裝／啟用只列成 manual，不自動改。agent 不能自己跑 `apply`（不帶 `--dry-run`）。
 - `--dry-run` 列出要做的動作；不帶 `--dry-run` 時只做差異裡的動作，而且每個動作都可以重跑，重跑結果一樣。
 - 動手前先備份到 `~/.chill-work/backups/<ts>/`。
 - 私有值只檢查有沒有，缺的列出要從 live 哪裡抄（REPORT-cutover-prereqs §3）。
@@ -474,23 +484,23 @@ for s in ready:
 
 原則是 **strangler fig**：新框架放在新的 `engine/` 套件，現有模組直接用、包一層，或先重構。
 
-| 模組（行數） | 角色 | 做法 |
+| 模組（0.7.0 的行數） | 角色 | 做法 |
 |---|---|---|
 | `task.py`（544）＋`event_bus.py`（393） | 存放 Graph、Stage、attempt | **直接用**，加上新的事件和投影 |
 | `verify.py`（396）的 `CHECKS` 表 | `PREDICATES` | **包一層** |
 | `next_action.py`（816） | 交付類 stage 的 verify、危險判定 | **直接當函式庫用** |
-| `instances.py`（551） | 實例子池的設定 | **直接用** |
-| `orchestrators.py`（PR #23） | orchestrator 的登記紀錄（§1.2） | **直接用**：派工者的身分、投遞方式、能不能 respawn 都從這裡查 |
-| `dispatch.sh`（613）＋`orch.sh`（351） | worker executor | **先重構（R1）**：v1、v2 各有一份 `_admit`、`_compose_prompt`、`_launch`。先寫特性測試鎖住現在的行為，再收斂成一份 Python launcher；bash 只剩一層薄的 CLI |
-| `capacity.py`（505） | 資源量測 | **先重構（R2）**：這個檔案混了量測、全域准入、佇列檔、renice 四件事。拆出 `resources.measure()`；准入和佇列交給排程器。用 `test_k2*`、`test_regression` 證明行為不變 |
+| `instances.py`（565） | 實例子池的設定 | **直接用** |
+| `orchestrators.py`（398，0.7.0） | orchestrator 的登記紀錄（§1.2） | **直接用**：派工者的身分、投遞方式、能不能 respawn 都從這裡查 |
+| `dispatch.sh`（634）＋`orch.sh`（379） | worker executor | **先重構（R1）**：v1、v2 各有一份 `_admit`、`_compose_prompt`、`_launch`。先寫特性測試鎖住現在的行為，再收斂成一份 Python launcher；bash 只剩一層薄的 CLI |
+| `capacity.py`（506） | 資源量測 | **先重構（R2）**：這個檔案混了量測、全域准入、佇列檔、renice 四件事。拆出 `resources.measure()`；准入和佇列交給排程器。用 `test_k2*`、`test_regression` 證明行為不變 |
 | `auto_verify.py`（353） | worker 停下的觸發點 | **小改**：只寫 `stage.stopped` 事件，判斷交給框架 |
-| `inbox.py`（1215）、`control.py`（233） | 不在關鍵路徑上 | 先不動；`control.py` 之後會被排程器取代 |
+| `inbox.py`（1291）、`control.py`（233） | 不在關鍵路徑上 | 先不動；`control.py` 之後會被排程器取代 |
 
 ### 5.4 分期（每期都有實測的結束條件）
 
 | 期 | 內容 | 結束條件 |
 |---|---|---|
-| **P0 收斂** | `converge.py apply`；補齊私有設定；example 改成跟程式一致；三個實例升到同一個 release | `converge.py apply --dry-run` 對三個實例都沒有要做的動作；所有面板跑同一個 commit；不再出現範例值 |
+| **P0 收斂** | `converge.py apply`；補齊私有設定；所有實例升到同一個 release | `converge.py apply --dry-run` 對每個實例（10/24 是 work、personal、app、desktop 四個）都沒有要做的動作，manual 也算動作；所有面板跑同一個 commit；不再出現範例值 |
 | **P0.5 API 效能** | 版本同步之後再做。實測四個面板的 `/api/state`，第一次呼叫都要 23 到 26 秒，第二次走快取不到 0.003 秒。先評估 PR #10 | 冷啟動有前後對照的數字 |
 | **P1 id 與紀錄**（影子模式） | task 去重；attempt id 進所有紀錄；每條路徑都寫結案事件；`stage_runs` 先只有一個 stage；成本寫進 bus | 跑 1 週：每個 attempt 都有 usd、outcome、fail_reason；success_rate 跟人工對帳一致 |
 | **P1.5 重構** | R1、R2 | 特性測試和既有測試全綠；派工行為跟重構前一樣 |

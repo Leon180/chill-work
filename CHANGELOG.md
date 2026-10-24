@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.9.0](https://github.com/Leon180/chill-work/compare/v0.8.0...v0.9.0) (2026-10-24)
+
+
+### Features
+
+* **config:** per-role model for orchestrator, worker and AI functions (§5.5 [#8](https://github.com/Leon180/chill-work/issues/8)) ([9e913ec](https://github.com/Leon180/chill-work/commit/9e913ec12be7af07431181b2619a4907585fa5ed))
+* **config:** per-role model setting (§5.5 [#8](https://github.com/Leon180/chill-work/issues/8)) ([8b2a564](https://github.com/Leon180/chill-work/commit/8b2a5646c184f717f5c4bd9ac13c6434f3e9868c))
+* **hooks:** generic secret-file guard (§5.2, §5.5 [#7](https://github.com/Leon180/chill-work/issues/7)) ([c8c97ec](https://github.com/Leon180/chill-work/commit/c8c97ec9a3e12596b333ec5406a542b4a512c46e))
+* **hooks:** generic secret-file guard replaces the content-farm .env guard (§5.2, §5.5 [#7](https://github.com/Leon180/chill-work/issues/7)) ([f34650c](https://github.com/Leon180/chill-work/commit/f34650c68a0ea78b78655fc463abbd11a2cd6c7d))
+* **tools:** PR/CI tools into the repo, configured not hardcoded (§5.2) ([152f51d](https://github.com/Leon180/chill-work/commit/152f51d36cae24f9abb12c2e136af516452946d8))
+* **tools:** PR/CI tools move into the repo, repo and patterns from config (§5.2) ([b7d2133](https://github.com/Leon180/chill-work/commit/b7d21334c04f294da2c6fa38bf94932d677f2ad1))
+
+
+### Bug Fixes
+
+* **config:** data paths come from config, not hardcoded ~/lab (§5.2) ([5ffc125](https://github.com/Leon180/chill-work/commit/5ffc12559f844416b77938a2768e9729f7b4c1d2))
+* **config:** data paths from config instead of hardcoded ~/lab (§5.2) ([5b6aed8](https://github.com/Leon180/chill-work/commit/5b6aed8caa3a7a50be6099cb20dd6488c31895a8))
+* **tools:** escape \\d in ghconf docstring (SyntaxWarning) ([8c0c015](https://github.com/Leon180/chill-work/commit/8c0c01520c116014509fa88e86297fdbeeaf6a99))
+
 ## [0.8.0](https://github.com/Leon180/chill-work/compare/v0.7.2...v0.8.0) (2026-10-24)
 
 

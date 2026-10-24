@@ -177,7 +177,7 @@ def notify_lines(rows, ignore=IGNORE_ACTORS):
                      "｜面板未結案已列「回覆」；要不要派工請先問 Leon（自動派工未授權）")
     if len(lines) > NOTIFY_MAX_LINES:
         rest = len(lines) - (NOTIFY_MAX_LINES - 1)
-        lines = lines[:NOTIFY_MAX_LINES - 1] + [f"[事件] 另有 {rest} 張單有新留言：python3 ~/orchestrator/event_bus.py read {NOTIFY_SUBSCRIBER}"]
+        lines = lines[:NOTIFY_MAX_LINES - 1] + [f"[事件] 另有 {rest} 張單有新留言：python3 {os.path.join(ORCH_DIR, 'event_bus.py')} read {NOTIFY_SUBSCRIBER}"]
     return lines
 
 

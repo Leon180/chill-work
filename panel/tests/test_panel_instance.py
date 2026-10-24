@@ -183,7 +183,9 @@ class SnapTest(_Base):
         out, admit = self.snap()
         self.assertEqual([c["id"] for c in out["cats"]], ["aaaaaaa1"])
         self.assertEqual(sum(out["groups"]["counts"].values()), 1)
-        self.assertEqual(out["instance"], {"name": "personal", "filtering": True, "error": ""})
+        self.assertEqual({k: out["instance"][k] for k in ("name", "filtering", "error")},
+                         {"name": "personal", "filtering": True, "error": ""})
+        self.assertIn("warn", out["instance"]["permission"])          # auto 模式提醒（test_panel_automode.py）
         admit.assert_called_with(instance="personal", agents=[])
 
     def test_work_board_keeps_work_untagged_goes_to_unattributed(self):

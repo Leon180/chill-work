@@ -88,6 +88,20 @@ class ChillInboxTest(unittest.TestCase):
         os.makedirs(os.path.join(self.jobs, OTHER))
         self.assertEqual(dl.inbox_dir(self.jobs, OTHER), os.path.join(self.jobs, OTHER, "inbox"))
 
+    def test_non_default_jobs_dir_uses_sibling_chill_inbox(self):
+        """jobs 指到暫存目錄（測試）→ chill-inbox 跟著放在它旁邊，不碰 live 的 ~/.claude/chill-inbox。
+
+        2026-10-24：面板測試經 wake_queue.request 解析出 live 的桌面 orchestrator，
+        六則 `[wake pending]` 寫進了它真的信箱。"""
+        sibling = os.path.join(self.t, "chill-inbox")
+        os.makedirs(os.path.join(sibling, WORKER))
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CHILL_INBOX_DIR", None)
+            self.assertEqual(dl.chill_inbox_root(self.jobs), sibling)
+            self.assertEqual(dl.inbox_dir(self.jobs, WORKER), os.path.join(sibling, WORKER))
+            self.assertEqual(dl.chill_inbox_root(), os.path.expanduser("~/.claude/chill-inbox"))
+            self.assertEqual(dl.chill_inbox_root(dl.jobs_dir()), os.path.expanduser("~/.claude/chill-inbox"))
+
     def test_neither_is_not_found(self):
         self.assertIsNone(dl.inbox_dir(self.jobs, WORKER))
         with self.assertRaises(FileNotFoundError):

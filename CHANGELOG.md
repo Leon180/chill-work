@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.7.2](https://github.com/Leon180/chill-work/compare/v0.7.1...v0.7.2) (2026-10-24)
+
+
+### Bug Fixes
+
+* **dispatch:** point worker/orchestrator instructions at the release, not ~/orchestrator ([c16510b](https://github.com/Leon180/chill-work/commit/c16510bdeca9818990a2346da6bcb370701b0f9d))
+* **dispatch:** point worker/orchestrator instructions at the release, not ~/orchestrator ([0cff497](https://github.com/Leon180/chill-work/commit/0cff4972b2f907d0e5f2f6633c8069b85bc03978))
+* **orchestrator:** keep test mail out of the live desktop orchestrator's inbox ([8b68b26](https://github.com/Leon180/chill-work/commit/8b68b268f3d7181d89ec05a712499807b037c4c8))
+* **orchestrator:** keep test mail out of the live desktop orchestrator's inbox ([7609fac](https://github.com/Leon180/chill-work/commit/7609fac275b178d8d2ef66d57fe34e21e8ca7202))
+
+## [0.7.1](https://github.com/Leon180/chill-work/compare/v0.7.0...v0.7.1) (2026-10-24)
+
+
+### Bug Fixes
+
+* **orchestrator:** make borrowed v1 modules import under v2 (--doctor) ([e1e7f17](https://github.com/Leon180/chill-work/commit/e1e7f17d6a1ec680826ed0627edef818a5d7e306))
+* **orchestrator:** make borrowed v1 modules import under v2 (--doctor) ([fff23f6](https://github.com/Leon180/chill-work/commit/fff23f683e8737412a751b30e1fb009b72c357ce))
+* **panel:** only scan git risk for this instance's worktrees ([03a366a](https://github.com/Leon180/chill-work/commit/03a366ad748d09f977c266cd434728450054fad1))
+* **panel:** only scan git risk for this instance's worktrees ([95e22e9](https://github.com/Leon180/chill-work/commit/95e22e9b1a1cdc25d4356064d76bfa577001a16a))
+* **panel:** recognise the desktop app's claude binary in proctree ([4977e86](https://github.com/Leon180/chill-work/commit/4977e86206684064b1974450219669afabf06e1f))
+* **panel:** recognise the desktop app's claude binary in proctree ([afce8e6](https://github.com/Leon180/chill-work/commit/afce8e6bb8db53c785ac0163e803210ead6189b7))
+
 ## [0.7.0](https://github.com/Leon180/chill-work/compare/v0.6.1...v0.7.0) (2026-10-24)
 
 

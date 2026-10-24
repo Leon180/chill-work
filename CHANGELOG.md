@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.8.0](https://github.com/Leon180/chill-work/compare/v0.7.2...v0.8.0) (2026-10-24)
+
+
+### Features
+
+* **panel:** auto-mode warning banner (§5.1 item 6, P0) ([72fc526](https://github.com/Leon180/chill-work/commit/72fc526e7fc9b9d024354335e09f5b0047a3f9d5))
+* **release:** converge apply runs on its own; low-confidence actions ask a human ([1c4c275](https://github.com/Leon180/chill-work/commit/1c4c27532d2abd24a963028f44e0f65014711a78))
+* **release:** converge repoints chill-guards marketplace to the release (P0) ([fcfa061](https://github.com/Leon180/chill-work/commit/fcfa06151b079ac182984cc9dd5deecd90e9e108))
+* **release:** converge.py apply — fix drift rows with backup (P0) ([cb04e87](https://github.com/Leon180/chill-work/commit/cb04e875fe8d481d1f0632973062246070425699))
+
 ## [0.7.2](https://github.com/Leon180/chill-work/compare/v0.7.1...v0.7.2) (2026-10-24)
 
 

@@ -40,6 +40,9 @@ os.environ["PANEL_TRACKING_DIR"] = os.path.join(_TMP, "tracking")
 os.environ["PANEL_PROJECTS_DIR"] = os.path.join(_TMP, "projects")
 # 常駐誰要看 ~/.claude/jobs/<id> 在不在：指到暫存，不讀真的 jobs 目錄
 os.environ["PANEL_JOBS_DIR"] = os.path.join(_TMP, "jobs")
+# 桌面 app 的 orchestrator：信箱與 sessions 登記都指到暫存（不讀真的 ~/.claude/chill-inbox、~/.claude/sessions）
+os.environ["CHILL_INBOX_DIR"] = os.path.join(_TMP, "chill-inbox")
+os.environ["PANEL_SESSIONS_DIR"] = os.path.join(_TMP, "sessions")
 os.environ["PANEL_HEADLESS"] = "1"
 # 第五條（多實例，2026-10-03 起）：panel 的保護名單併上「所有實例」的登記檔（instances.py），
 # 預設讀真的 ~/.claude/orch-instances.json 與 work 的 ~/.claude/dispatch-orchestrators。
@@ -55,6 +58,7 @@ with socket.socket() as _s:
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import panel        # noqa: E402
+import panel_inbox  # noqa: E402
 import panel_orch   # noqa: E402
 import panel_restore  # noqa: E402
 import term         # noqa: E402
@@ -157,7 +161,9 @@ class PrimaryStatusTest(unittest.TestCase):
         self.assertEqual(set(got) & {"items", "allowed", "forbidden"}, set())
         self.assertEqual(set(got),
                          {"error", "agents_error", "primary", "label", "state", "why", "inbox",
-                          "current", "presence", "attachable"})
+                          "current", "presence", "attachable", "kind", "app_link"})
+        # 桌面 app 的 orchestrator 才有連結（2026-10-24）；bg 一律空字串
+        self.assertEqual((got["kind"], got["app_link"]), ("bg", ""))
 
     def test_agents_unreadable_is_unknown_not_missing(self):
         """`claude agents` 讀不到時把 state 留空會被讀成「這支不存在」。
@@ -349,6 +355,96 @@ class CurrentOrchestratorTest(unittest.TestCase):
         self.assertEqual(panel_orch.presence(ORCH_B, [], self.jobs), "gone", "agents 讀得到但查無")
         self.assertEqual(panel_orch.presence(ORCH_B, None, self.jobs), "unknown", "agents 讀不到")
         self.assertEqual(panel_orch.presence("00000000", None, self.jobs), "gone", "jobs 目錄不在")
+
+
+DESK = "d00dfeed"
+DESK_UUID = DESK + "-1111-2222-3333-444444444444"
+DESK_HOST = "local_f721c4ca-b27d-4517-8b52-e950c025ab55"
+DESK_START = "Sat Oct 24 04:05:26 2026"
+
+
+class DesktopOrchestratorTest(unittest.TestCase):
+    """桌面 app 的互動 session 當 orchestrator（2026-10-24，desktop 實例）：沒有 jobs 目錄、信箱在 chill-inbox，
+    在不在看 ~/.claude/sessions 的 interactive 登記＋pid 啟動時間。右欄不開終端，頂列給 Claude app 連結。"""
+
+    def setUp(self):
+        self.jobs = tempfile.mkdtemp(dir=_TMP)
+        self.chill = tempfile.mkdtemp(dir=_TMP)
+        self.sessions = tempfile.mkdtemp(dir=_TMP)
+        os.makedirs(os.path.join(self.chill, DESK))
+        for patcher in (mock.patch.object(panel_inbox, "CHILL_INBOX_DIR", self.chill),
+                        mock.patch.object(panel_inbox, "JOBS_DIR", self.jobs)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.session()
+        write_registry(reg(ORCH_A, DESK))
+
+    def session(self, **fields):
+        rec = {"pid": 4242, "sessionId": DESK_UUID, "kind": "interactive", "name": "桌面 orchestrator",
+               "status": "idle", "hostSessionId": DESK_HOST, "procStart": DESK_START, **fields}
+        with open(os.path.join(self.sessions, "4242.json"), "w", encoding="utf-8") as fh:
+            json.dump(rec, fh)
+
+    @staticmethod
+    def ps(start=DESK_START, err=""):
+        line = f" 4242     1 {start}   0.0  1000 01:00 /Applications/Claude Code/claude\n"
+        return lambda pid: ("" if err else line, err)
+
+    def primary(self, ps=None):
+        return panel_orch.primary([{"id": ORCH_A, "state": "stopped"}], jobs_dir=self.jobs,
+                                  sessions_dir=self.sessions, ps=ps or self.ps())
+
+    def test_live_desktop_session_is_current_without_terminal(self):
+        with open(os.path.join(self.chill, DESK, "20261024T000000Z-report-worker.md"), "w") as fh:
+            fh.write("x\n")
+        got = self.primary()
+        self.assertEqual((got["current"], got["presence"], got["primary"], got["kind"]),
+                         (DESK, "alive", None, "interactive"))
+        self.assertEqual((got["label"], got["state"], got["attachable"]), ("桌面 orchestrator", "idle", False))
+        self.assertEqual(got["app_link"], "claude://claude.ai/epitaxy/" + DESK_HOST)
+        self.assertEqual((got["inbox"]["known"], got["inbox"]["pending"]), (True, 1))
+
+    def test_pid_reused_or_session_gone_is_ended(self):
+        got = self.primary(self.ps(start="Sun Oct 25 01:00:00 2026"))
+        self.assertIsNone(got["current"])
+        self.assertEqual(got["kind"], "bg")
+        os.unlink(os.path.join(self.sessions, "4242.json"))
+        verdict, why = panel_orch.liveness(DESK, [], self.jobs, self.sessions, self.ps())
+        self.assertEqual(verdict, "ended")
+        self.assertIn("桌面 app", why)
+
+    def test_background_session_record_does_not_count(self):
+        self.session(kind="background")
+        self.assertIsNone(self.primary()["current"])
+
+    def test_ps_unreadable_is_unknown_not_ended(self):
+        got = self.primary(self.ps(err="ps failed"))
+        self.assertEqual((got["current"], got["presence"]), (DESK, "unknown"))
+
+    def test_app_link_only_for_well_formed_host_id(self):
+        self.session(hostSessionId="javascript:alert(1)")
+        self.assertEqual(self.primary()["app_link"], "")
+
+    def test_bg_orchestrator_unchanged_when_it_has_jobs_dir(self):
+        os.makedirs(os.path.join(self.jobs, DESK))                    # 有 jobs 目錄＝bg job，照舊走 agents
+        got = panel_orch.primary([{"id": DESK, "state": "working"}], jobs_dir=self.jobs,
+                                 sessions_dir=self.sessions, ps=self.ps())
+        self.assertEqual((got["primary"], got["kind"]), (DESK, "bg"))
+
+    def test_terminal_never_offered_for_desktop_orchestrator(self):
+        self.assertEqual(panel_orch.interactive_ids(jobs_dir=self.jobs), {DESK})
+        with mock.patch.object(panel, "state", return_value={"cats": []}):
+            self.assertNotIn(DESK, panel._term_allowed_ids())
+            self.assertIn(ORCH_A, panel._term_allowed_ids())
+        self.assertNotIn(DESK, panel._term_orchestrator_ids())
+        self.assertIn(DESK, panel._orchestrator_ids(), "保護名單照舊包含它（不准 stop／rm）")
+
+    def test_tell_writes_into_chill_inbox(self):
+        ok, msg = panel.do_tell(DESK, "先看報告")
+        self.assertTrue(ok, msg)
+        files = [f for f in os.listdir(os.path.join(self.chill, DESK)) if f.endswith(".md")]
+        self.assertEqual(len(files), 1)
+        self.assertFalse(os.path.exists(os.path.join(self.jobs, DESK)))
 
 
 class TermAllowlistTest(unittest.TestCase):

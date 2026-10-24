@@ -25,6 +25,10 @@
  *      它原本只畫在說話框裡，於是有終端時跟著消失——2026-09-20 orchestrator 累積 3 則未讀
  *      而不自知，是 Leon 開口問才發現的。
  *
+ * 4. （2026-10-24）**桌面 app 的 orchestrator**（伺服器回 `kind: "interactive"`）：沒有終端可開
+ *    （`primary` 是 null），頂列講名稱與 busy／idle，點了用 `app_link`（`claude://claude.ai/epitaxy/…`）開 Claude app；
+ *    說話框照樣能送（送到 `current`，信在它下一輪結束時遞送）。
+ *
  * 內容全部用 textContent 組，不用 innerHTML：登記檔的註解與 session 名稱都是任意文字，
  * 而這一頁的 origin 就是被 XSS 之後最值錢的那個。
  */
@@ -50,6 +54,17 @@
     return '📨 ' + Math.floor(n) + ' 則訊息等牠讀（已等 ' + (m < 1 ? '不到 1 分' : m + ' 分') + '）';
   }
 
+  /* 桌面 app 的 orchestrator：伺服器給的連結只接受固定前綴（這一頁的 origin 最值錢，不跟著任意 scheme 走）。 */
+  var APP_LINK_RE = /^claude:\/\/claude\.ai\/epitaxy\/local_[0-9a-f-]{36}$/;
+  function isInteractive(data) { return !!data && data.kind === 'interactive'; }
+  function appLink(data) { return isInteractive(data) && APP_LINK_RE.test(String(data.app_link || '')) ? data.app_link : ''; }
+  /* 說話的對象：bg 是右欄常駐那支；桌面 app 的是現任（它沒有終端，primary 永遠是 null）。 */
+  function tellTarget(data) {
+    if (!data) return '';
+    if (isInteractive(data)) return data.presence === 'alive' || data.presence === 'unknown' ? (data.current || '') : '';
+    return data.primary || '';
+  }
+
   /* 沒有終端時的說話框。**這是那塊 UI 移除後唯一留下來的功能**，理由見 panel.py
      `/api/orch/tell` 上方的註解：`POST /api/tell` 對 orchestrator 是硬擋的，
      所以沒有終端的面板一旦連這條也拿掉，就完全沒有通道可以對 orchestrator 說話。 */
@@ -64,17 +79,17 @@
     out.setAttribute('role', 'status');
     var pend = el('div', 'muted orch-inbox');
     pend.setAttribute('role', 'status');
-    box.append(el('p', 'muted', '訊息寫進它的 ~/.claude/jobs/<id>/inbox，Stop hook 會在'
-      + '「結束目前這一輪」時遞給它。不會叫醒它、不會開任何行程。'), who, ta, send, out, pend);
+    box.append(el('p', 'muted', '訊息寫進它的 inbox（bg：~/.claude/jobs/<id>/inbox；桌面 app：~/.claude/chill-inbox/<id>/），'
+      + 'Stop hook 會在「結束目前這一輪」時遞給它。不會叫醒它、不會開任何行程。'), who, ta, send, out, pend);
     send.addEventListener('click', function () { tell(ta, send, out); });
     return {who: who, ta: ta, send: send, out: out, pend: pend};
   }
 
   function renderSay(data) {
     if (!SAY) return;
-    var ok = !!data.primary;
+    var target = tellTarget(data), ok = !!target;
     SAY.who.textContent = ok
-      ? 'orchestrator：' + (data.label || data.primary) + (data.state ? ' · ' + data.state : '')
+      ? 'orchestrator：' + (data.label || target) + (data.state ? ' · ' + data.state : '')
       : 'orchestrator：' + (data.why || data.error || '登記檔裡沒有可以說話的');
     SAY.ta.disabled = !ok;
     SAY.send.disabled = !ok;
@@ -84,7 +99,8 @@
 
   /* presence（panel_orch.presence）→ 頂列那一格的記號與字。agents 的 state 只在活著時細分。 */
   var PRESENCE_TEXT = {idle: ['○', '這一輪做完了'], unknown: ['?', '讀不到狀態']};
-  var STATE_TEXT = {working: '工作中', running: '工作中', blocked: '在等你回覆'};
+  var STATE_TEXT = {working: '工作中', running: '工作中', blocked: '在等你回覆',
+    busy: '工作中（桌面 app）', idle: '閒置（桌面 app；信在它下一輪結束時遞送）'};
 
   function whoParts(data) {
     if (!data.current) return ['–', data.why || data.error || '登記檔裡沒有 orchestrator'];
@@ -97,6 +113,11 @@
      不可點的情況 title 要講原因，不能再寫做不到的事。 */
   function whoAction(data) {
     if (!data || !data.current) return {act: '', why: '登記檔裡沒有現任 orchestrator'};
+    if (isInteractive(data)) {
+      return appLink(data) && data.presence === 'alive'
+        ? {act: 'app', why: '點一下在 Claude app 開啟它（桌面 app 的 session，面板不開終端）'}
+        : {act: '', why: '桌面 app 的 session：面板不開終端；到 Claude app 裡找它'};
+    }
     if (data.attachable !== true) return {act: '', why: '登記檔那一行不是 8 碼 id，面板不准 attach 它'};
     if (data.presence !== 'alive' && data.presence !== 'idle') {
       return {act: '', why: '讀不到它的狀態，不確定能不能 attach；到終端機 claude attach ' + data.current};
@@ -121,6 +142,7 @@
 
   function onWhoClick() {
     var how = whoAction(LAST);
+    if (how.act === 'app') { global.location.assign(appLink(LAST)); return; }
     if (!how.act || !OPTS.onWho) return;       // 不可點：原因在 title，點了什麼都不做
     var target = {id: LAST.current, label: LAST.label || LAST.current, wake: how.act === 'wake'};
     // 人明確叫醒的那一支：之後伺服器照舊回 primary=null（每做完一輪就 done），但**不因此把那一格淘汰掉**
@@ -141,13 +163,14 @@
   async function tell(ta, send, out) {
     var text = ta.value.trim();
     if (!text) { out.textContent = '訊息是空的'; return; }
-    if (!LAST || !LAST.primary) { out.textContent = '現在沒有可以說話的 orchestrator'; return; }
+    var target = tellTarget(LAST);
+    if (!target) { out.textContent = '現在沒有可以說話的 orchestrator'; return; }
     send.disabled = true;
     out.textContent = '送出中…';
     try {
       var r = await fetch('/api/orch/tell', {method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-Panel-Token': TOKEN},
-        body: JSON.stringify({id: LAST.primary, text: text})});
+        body: JSON.stringify({id: target, text: text})});
       var j = await r.json();
       out.textContent = (j.ok ? '✅ ' : '⚠️ ') + (j.message || j.error || ('HTTP ' + r.status));
       if (j.ok) { ta.value = ''; refresh(); }     // 下一輪就顯示「📨 等牠讀」

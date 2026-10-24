@@ -41,6 +41,8 @@ import time
 import panel_resources
 
 JOBS_DIR = os.path.expanduser(os.environ.get("PANEL_JOBS_DIR") or "~/.claude/jobs")
+# 桌面 app 的 orchestrator（orch_instance.py adopt）沒有 jobs 目錄，信箱是 chill-inbox/<id>/ 本身。
+CHILL_INBOX_DIR = os.path.expanduser(os.environ.get("CHILL_INBOX_DIR") or "~/.claude/chill-inbox")
 PROJECTS_DIR = os.path.expanduser(os.environ.get("PANEL_PROJECTS_DIR") or "~/.claude/projects")
 STUCK_IDLE_S = float(os.environ.get("PANEL_STUCK_IDLE_S") or 600)
 TTL_S = float(os.environ.get("PANEL_INBOX_TTL_S") or 2.5)
@@ -71,11 +73,29 @@ def _top_level(box):
     return out
 
 
+def interactive_box(sid, jobs_dir=None):
+    """桌面 app 的 orchestrator 的信箱：沒有 `jobs/<id>/`、但有 `chill-inbox/<id>/`（只有 adopt 會建）→ 那個目錄；否則 None。
+    與 dispatch/instances.py `inbox_dir()`、orchestrator/delivery.py、deliver-inbox.sh 同一條規則。"""
+    sid = str(sid or "")
+    if not sid or os.sep in sid or sid.startswith(".") or os.path.isdir(os.path.join(jobs_dir or JOBS_DIR, sid)):
+        return None
+    box = os.path.join(CHILL_INBOX_DIR, sid)
+    return box if os.path.isdir(box) else None
+
+
+def box_for(sid, jobs_dir=None):
+    """(信箱路徑, 它的上層存不存在才算「已知」的目錄)。bg job：jobs/<id>/inbox；桌面 orchestrator：chill-inbox/<id>/。"""
+    chill = interactive_box(sid, jobs_dir)
+    if chill:
+        return chill, chill
+    job_dir = os.path.join(jobs_dir or JOBS_DIR, sid)
+    return os.path.join(job_dir, "inbox"), job_dir
+
+
 def pending(sid, now=None, jobs_dir=None):
     """單一 session 的 inbox 計數。見檔頭。"""
     now = time.time() if now is None else now
-    job_dir = os.path.join(jobs_dir or JOBS_DIR, sid)
-    box = os.path.join(job_dir, "inbox")
+    box, job_dir = box_for(sid, jobs_dir)
     try:
         entries = _top_level(box)
     except FileNotFoundError:

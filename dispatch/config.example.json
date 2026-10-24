@@ -60,6 +60,12 @@
     "bus_backups": "~/lab/backups",
     "archive_dirs": ["~/lab"]
   },
+  "models": {
+    "_comment": "= config.DEFAULTS。按角色的 model；空字串＝沿用使用者層設定。實例可以在 orch-instances.json 的 models 覆寫。",
+    "orchestrator": "",
+    "worker": "",
+    "ai_functions": ""
+  },
   "append_points": { "files": [] },
   "hooks": { "watched_roots": ["~/example-repo"] },
   "regression": {}

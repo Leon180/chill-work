@@ -141,6 +141,13 @@ try:
     print(config.permission_mode())
 except ValueError as error:
     sys.exit(str(error))'
+# 按角色的 model（DESIGN-stage-dag §5.5 第 8 項）：實例的 models.worker → config models.worker；空＝不帶 --model。
+# 只用在新派發；resume 不能加旗標（會開複本），而且 bg session 本來就沿用派發時的 --model。
+WORKER_MODEL_PY='import instances, sys
+try:
+    print(instances.model("worker", instances.current()))
+except (ValueError, KeyError, instances.InstanceConfigError) as error:
+    sys.exit(f"worker model 設定無效：{error}")'
 
 # LAUNCH_CWD 有值時（--wake 分岔後的改派）：在**既有** worktree 裡起，不帶 -w（-w 會另開新 worktree）。
 # 其餘旗標與一般派發完全相同——改派的意義就是讓它跟一般派發同一套 settings／權限模式。
@@ -153,6 +160,9 @@ _launch() {   # slug name prompt_file [add_dir...]
   # 權限模式開關（config.permission_mode：預設 auto，CHILL_PERMISSION_MODE 可覆寫）。值不合法就不派。
   local mode
   mode="$(python3 -c "$PERMISSION_MODE_PY")" || { echo "權限模式設定無效，拒絕派發。" >&2; return 1; }
+  local model
+  model="$(python3 -c "$WORKER_MODEL_PY")" || { echo "worker model 設定無效，拒絕派發。" >&2; return 1; }
+  [ -n "$model" ] && args+=(--model "$model")
   local out sid
   out=$( ( cd "$where" && claude --bg --permission-mode "$mode" --remote-control "$slug" \
       --settings "$SETTINGS" ${args[@]+"${args[@]}"} \

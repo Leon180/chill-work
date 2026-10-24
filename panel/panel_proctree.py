@@ -62,9 +62,31 @@ def parse_ps(text):
     return procs, unparsed
 
 
-def _exe(args):
+def _split_exe(args):
+    """args → (執行檔路徑, 其餘 token)。
+
+    桌面 app 的 claude 在 `~/Library/Application Support/Claude/claude-code/<ver>/…/claude`：
+    路徑含空白，`split()[0]` 會變成 `…/Application`。絕對路徑開頭時往後接「含 /、
+    不以 / 或 - 開頭」的 token，**接出來以 /claude 結尾才採用**；否則維持第一個 token
+    （不然 `/usr/bin/python3 tools/run.py` 會被接成 `run.py`）。
+    已知誤判：`/usr/bin/python3 tools/claude` 會被當成 claude。
+    """
     toks = args.split()
-    return os.path.basename(toks[0]).lower() if toks else ""
+    if not toks:
+        return "", []
+    if toks[0].startswith("/"):
+        path = toks[0]
+        for i, tok in enumerate(toks[1:], start=2):
+            if tok.startswith(("/", "-")) or "/" not in tok:
+                break
+            path = f"{path} {tok}"
+            if os.path.basename(path) == "claude":
+                return path, toks[i:]
+    return toks[0], toks[1:]
+
+
+def _exe(args):
+    return os.path.basename(_split_exe(args)[0]).lower()
 
 
 def is_claude(args):
@@ -73,7 +95,7 @@ def is_claude(args):
 
 def category(args):
     """原始參數 → 固定集合裡的類別。回傳值一定在 CATEGORIES 裡。"""
-    toks = args.split()
+    rest = _split_exe(args)[1]
     exe = _exe(args)
     if not exe:
         return "other"
@@ -86,7 +108,7 @@ def category(args):
             return "MCP"
         return "python" if exe.startswith("python") else "node"
     if exe == "go":
-        return "go test" if len(toks) > 1 and toks[1] == "test" else "go"
+        return "go test" if rest and rest[0] == "test" else "go"
     if exe.endswith(".test"):
         return "go test"          # go test 編出來的測試二進位
     if exe == "git":
@@ -98,10 +120,10 @@ def category(args):
 
 def resume_uuid(args):
     """`claude … --resume <uuid>` → uuid；`claude attach …` 與非完整 uuid 一律 None。"""
-    toks = args.split()
-    if not toks or os.path.basename(toks[0]) != "claude":
+    path, toks = _split_exe(args)
+    if not path or os.path.basename(path) != "claude":
         return None
-    if len(toks) > 1 and toks[1] == "attach":
+    if toks and toks[0] == "attach":
         return None
     for i, tok in enumerate(toks):
         value = None

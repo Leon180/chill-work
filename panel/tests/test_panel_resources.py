@@ -49,6 +49,8 @@ UUID_B = "63e811c3-ee61-4a9c-a07a-c6d26c09c15d"
 UUID_C = "8e45a158-d56b-435d-8dbd-393e2599f202"
 SOCKET = "/private/tmp/claude-sock/secret-socket-path.sock"
 CWD = "/Users/someone/very/private/cwd-path"
+DESKTOP_CLAUDE = ("/Users/someone/Library/Application Support/Claude/claude-code/2.1.308/"
+                  "a93ded4b1b47/claude.app/Contents/MacOS/claude")
 
 
 def ps_line(pid, ppid, start, cpu, rss, args, etime="01:02"):
@@ -212,6 +214,28 @@ class Attribution(unittest.TestCase):
         self.assertEqual(sum(1 for v in out.values() if v["available"]), 1)
         self.assertEqual(out["ce049508"]["reason"] if not out["ce049508"]["available"]
                          else out["63e811c3"]["reason"], pt.REASON_CLAIMED)
+
+    def test_9_desktop_app_claude_path_with_spaces(self):
+        """桌面 app 的 claude 路徑含空白（Application Support）；split()[0] 會變成 …/Application。"""
+        cmd = f"{DESKTOP_CLAUDE} --output-format stream-json --verbose"
+        self.assertTrue(pt.is_claude(cmd))
+        self.assertEqual(pt.category(cmd), "claude")
+        self.assertEqual(pt.resume_uuid(f"{DESKTOP_CLAUDE} --resume {UUID_A}"), UUID_A)
+        procs, _ = pt.parse_ps(table(
+            ps_line(100, 50, START_A, 2.0, 100, cmd),
+            ps_line(101, 100, START_A, 3.0, 200, "zsh -c make")))
+        out = pt.attribute(procs, [sess("ce049508", UUID_A, [rec(100, START_A)])])["ce049508"]
+        self.assertEqual((out["available"], out["confidence"], out["process_count"]),
+                         (True, "registry-root", 2))
+
+    def test_9b_space_join_only_accepts_a_claude_basename(self):
+        # 包裝行程：旗標之後才出現 claude，不算
+        self.assertFalse(pt.is_claude(
+            f"/Applications/Claude.app/Contents/Helpers/disclaimer --pgroup -- {DESKTOP_CLAUDE} -x"))
+        # 直譯器＋相對路徑腳本：不能被接成腳本名
+        self.assertEqual(pt.category("/usr/bin/python3 tools/run.py"), "python")
+        self.assertFalse(pt.is_claude("/usr/bin/python3 tools/claude.py"))
+        self.assertIsNone(pt.resume_uuid(f"{DESKTOP_CLAUDE} attach ce049508 --resume {UUID_A}"))
 
     def test_category_is_a_closed_set(self):
         for args in ("claude bg-spare", "/opt/go/bin/go test ./x", "pkg.test -test.run X",

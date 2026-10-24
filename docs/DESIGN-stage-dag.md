@@ -30,13 +30,18 @@
 **orchestrator 是註冊進來的，不是寫死的**（Leon 10/24）：
 - 每個 orchestrator 是一筆登記紀錄：id、`kind`、名稱、綁定的面板、inbox、liveness、能不能 wake／respawn。
 - `kind` 目前有 `bg`（背景 job，可以 respawn）和 `interactive`（桌面 app 的 session，沒有 job 目錄、不能 respawn）。之後要加別種，也是多一個 kind。
-- 只有一個入口 register／unregister。既有的 orch-work／personal／app 回填成 `kind=bg`，行為不變。
-- 一個 orchestrator 對一個面板。
+- 只有一個入口 register／unregister。沒有紀錄就當成 `kind=bg`，所以既有的 orch-work／personal／app 不用遷移；`orchestrators.py backfill` 會把它們寫成明確的 bg 紀錄，行為不變。
+- 一個 orchestrator 對一個面板。綁定方式沒變：實例登記檔的最後一行就是目前的 orchestrator，面板綁的就是它。登記紀錄另外存在 `~/.claude/orch-registrations.json`。
+- `kind=interactive`：
+  - 一律不 respawn（watchdog 會先問 `can-respawn`）。
+  - 面板沒有終端，改成一個開啟 app 的連結。
+  - 信件放在 `~/.claude/chill-inbox/<id>/`，在下一輪結束時投遞。
+  - v1 沒有閒置時喚醒。
 - 實作由 desktop-orchestrator 那條線負責：`dispatch/orchestrators.py`、`~/.claude/orch-registrations.json`（PR #23 引擎、#24 面板）。
 - 對本設計的影響：
   - 框架只認登記紀錄，不認 session 的種類。投遞決策單、打斷、liveness 都經過登記紀錄去查該怎麼做（§5.1 第 5 項的 interrupt 投遞也走這條路）。
   - `stage_runs` 的 `plan`／`task` 記的是派工的 orchestrator 的登記 id（§4.5），不是 session id。
-  - `kind=interactive` 的 orchestrator 不能被 respawn，所以 decision inbox 回覆時只能投遞、不能喚醒。
+  - `kind=interactive` 的 orchestrator 不能被 respawn，v1 也沒有閒置喚醒，所以 decision inbox 的回覆只能投遞，等它下一輪結束時才會讀到，不能喚醒它。
 
 **decision inbox 為什麼要獨立出來**：
 - 邏輯上它是 orchestrator 的一部分，兩者讀寫同一份任務狀態（event bus），做的都是「這個任務接下來怎麼走」。

@@ -23,6 +23,7 @@ branch_rules.py 是唯一被 v2 改寫掉這個依賴的模組——因為那裡
 """
 import json
 import os
+import re
 
 COMPONENT = "orchestrator"
 
@@ -110,6 +111,19 @@ def setting(path):
     """有登記預設值的設定：config 有寫用 config，沒寫用 DEFAULTS。沒登記的 key 直接 KeyError（用 get）。"""
     return get(path, DEFAULTS[path])
 
+
+
+def state_path(name):
+    """~/.claude 底下的狀態檔路徑：`<prefix>-<name>`。規則與 dispatch/config.py 的同名函式一字不差。
+
+    借用的 v1 模組（record／board／pool／questions／reconcile）在 v2 底下 `import config`
+    拿到的是這一份；少了它 `orch.sh --doctor` 就紅（test_doctor.py）。兩邊讀同一個
+    `CHILL_STATE_PREFIX` → `state.prefix` → "chill"，所以指到同一批狀態檔。
+    """
+    prefix = os.environ.get("CHILL_STATE_PREFIX") or get("state.prefix", "chill")
+    if not isinstance(prefix, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+", prefix):
+        raise RuntimeError(f"state.prefix 不合法（只收英數與 ._-）：{prefix!r}")
+    return os.path.join(os.path.expanduser("~"), ".claude", f"{prefix}-{name}")
 
 # worker 的 --permission-mode（DESIGN-stage-dag §5.1 第 6 項：做成開關、預設 auto，Leon 2026-10-24）。
 # dispatch 與 orchestrator 兩份 config 同一個 key、同一組環境變數。auto 下 worker-settings 的 deny 規則照樣生效。

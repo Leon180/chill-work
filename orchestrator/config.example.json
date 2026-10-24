@@ -3,6 +3,10 @@
   "_version": 2,
   "default_project": "example-repo",
   "v1": { "lib_dir": "" },
+  "state": {
+    "_comment": "Same key and rule as dispatch/config.json (state_path): borrowed v1 modules read it through this config. Keep both prefixes equal.",
+    "prefix": "chill"
+  },
   "projects": {
     "example-repo": {
       "root": "~/example-repo",

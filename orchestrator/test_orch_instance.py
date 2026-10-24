@@ -119,6 +119,44 @@ class OrchInstance(unittest.TestCase):
             self.assertEqual(orch_instance.orch_dir_for("work"), os.path.join(chill, "current-work", "orchestrator"))
 
 
+class Registration(unittest.TestCase):
+    """spawn 起好的 bg job 走 orchestrators.register；register／unregister 子指令轉呼叫 orchestrators.py。"""
+    SID = "cafef00d-1111-2222-3333-444444444444"
+
+    def setUp(self):
+        OrchInstance.setUp(self)
+        self.sessions = os.path.join(self.home, ".claude", "sessions")
+        os.makedirs(self.sessions)
+        extra = {"ORCH_SESSIONS_DIR": self.sessions, "CHILL_INBOX_DIR": os.path.join(self.home, ".claude", "chill-inbox"),
+                 "ORCH_REGISTRATIONS_FILE": os.path.join(self.home, ".claude", "orch-registrations.json")}
+        patcher = mock.patch.dict(os.environ, extra)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        for key in ("CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID"):
+            os.environ.pop(key, None)
+        orch_instance.upsert_instance({"name": "desktop", "root_cwd": self.home, "panel_port": 18799, "term_port": 18800})
+        self.orch = orch_instance._orchestrators()
+
+    def test_spawn_registers_bg(self):
+        with mock.patch.object(orch_instance, "_launch_orchestrator", return_value="0e0e0e0e"), \
+                mock.patch.object(orch_instance, "_agent_state", return_value=None), \
+                mock.patch("sys.stdout", io.StringIO()):
+            orch_instance.main(["spawn", "desktop"])
+        self.assertEqual(self.inst.current_orchestrator("desktop"), "0e0e0e0e")
+        self.assertEqual(self.orch.record("0e0e0e0e")["kind"], "bg")
+        self.assertEqual(self.inst.read_tag("0e0e0e0e"), "desktop")
+
+    def test_register_subcommand_from_desktop_session(self):
+        with open(os.path.join(self.sessions, f"{os.getpid()}.json"), "w") as handle:
+            json.dump({"pid": os.getpid(), "sessionId": self.SID, "kind": "interactive", "name": "桌面"}, handle)
+        os.environ.update({"CLAUDE_CODE_SESSION_ID": self.SID, "CLAUDE_PID": str(os.getpid())})
+        with mock.patch("sys.stdout", io.StringIO()):
+            self.assertEqual(orch_instance.main(["register", "desktop"]), 0)
+            self.assertEqual(self.orch.kind_of("cafef00d"), "interactive")
+            self.assertEqual(orch_instance.main(["unregister"]), 0)
+        self.assertEqual(self.inst.current_orchestrator("desktop"), "")
+
+
 class SymlinkedInstall(unittest.TestCase):
     """F5：方案 A 下 ~/orchestrator 是指向 repo 的 symlink。面板路徑要落在 repo 的 panel/，不是 symlink 旁邊。"""
 

@@ -69,6 +69,31 @@ class WriteInboxTest(unittest.TestCase):
                 dl.write_inbox(self.jobs, sid, "x", tag, src)
 
 
+class ChillInboxTest(unittest.TestCase):
+    """桌面 app 的 orchestrator：沒有 jobs 目錄，register 建了 chill-inbox/<id>/ → 信寫進那裡，不在 jobs 底下建目錄。"""
+    def setUp(self):
+        self.t = tempfile.mkdtemp(prefix="dl-chill-")
+        self.jobs, self.chill = os.path.join(self.t, "jobs"), os.path.join(self.t, "chill")
+        os.makedirs(os.path.join(self.chill, OTHER))
+        patcher = mock.patch.dict(os.environ, {"CHILL_INBOX_DIR": self.chill})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_writes_into_chill_inbox(self):
+        name = dl.write_inbox(self.jobs, OTHER, "完成", "report", "worker", now=0)
+        self.assertTrue(os.path.isfile(os.path.join(self.chill, OTHER, name)))
+        self.assertFalse(os.path.exists(os.path.join(self.jobs, OTHER)))
+
+    def test_jobs_dir_wins_over_chill_inbox(self):
+        os.makedirs(os.path.join(self.jobs, OTHER))
+        self.assertEqual(dl.inbox_dir(self.jobs, OTHER), os.path.join(self.jobs, OTHER, "inbox"))
+
+    def test_neither_is_not_found(self):
+        self.assertIsNone(dl.inbox_dir(self.jobs, WORKER))
+        with self.assertRaises(FileNotFoundError):
+            dl.write_inbox(self.jobs, WORKER, "x", "t", "mail")
+
+
 class PutDeliverTest(unittest.TestCase):
     def setUp(self):
         self.t = tempfile.mkdtemp(prefix="dl-put-")

@@ -396,7 +396,7 @@ for s in ready:
 | 不可逆的 git 操作 | merge 到受保護分支、force push、刪遠端分支、`hotfix/**` |
 | 刪資料 | `rm -r`、`DROP`、刪 bucket |
 | 對外發訊息（要停的） | 別人看得到、會打擾別人或收不回來的：寫 Slack、在別人的 PR 或 issue 留言、寄信、提 review 請求。**可以自動的**另外列出來，不停：自己 PR 的標題和描述、commit message、在自己 PR 裡回覆 review（Leon 10/24 決定要分兩類；兩類各包含哪些，清單是 🟡 提案） |
-| 改權限或設定 | `~/.claude/settings*`、hooks、launchd、`orch-instances.json` |
+| 改權限或設定 | `~/.claude/settings*`、hooks、launchd、`orch-instances.json`（`converge.py apply` 的收斂動作例外，照 §5.2 的信心規則） |
 | 超出預算 | attempt 或任務的 `usd`、`wall_min` 用完 |
 
 危險判定分兩層：規劃時標 `risk`，執行時用 hook 和 NEXT_ACTION 再攔一次，兩層取較嚴的。worker 那一層直接用 Claude Code 本身的 hooks：`PreToolUse` 攔下動作後，結束這一輪、開決策單（要用目前版本實測）。
@@ -472,7 +472,20 @@ for s in ready:
 
 **`release/converge.py apply [--instance X] [--dry-run]`**（Leon 10/24 決定：不叫 `reconcile`，因為 `dispatch/reconcile.py` 已經是看板；接在既有的 `converge.py check` 旁邊）：
 - 讀 repo 定義的期望狀態：plist、settings 的 hooks 與 chill-guards plugin、私有設定的必填 key、release 指向哪個版本。deny 規則還不檢查（見上表）。
-- **跟 §4.4 危險清單的關係**：`apply` 是人在終端機下的收斂指令，不是 worker 或 orchestrator 的動作，所以不受 §4.4「在動作之前停」的管制；但它會改 launchd、`~/.claude/settings.json`、`known_marketplaces.json`，所以**在 live 上跑之前要 Leon 同意**，而且 settings 的 hooks 清單、plugin 的安裝／啟用只列成 manual，不自動改。agent 不能自己跑 `apply`（不帶 `--dry-run`）。
+- **自動跑，信心不到 50% 才問人**（Leon 10/24：「Auto, only ask human if confidence not reach to 50%」，§5.5 第 11 項）：
+  - agent 與人都可以直接跑 `apply`，不用每次核可。動手前一律先備份（不變）。
+  - 每個動作帶信心值，低於 0.5 的不做，改成「要人決定」列出來（寫明原本要做什麼）。
+  - 10/24 的值 🟡（之後用實際失敗率校準）：
+
+    | 動作 | 信心 | 依據 |
+    |---|---|---|
+    | 換連結（release、hooks、`skills/dispatch`，目標存在才做） | 0.9 | 原子替換、有備份、可重跑 |
+    | 沒載入就 bootstrap | 0.9 | 不改檔 |
+    | 重寫 plist 並重新載入 | 0.85 | 會重啟服務 |
+    | marketplace 改指 `current/mods`、plugin update | 0.8 | 10/24 在拋棄式 HOME 用真的 `claude` CLI 驗過；CLI 行為可能隨版本變 |
+    | plugin install／enable | 0.7 | 同上 |
+    | 私有值、settings 的 hooks 清單、實體目錄、只有一邊登記的 marketplace、壞掉的 JSON | 0 | 程式不知道正確值，或可能弄丟東西 |
+  - 跟 §4.4 的關係：§4.4 管的是 worker／orchestrator 在任務裡的動作；`apply` 是收斂指令，改 launchd、settings 也照上面的信心規則走，不另外停。
 - `--dry-run` 列出要做的動作；不帶 `--dry-run` 時只做差異裡的動作，而且每個動作都可以重跑，重跑結果一樣。
 - 動手前先備份到 `~/.chill-work/backups/<ts>/`。
 - 私有值只檢查有沒有，缺的列出要從 live 哪裡抄（REPORT-cutover-prereqs §3）。
@@ -524,6 +537,7 @@ for s in ready:
 
 9. **TM 和 phase1 裡另外 13 份未追蹤的文件，一起收進 `docs/`**：包括設計、提案、報告、狀態，以及 worktree-sweep 的 dry-run 和核准紀錄。原檔還留在 phase1 worktree，之後清理那個 worktree 時，這些文件不會跟著消失。
 10. **收斂指令叫 `converge.py apply`**，不叫 `chill-work reconcile`（§5.2）。
+11. **`converge.py apply` 自動跑，只有信心不到 50% 才問人**（§5.2）。
 
 **待決：** 目前沒有。
 

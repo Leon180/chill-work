@@ -103,14 +103,14 @@ class DesktopCallerTest(Base):
         self.assertEqual(instances.caller_id({"CLAUDE_CODE_SESSION_ID": "not-hex"}), "")
         self.assertEqual(instances.caller_id({}), "")
 
-    def test_adopted_desktop_session_owns_its_workers(self):
+    def test_registered_desktop_session_owns_its_workers(self):
         with open(os.path.join(self.t, "reg-p"), "a") as handle:
             handle.write("0d0d0d0d  # desktop orchestrator\n")
         owner = instances.owner_for_caller({"CLAUDE_CODE_SESSION_ID": self.DESK})
         self.assertEqual(owner, {"instance": "personal", "orchestrator": "0d0d0d0d", "parent": "0d0d0d0d"})
         self.assertEqual(instances.current({"CLAUDE_CODE_SESSION_ID": self.DESK, "PWD": "/"}), "personal")
 
-    def test_unadopted_desktop_session_still_goes_to_work(self):
+    def test_unregistered_desktop_session_still_goes_to_work(self):
         owner = instances.owner_for_caller({"CLAUDE_CODE_SESSION_ID": self.DESK})
         self.assertEqual(owner, {"instance": "work", "orchestrator": W_ORCH, "parent": "0d0d0d0d"})
 
@@ -119,16 +119,6 @@ class DesktopCallerTest(Base):
                 mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": self.DESK}):
             inbox.record_intent("eeee0001", {"slug": "s", "name": "n"})
         self.assertEqual(json.load(open(self.intent_path))["eeee0001"]["dispatched_by_session"], "0d0d0d0d")
-
-    def test_inbox_dir_jobs_first_then_chill_inbox(self):
-        chill = os.path.join(self.t, "chill")
-        with mock.patch.dict(os.environ, {"CHILL_INBOX_DIR": chill}):
-            self.assertIsNone(instances.inbox_dir("0d0d0d0d"))
-            os.makedirs(os.path.join(chill, "0d0d0d0d"))
-            self.assertEqual(instances.inbox_dir("0d0d0d0d"), os.path.join(chill, "0d0d0d0d"))
-            os.makedirs(os.path.join(self.t, "jobs", "0d0d0d0d"))
-            self.assertEqual(instances.inbox_dir("0d0d0d0d"), os.path.join(self.t, "jobs", "0d0d0d0d", "inbox"))
-            self.assertIsNone(instances.inbox_dir("../etc"))
 
 
 class OrderTest(Base):

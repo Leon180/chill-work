@@ -70,13 +70,13 @@ def tag_for(tag, delivery):
 
 
 def chill_inbox_root():
-    """互動 session（桌面 app）的信箱根目錄；與 dispatch/instances.py chill_inbox_root() 同一個定義。"""
+    """互動 session（桌面 app）的信箱根目錄；與 dispatch/orchestrators.py chill_inbox_root() 同一個定義。"""
     return os.path.expanduser(os.environ.get("CHILL_INBOX_DIR") or "~/.claude/chill-inbox")
 
 
 def inbox_dir(jobs_dir, sid):
-    """收件匣位置（與 dispatch/instances.py inbox_dir() 同一條規則）：有 `jobs/<id>/` → `jobs/<id>/inbox`；
-    否則有 `chill-inbox/<id>/`（`orch_instance.py adopt` 建的，桌面 app 的 orchestrator）→ 它本身；都沒有回 None。"""
+    """收件匣位置（與 dispatch/orchestrators.py inbox_dir() 等價）：有 `jobs/<id>/` → `jobs/<id>/inbox`；
+    否則有 `chill-inbox/<id>/`（orchestrators.py register 替 kind=interactive 建的）→ 它本身；都沒有回 None。"""
     if not SID_RE.match(sid or ""):
         return None
     job = os.path.join(jobs_dir, sid)

@@ -96,8 +96,15 @@ if [ -z "$ORCH_ID" ]; then
   log "$ORCH_REGISTRY 讀不到任何 orchestrator id，不動作"; exit 1
 fi
 
-# 桌面 app 的互動 session（orch_instance.py adopt 登記、信箱在 chill-inbox/<id>/、沒有 jobs 目錄）不是 bg job，
-# respawn 會從它的 transcript 另起一支 bg 複本——絕對不叫。desktop 實例本來就沒有 watchdog，這是防呆。
+# 只有 kind 能 respawn 的 orchestrator 才叫回（dispatch/orchestrators.py 的註冊紀錄；沒有紀錄＝bg＝可以）。
+# 桌面 app 的 session（kind=interactive）respawn 會從它的 transcript 另起一支 bg 複本——絕對不叫。
+# exit 2（註冊檔讀不到）不擋：bg 照舊叫回；interactive 由下面那道 chill-inbox 檢查兜住。
+ORCH_REGISTRATIONS_PY="${ORCH_REGISTRATIONS_PY:-$(dirname "${BASH_SOURCE[0]}")/../dispatch/orchestrators.py}"
+if [ -f "$ORCH_REGISTRATIONS_PY" ]; then
+  python3 "$ORCH_REGISTRATIONS_PY" can-respawn "$ORCH_ID" >/dev/null 2>&1
+  if [ $? = 1 ]; then log_skip_once "$ORCH_ID 的 kind 不能 respawn（例如桌面 app 的 session），不叫回"; exit 0; fi
+fi
+# fail-safe：沒有 jobs 目錄、有 chill-inbox（register 替 interactive 建的）＝互動 session，不靠 python 也不叫回。
 if [ ! -d "${ORCH_JOBS_DIR:-$HOME/.claude/jobs}/$ORCH_ID" ] \
    && [ -d "${CHILL_INBOX_DIR:-$HOME/.claude/chill-inbox}/$ORCH_ID" ]; then
   log_skip_once "$ORCH_ID 是桌面 app 的互動 session（chill-inbox），不叫回"; exit 0

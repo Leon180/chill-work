@@ -357,7 +357,7 @@ sys.exit(0 if sys.argv[1][:8] in inbox._live_session_ids() else 1)" "$_id" 2>/de
       exit 3
     fi
     _box="$HOME/.claude/jobs/$_id/inbox"
-    # 桌面 app 的 orchestrator（orch_instance.py adopt 過）沒有 jobs 目錄，信箱是 chill-inbox/<id>/（instances.inbox_dir 同一條規則）
+    # 桌面 app 的 orchestrator（orchestrators.py register 的 kind=interactive）沒有 jobs 目錄，信箱是 chill-inbox/<id>/（orchestrators.inbox_dir）
     _chill="${CHILL_INBOX_DIR:-$HOME/.claude/chill-inbox}/${_id:0:8}"
     if [ ! -d "$HOME/.claude/jobs/$_id" ] && [ -d "$_chill" ]; then _box="$_chill"; fi
     mkdir -p "$_box"

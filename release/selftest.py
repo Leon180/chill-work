@@ -15,8 +15,8 @@
                       state.json（hwmon 設定的 state_dir）在一個取樣週期（interval_s＋15 秒）內有更新
   T7 引擎連結         ~/.claude/hooks/*.sh 的 symlink、settings.json 裡 skills/dispatch/hooks/ 的 hook 都解析進 releases/；
                       orch.sh --doctor 沒有「不存在」
-  T8 桌面 orchestrator  orchestrator_kind=desktop 的實例：登記檔最後一個 id 在 ~/.claude/sessions/ 有 interactive 登記。
-                      查不到只印 WARN、不算失敗（互動 session 本來就會結束，換一支再 adopt 即可）
+  T8 互動 orchestrator  現任 orchestrator 的註冊 kind 是 interactive（桌面 app）時，~/.claude/sessions/ 有它的登記。
+                      查不到只印 WARN、不算失敗（互動 session 本來就會結束，換一支再 register 即可）
 """
 import argparse
 import glob
@@ -297,25 +297,28 @@ def t7_engine(rel=REL, home=None, chill=None):
     return True, f"{len(links)} 個 hook symlink、{len(refs)} 個 settings hook 都在 releases/ 裡；orch.sh --doctor 正常"
 
 
-def _instances_mod():
+def _engine_mods():
     path = os.path.join(REL, "dispatch")
     if path not in sys.path:
         sys.path.insert(0, path)
     import instances
-    return instances
+    import orchestrators
+    return instances, orchestrators
 
 
-def t8_desktop(want, inst=None, sessions_dir=None):
-    """desktop 實例的現任 orchestrator 還有互動 session 在嗎？回 (True|None|"warn", 訊息)；從不回 False。"""
+def t8_interactive(want, mods=None, sessions_dir=None):
+    """不能 respawn 的現任 orchestrator（kind=interactive，桌面 app 的 session）還有 session 嗎？
+    回 (True|None|"warn", 訊息)；從不回 False——互動 session 本來就會結束，換一支再 register 即可。"""
     try:
-        inst = inst or _instances_mod()
-        specs = inst.load()
+        inst, orch = mods or _engine_mods()
+        specs, regs = inst.load(), orch.load()
     except (ImportError, ValueError, OSError) as exc:
-        return "warn", f"讀不到實例設定：{exc}"
-    desk = [s for s in specs if s["name"] in want and s.get("orchestrator_kind") == "desktop"]
-    if not desk:
-        return None, "沒有 desktop 實例"
-    sdir = sessions_dir or os.path.expanduser(os.environ.get("ORCH_SESSIONS_DIR") or "~/.claude/sessions")
+        return "warn", f"讀不到實例設定或註冊檔：{exc}"
+    rows = [(s["name"], inst.current_orchestrator(s["name"], specs)) for s in specs if s["name"] in want]
+    rows = [(name, cur) for name, cur in rows if cur and orch.kind_of(cur, regs) == "interactive"]
+    if not rows:
+        return None, "沒有 interactive 的現任 orchestrator"
+    sdir = sessions_dir or orch.sessions_dir()
     live = set()
     for path in glob.glob(os.path.join(sdir, "*.json")):
         try:
@@ -325,10 +328,10 @@ def t8_desktop(want, inst=None, sessions_dir=None):
             continue
         if isinstance(rec, dict) and rec.get("kind") == "interactive":
             live.add(str(rec.get("sessionId") or "")[:8])
-    rows = [(s["name"], inst.current_orchestrator(s["name"], specs)) for s in desk]
-    missing = [f"{name}（{cur or '還沒 adopt'}）" for name, cur in rows if not cur or cur not in live]
+    missing = [f"{name}（{cur}）" for name, cur in rows if cur not in live]
     if missing:
-        return "warn", "找不到互動 session：" + "、".join(missing) + "；在新的桌面 session 裡跑 orch_instance.py adopt <實例>"
+        return "warn", ("找不到互動 session：" + "、".join(missing)
+                        + "；在新的桌面 session 裡跑 orchestrators.py register <實例>")
     return True, "、".join(f"{name}={cur}" for name, cur in rows) + " 的互動 session 在"
 
 
@@ -362,7 +365,7 @@ def main(argv=None):
     current = current_root(args.release)
     checks = [("T1", lambda: t1_imports(current=current)), ("T2", t2_hooks), ("T3", lambda: t3_settings(current=current)),
               ("T4", t4_mail), ("T5", lambda: t5_panel(ports, sha)), ("T6", lambda: t6_hwmon(labels)), ("T7", t7_engine),
-              ("T8", lambda: t8_desktop(want))]
+              ("T8", lambda: t8_interactive(want))]
     failed = []
     for tag, fn in checks:
         if tag in skip:

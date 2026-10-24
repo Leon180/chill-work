@@ -143,7 +143,7 @@ def summary(sample):
 
 
 def _box(jobs_dir, jid):
-    """收件匣：桌面 app 的 orchestrator（沒有 jobs 目錄、`orch_instance.py adopt` 建了 chill-inbox/<id>/）→ 那裡；
+    """收件匣：桌面 app 的 orchestrator（kind=interactive：沒有 jobs 目錄、register 建了 chill-inbox/<id>/）→ 那裡；
     其他照舊 `<jobs>/<id>/inbox`（與 delivery.inbox_dir 同一條規則，但 bg job 的目錄不在時照舊建）。"""
     chill = os.path.join(os.path.expanduser(os.environ.get("CHILL_INBOX_DIR") or "~/.claude/chill-inbox"), jid)
     if not os.path.isdir(os.path.join(jobs_dir, jid)) and os.path.isdir(chill):

@@ -19,7 +19,7 @@ INPUT=$(cat)
 SID="${BASH_REMATCH[1]}"
 
 BOX=""
-# 桌面 app 的互動 session 沒有 jobs 目錄：被 `orch_instance.py adopt` 登記成 orchestrator 時，
+# 桌面 app 的互動 session 沒有 jobs 目錄：以 kind=interactive 註冊成 orchestrator 時（orchestrators.py register），
 # 信箱是 chill-inbox/<前 8 碼>/ 本身（orchestrator/delivery.py inbox_dir 同一條規則）。
 for cand in "$HOME/.claude/jobs/$SID/inbox" "$HOME/.claude/jobs/${SID:0:8}/inbox" \
             "${CHILL_INBOX_DIR:-$HOME/.claude/chill-inbox}/${SID:0:8}"; do

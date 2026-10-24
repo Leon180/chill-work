@@ -70,7 +70,7 @@ class WriteInboxTest(unittest.TestCase):
 
 
 class ChillInboxTest(unittest.TestCase):
-    """桌面 app 的 orchestrator：沒有 jobs 目錄，adopt 建了 chill-inbox/<id>/ → 信寫進那裡，不在 jobs 底下建目錄。"""
+    """桌面 app 的 orchestrator：沒有 jobs 目錄，register 建了 chill-inbox/<id>/ → 信寫進那裡，不在 jobs 底下建目錄。"""
     def setUp(self):
         self.t = tempfile.mkdtemp(prefix="dl-chill-")
         self.jobs, self.chill = os.path.join(self.t, "jobs"), os.path.join(self.t, "chill")

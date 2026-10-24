@@ -118,5 +118,7 @@ def all_orchestrator_ids():
 
 
 def describe():
+    """/api/state 的 instance。permission：auto 權限模式的提醒（見 panel_automode.py）。"""
+    import panel_automode
     current = name()
-    return {"name": current, "filtering": current is not None}
+    return {"name": current, "filtering": current is not None, "permission": panel_automode.status()}

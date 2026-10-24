@@ -432,26 +432,27 @@ for s in ready:
    - 開關放在每個實例的設定裡，取代現在 live 用的環境變數。
    - 1 到 3 項還沒補好時，panel 要顯示一條提醒：「auto 模式開著，`gh api` 還能繞過禁止 merge」，讓這個風險一直看得到。
 
-### 5.2 live 腳本收進系統：`chill-work reconcile`
+### 5.2 live 腳本收進系統：`converge.py apply`
 
 | 歸屬 | 項目 | 做法 |
 |---|---|---|
 | 已經在引擎裡 | K-2、K-2b、wake、next_action、hwgate、token-audit、askguard/ctxguard、phase1a、instance-isolation、orch-mail | 對過一次後，刪掉 `.bak-*`、`.orig`、`*.patch` |
-| 要補進 repo | eval 路徑（寫死 `~/lab`）、broken_promises 偵測、auto 權限模式開關（§5.1）、attribution、interrupt 投遞、eval 程式（live 已分岔）、**通用的機密檔 guard**（從 content-farm 的 `.env` guard 一般化，各專案在設定列出要保護的檔案）、**按角色設定 model**（`models.orchestrator/worker/ai_functions`） | 一般 PR |
+| 要補進 repo | eval 路徑（寫死 `~/lab`：`dispatch.sh:165`、`orch.sh:136,193`、`auto_verify.py:113`、`inbox.py:670`、`bus-maintenance.sh:4`、`worktree_sweep.py:15`）、auto 權限模式開關（§5.1）、interrupt 投遞、**通用的機密檔 guard**（從 content-farm 的 `.env` guard 一般化，各專案在設定列出要保護的檔案）、**按角色設定 model**（`models.orchestrator/worker/ai_functions`） | 一般 PR |
 | 設定預設值 | `load_ratio_ceiling 1.2`、`steer.cooldown 60`、`constrain/stop false`、`approval_envs [stg,prod]`：程式的預設值已經跟 live 一樣，**但 example 不一樣** | 把 example 改成跟程式一致，並註明來源實驗 |
 | 每個實例的私有設定 | 4 條公司 allow、DDD 規則、`model: sonnet`、projects 登記表、dispatch 的公司值、`orch-instances.json` | 放在 `~/.chill-work/` |
-| 安裝／收斂步驟 | 多實例、hwmon、watchdog、chill-guards、bus-maintenance、PostToolUse、user allow 清理、面板 plist | 收進 `reconcile` |
+| 安裝／收斂步驟 | 多實例、hwmon、watchdog、chill-guards、bus-maintenance、PostToolUse、user allow 清理、面板 plist | 收進 `converge.py apply` |
 | `tools/` | shell 變數 lint、radar、PR/CI 監看、`wait_any.sh`、merge/rerun 包裝、worktree-sweep | 搬進 repo，路徑改由設定提供 |
-| 已處理 | god-shadow：10/24 已卸下 launchd，結論收進 §4.4。content-farm 的 `.env` guard：改成通用機密檔 guard（見上一列）。**注意**：現在這支 guard 會誤擋——10/24 它擋下了一個只是在設計文件裡搜尋「`.env` guard」字樣的 grep，一般化時要一起修 | — |
+| 已處理 | broken_promises 偵測（`dispatch/inbox.py:636-694`）、eval 程式（repo 版比 live 新）、實例 attribution（`instances.attribute()`）都已經在 repo 🟢 10/24；剩下 `~/lab` 路徑（上面）和 live 約 147 個 job 要跑 `instance_backfill.py --apply`。god-shadow：10/24 已卸下 launchd，結論收進 §4.4。content-farm 的 `.env` guard：改成通用機密檔 guard（見上一列）。**注意**：現在這支 guard 會誤擋——10/24 它擋下了一個只是在設計文件裡搜尋「`.env` guard」字樣的 grep，一般化時要一起修 | — |
 | 刪除 | 一次性腳本、沒採用的實驗 | 在 NOTEBOOK 留一行紀錄 |
 
-**`chill-work reconcile [--instance X] [--dry-run|--apply]`**：
+**`release/converge.py apply [--instance X] [--dry-run]`**（Leon 10/24 決定：不叫 `reconcile`，因為 `dispatch/reconcile.py` 已經是看板；接在既有的 `converge.py check` 旁邊）：
 - 讀 repo 定義的期望狀態：plist、settings 的 hooks／plugin／deny、私有設定的必填 key、release 指向哪個版本。
-- `--dry-run` 列出差異；`--apply` 只做差異裡的動作，而且每個動作都可以重跑，重跑結果一樣。
+- `--dry-run` 列出要做的動作；不帶 `--dry-run` 時只做差異裡的動作，而且每個動作都可以重跑，重跑結果一樣。
 - 動手前先備份到 `~/.chill-work/backups/<ts>/`。
 - 私有值只檢查有沒有，缺的列出要從 live 哪裡抄（REPORT-cutover-prereqs §3）。
-- **升版的方式**：把 release 指向新版本，再跑一次 `--apply`。
-- 要先修：`R/dispatch/dispatch.sh:21-22` 會 `cd` 到 live；`chill-guards` 從 WIP 工作目錄載入。
+- **升版的方式**：把 release 指向新版本，再跑一次 `apply`。
+- 要先修：`chill-guards` 從主 checkout 的 WIP 工作目錄載入（cache 是 0.2.0、repo 是 0.2.1）；改成指向 `~/.chill-work/current/mods` 的邏輯路徑（不能用 `pwd -P`，prune 會刪掉 realpath）。
+- 已修：`dispatch.sh` 的 `cd`，0.6.1 已改成 `cd` 到腳本自己所在的目錄（`dispatch.sh:25-26`）🟢。
 
 ### 5.3 實作路線：直接接上，或先重構
 
@@ -472,7 +473,7 @@ for s in ready:
 
 | 期 | 內容 | 結束條件 |
 |---|---|---|
-| **P0 收斂** | `reconcile`；補齊私有設定；example 改成跟程式一致；三個實例升到同一個 release | `reconcile --dry-run` 對三個實例都沒有差異；所有面板跑同一個 commit；不再出現範例值 |
+| **P0 收斂** | `converge.py apply`；補齊私有設定；example 改成跟程式一致；三個實例升到同一個 release | `converge.py apply --dry-run` 對三個實例都沒有要做的動作；所有面板跑同一個 commit；不再出現範例值 |
 | **P0.5 API 效能** | 版本同步之後再做。實測四個面板的 `/api/state`，第一次呼叫都要 23 到 26 秒，第二次走快取不到 0.003 秒。先評估 PR #10 | 冷啟動有前後對照的數字 |
 | **P1 id 與紀錄**（影子模式） | task 去重；attempt id 進所有紀錄；每條路徑都寫結案事件；`stage_runs` 先只有一個 stage；成本寫進 bus | 跑 1 週：每個 attempt 都有 usd、outcome、fail_reason；success_rate 跟人工對帳一致 |
 | **P1.5 重構** | R1、R2 | 特性測試和既有測試全綠；派工行為跟重構前一樣 |
@@ -495,6 +496,7 @@ for s in ready:
 8. **model 由 chill-work 按角色設定**：實例設定裡分別指定 orchestrator、worker、AI 函式的 model。使用者層級的 `model: sonnet` 只當沒指定時的預設（§3.5、§5.2）。
 
 9. **TM 和 phase1 裡另外 13 份未追蹤的文件，一起收進 `docs/`**：包括設計、提案、報告、狀態，以及 worktree-sweep 的 dry-run 和核准紀錄。原檔還留在 phase1 worktree，之後清理那個 worktree 時，這些文件不會跟著消失。
+10. **收斂指令叫 `converge.py apply`**，不叫 `chill-work reconcile`（§5.2）。
 
 **待決：** 目前沒有。
 

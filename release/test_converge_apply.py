@@ -249,6 +249,22 @@ class Apply(test_converge.Machine):
         self.assertIn("第 2 輪", out)
         self.assertTrue(os.path.isfile(os.path.join(self.home, ".claude", "hooks", "block-cd.sh")))
 
+    def test_low_confidence_action_asks_a_human_instead(self):
+        """Leon 10/24：自動跑，只有信心不到 50% 才問人。"""
+        os.unlink(os.path.join(self.chill, "current-app"))
+        self.assertEqual(self.ops(), ["link"])
+        with mock.patch.dict(converge_apply.CONFIDENCE, {"link": 0.4}):
+            steps = converge_apply.plan()
+            self.assertEqual([f["op"] for _, f in steps], ["manual"])
+            self.assertIn("要人決定", converge_apply.describe(steps[0][1]))
+            self.assertEqual(self.apply()[0], 1)
+        self.assertFalse(os.path.lexists(os.path.join(self.chill, "current-app")))
+        self.assertEqual(self.apply()[0], 0)                              # 回到預設信心就自動修
+
+    def test_default_confidences_clear_the_threshold(self):
+        for op in ("link", "plist", "load"):
+            self.assertGreaterEqual(converge_apply.CONFIDENCE[op], converge_apply.THRESHOLD, op)
+
     def test_cli_routes_apply(self):
         with mock.patch("sys.stdout", io.StringIO()):
             self.assertEqual(converge.main(["apply", "--dry-run"]), 0)

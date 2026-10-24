@@ -109,9 +109,9 @@ def _plugin_row(row, settings, installed):
     if not enabled:
         problems.append("沒有啟用")
     if entry is None:
-        fix = {"op": "manual", "hint": f"claude plugin install {PLUGIN_ID} --scope user（改 settings 要先問 Leon）"}
+        fix = {"op": "plugin_install", "plugin": PLUGIN_ID}     # install 也會啟用（10/24 實測）
     elif not enabled:
-        fix = {"op": "manual", "hint": f"claude plugin enable {PLUGIN_ID}（改 settings 要先問 Leon）"}
+        fix = {"op": "plugin_enable", "plugin": PLUGIN_ID}
     else:
         fix = {"op": "plugin", "plugin": PLUGIN_ID}
     return row("user-settings", "chill-guards plugin", "drift" if problems else "ok", "；".join(problems) or have, fix=fix)
@@ -158,6 +158,17 @@ def fix_marketplace(fix, backup):
         source = {**(entry.get("source") or {}), "source": "directory", "path": path}
         _write_json(known_path(), {**known, MARKET: {**entry, "source": source, "installLocation": path}})
     _claude("plugin", "marketplace", "update", MARKET)
+
+
+def fix_plugin_state(fix, backup):
+    """plugin_install／plugin_enable：先重讀 marketplace，再交給 CLI（它會寫 settings.json 的 enabledPlugins）。"""
+    backup.file(settings_path())
+    backup.file(installed_path())
+    _claude("plugin", "marketplace", "update", MARKET)
+    if fix["op"] == "plugin_install":
+        _claude("plugin", "install", fix["plugin"], "--scope", "user")
+    else:
+        _claude("plugin", "enable", fix["plugin"])
 
 
 def fix_plugin(fix, backup):

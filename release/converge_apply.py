@@ -15,6 +15,9 @@
 --instance X 只做那個實例的列；全機的列（hwmon、hooks、skills/dispatch、settings）只在不帶 --instance 時做，
 帶了會列出來提醒。有些修法要等前一個修好才看得出來（例如先換 skills/dispatch 才找得到 hook 的來源），
 所以 apply 最多跑兩輪；第二輪之後還有 drift 就照實回報。
+誰能跑：Leon 10/24（DESIGN-stage-dag §5.5 第 11 項）「Auto, only ask human if confidence not reach to 50%」——
+agent 與人都可以直接跑 apply，不用每次問；每個動作帶一個信心值（CONFIDENCE，fix 可以自己覆寫），
+低於 THRESHOLD 的不做，改成 ✋ 要人決定。manual（私有值、實體目錄…）本來就是 0。
 exit：--dry-run 有任何動作（含 manual 與沒有修法的 drift）＝1；apply 之後 check 還有 drift＝1；動作失敗＝2。
 """
 import json
@@ -29,11 +32,30 @@ import converge
 import converge_plugins
 import rel_layout
 
-ORDER = {"link": 0, "marketplace": 1, "plugin": 2, "plist": 3, "load": 4, "manual": 5}
+ORDER = {"link": 0, "marketplace": 1, "plugin_install": 2, "plugin_enable": 2, "plugin": 2, "plist": 3, "load": 4,
+         "manual": 5}
 BOOTSTRAP_TRIES = 3
 BOOTOUT_WAIT_SECONDS = 10
 PASSES = 2
 NO_FIX = {"op": "manual", "hint": "check 回報 drift，但沒有自動修法：看 detail"}
+THRESHOLD = 0.5
+# 依據：修法確定、動手前有備份、可以重跑；plist 稍低（會重啟服務）。數字是 10/24 的判斷 🟡，之後用實際失敗率校準。
+# marketplace／plugin：10/24 在拋棄式 HOME 用真的 claude CLI 跑過（手改 known_marketplaces 的路徑 → marketplace update
+# → plugin update 換到新版；disable→enable；uninstall→install），都成功而且不用互動；比 link 低是因為 CLI 行為會隨版本變。
+CONFIDENCE = {"link": 0.9, "plist": 0.85, "load": 0.9, "marketplace": 0.8, "plugin": 0.8, "plugin_install": 0.7,
+              "plugin_enable": 0.7, "manual": 0.0}
+
+
+def confidence(fix):
+    return fix.get("confidence", CONFIDENCE.get(fix["op"], 0.0))
+
+
+def _gate(fix):
+    """信心不到門檻的動作不做，改成要人決定（保留原本要做的事，讓人看得到）。"""
+    if fix["op"] == "manual" or confidence(fix) >= THRESHOLD:
+        return fix
+    return {"op": "manual", "confidence": confidence(fix),
+            "hint": f"信心 {confidence(fix):.2f} 不到 {THRESHOLD}，要人決定是否：{describe(fix)}"}
 
 
 def _rows(instance):
@@ -52,7 +74,8 @@ def global_drift(instance):
 def plan(instance=None):
     """[(row, fix)]：drift 列的動作，按 link → plist → load → manual 排；同一個 label 有 plist 就不再 load。
     沒帶 fix 的 drift 列也列成 manual：dry-run 不能因為「沒有修法」就回 0。"""
-    steps = sorted(((r, r.get("fix") or NO_FIX) for r in _rows(instance)), key=lambda step: ORDER[step[1]["op"]])
+    fixes = ((r, _gate(r.get("fix") or NO_FIX)) for r in _rows(instance))
+    steps = sorted(fixes, key=lambda step: ORDER[step[1]["op"]])
     rewritten = {fix["label"] for _, fix in steps if fix["op"] == "plist"}
     seen, out = set(), []
     for row, fix in steps:
@@ -76,7 +99,11 @@ def describe(fix):
         return f"marketplace  {converge_plugins.MARKET} 改指 {fix['path']}（settings.json、known_marketplaces.json）"
     if op == "plugin":
         return f"plugin claude plugin update {fix['plugin']}"
-    return f"manual {fix['hint']}"
+    if op == "plugin_install":
+        return f"plugin claude plugin install {fix['plugin']} --scope user"
+    if op == "plugin_enable":
+        return f"plugin claude plugin enable {fix['plugin']}"
+    return f"✋ 要人決定 {fix['hint']}"
 
 
 def _launchctl(*args):
@@ -190,6 +217,8 @@ def execute(steps):
                 converge_plugins.fix_marketplace(fix, backup)
             elif fix["op"] == "plugin":
                 converge_plugins.fix_plugin(fix, backup)
+            elif fix["op"] in ("plugin_install", "plugin_enable"):
+                converge_plugins.fix_plugin_state(fix, backup)
             else:
                 _bootstrap(fix["path"], fix["label"], already_ok=True)
             results.append((fix, None))
@@ -203,7 +232,8 @@ def _print_plan(steps):
         print("沒有要做的動作")
     for row, fix in steps:
         where = f"[{row['instance']}] " if row["instance"] else ""
-        print(f"  {where}{describe(fix)}")
+        level = "" if fix["op"] == "manual" else f"（信心 {confidence(fix):.2f}）"
+        print(f"  {where}{describe(fix)}{level}")
 
 
 def main(args):
@@ -237,7 +267,7 @@ def main(args):
             return 2
     for _, fix in plan(args.instance):
         if fix["op"] == "manual":
-            print("✋ " + describe(fix))
+            print(describe(fix))
     skipped = global_drift(args.instance)
     if skipped:
         print(f"另有 {skipped} 個全機的 drift（hwmon／hooks／settings…）：不帶 --instance 跑才會處理")

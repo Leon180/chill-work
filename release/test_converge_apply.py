@@ -35,18 +35,27 @@ exit 1
 
 
 CLAUDE_STUB = """#!/bin/bash
-# claude plugin update <id>：把 installed_plugins.json 的版本改成 $NEW_VERSION；其他子指令只記 log
+# 照 10/24 真的 CLI 的行為：update 換版本、install 加一筆並啟用、enable 寫 enabledPlugins；其他子指令只記 log
 echo "$*" >> "$CLAUDE_LOG"
 [ -n "$FAIL_CLAUDE" ] && { echo "boom" >&2; exit 1; }
-if [ "$1 $2" = "plugin update" ]; then
-  python3 - "$HOME/.claude/plugins/installed_plugins.json" "$3" "$NEW_VERSION" <<'PY'
+case "$1 $2" in
+  "plugin update"|"plugin install"|"plugin enable")
+  python3 - "$HOME/.claude" "$2" "$3" "$NEW_VERSION" <<'PY'
 import json, sys
-path, plugin, version = sys.argv[1:]
-data = json.load(open(path))
-data["plugins"][plugin][0]["version"] = version
-json.dump(data, open(path, "w"))
+home, verb, plugin, version = sys.argv[1:]
+installed_path, settings_path = home + "/plugins/installed_plugins.json", home + "/settings.json"
+installed, settings = json.load(open(installed_path)), json.load(open(settings_path))
+if verb == "update":
+    installed["plugins"][plugin][0]["version"] = version
+if verb == "install":
+    installed["plugins"][plugin] = [{"scope": "user", "version": version}]
+if verb in ("install", "enable"):
+    settings["enabledPlugins"] = {**settings.get("enabledPlugins", {}), plugin: True}
+json.dump(installed, open(installed_path, "w"))
+json.dump(settings, open(settings_path, "w"))
 PY
-fi
+  ;;
+esac
 exit 0
 """
 
@@ -225,13 +234,29 @@ class Apply(test_converge.Machine):
             json.dump({}, handle)
         self.assertEqual(self.ops(), ["manual"])
 
-    def test_uninstalled_plugin_is_manual_install(self):
+    def test_uninstalled_plugin_is_installed(self):
         installed = os.path.join(self.home, ".claude", "plugins", "installed_plugins.json")
         with open(installed, "w") as handle:
             json.dump({"version": 2, "plugins": {}}, handle)
-        steps = converge_apply.plan()
-        self.assertEqual([f["op"] for _, f in steps], ["manual"])
-        self.assertIn("plugin install", steps[0][1]["hint"])
+        self.assertEqual(self.ops(), ["plugin_install"])
+        self.assertEqual(self.apply()[0], 0)
+        with open(self.claude_log) as handle:
+            self.assertIn("plugin install chill-guards@chill-work --scope user", handle.read())
+        self.assertEqual(converge_apply.plan(), [])
+
+    def test_disabled_plugin_is_enabled(self):
+        settings = os.path.join(self.home, ".claude", "settings.json")
+        with open(settings) as handle:
+            data = json.load(handle)
+        with open(settings, "w") as handle:
+            json.dump({**data, "enabledPlugins": {}}, handle)
+        self.assertEqual(self.ops(), ["plugin_enable"])
+        self.assertEqual(self.apply()[0], 0)
+        self.assertEqual(converge_apply.plan(), [])
+
+    def test_plugin_actions_clear_the_threshold(self):
+        for op in ("marketplace", "plugin", "plugin_install", "plugin_enable"):
+            self.assertGreaterEqual(converge_apply.CONFIDENCE[op], converge_apply.THRESHOLD, op)
 
     def test_corrupt_plugin_json_is_manual_not_a_crash(self):
         with open(os.path.join(self.home, ".claude", "plugins", "known_marketplaces.json"), "w") as handle:
@@ -342,6 +367,22 @@ class Apply(test_converge.Machine):
         self.assertEqual(rc, 0, out)
         self.assertIn("第 2 輪", out)
         self.assertTrue(os.path.isfile(os.path.join(self.home, ".claude", "hooks", "block-cd.sh")))
+
+    def test_low_confidence_action_asks_a_human_instead(self):
+        """Leon 10/24：自動跑，只有信心不到 50% 才問人。"""
+        os.unlink(os.path.join(self.chill, "current-app"))
+        self.assertEqual(self.ops(), ["link"])
+        with mock.patch.dict(converge_apply.CONFIDENCE, {"link": 0.4}):
+            steps = converge_apply.plan()
+            self.assertEqual([f["op"] for _, f in steps], ["manual"])
+            self.assertIn("要人決定", converge_apply.describe(steps[0][1]))
+            self.assertEqual(self.apply()[0], 1)
+        self.assertFalse(os.path.lexists(os.path.join(self.chill, "current-app")))
+        self.assertEqual(self.apply()[0], 0)                              # 回到預設信心就自動修
+
+    def test_default_confidences_clear_the_threshold(self):
+        for op in ("link", "plist", "load"):
+            self.assertGreaterEqual(converge_apply.CONFIDENCE[op], converge_apply.THRESHOLD, op)
 
     def test_cli_routes_apply(self):
         with mock.patch("sys.stdout", io.StringIO()):

@@ -279,13 +279,13 @@ class Machine(unittest.TestCase):
         self.assertIn("0.2.0", row["detail"])
         self.assertEqual(row["fix"]["op"], "plugin")
 
-    def test_disabled_plugin_is_manual(self):
+    def test_disabled_plugin_is_drift_with_enable_fix(self):
         with open(os.path.join(self.home, ".claude", "settings.json")) as handle:
             settings = json.load(handle)
         with open(os.path.join(self.home, ".claude", "settings.json"), "w") as handle:
             json.dump({**settings, "enabledPlugins": {}}, handle)
         row = next(f for f in self.drift() if f["item"] == "chill-guards plugin")
-        self.assertEqual(row["fix"]["op"], "manual")
+        self.assertEqual(row["fix"]["op"], "plugin_enable")
 
     def test_json_output_and_instance_filter(self):
         out = io.StringIO()

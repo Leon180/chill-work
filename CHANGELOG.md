@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.0](https://github.com/Leon180/chill-work/compare/v0.6.1...v0.7.0) (2026-10-24)
+
+
+### Features
+
+* **engine:** let a desktop-app session be an instance's orchestrator ([cf8735c](https://github.com/Leon180/chill-work/commit/cf8735c0648f059640eb267ba9017d122986e31d))
+* **engine:** register orchestrators of any kind (bg job, desktop session) ([d517e2a](https://github.com/Leon180/chill-work/commit/d517e2a755c7a0242e7b9ca2e3c02b8b9f382d1b))
+* **panel:** show a desktop-app orchestrator without a terminal ([ba5a464](https://github.com/Leon180/chill-work/commit/ba5a4645a64db931935a303b4b24c45d3c9facc5))
+* **panel:** show a registered interactive (desktop-app) orchestrator without a terminal ([40dc2f7](https://github.com/Leon180/chill-work/commit/40dc2f7d809a82034c6c72374efe5eefa207858d))
+
 ## [0.6.1](https://github.com/Leon180/chill-work/compare/v0.6.0...v0.6.1) (2026-10-23)
 
 

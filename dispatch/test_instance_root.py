@@ -29,7 +29,7 @@ class Base(unittest.TestCase):
                                                "ORCH_JOBS_DIR": os.path.join(self.t, "jobs")})
         patcher.start()
         self.addCleanup(patcher.stop)
-        for key in ("CHILL_INSTANCE", "ORCH_INSTANCE", "CLAUDE_JOB_DIR"):
+        for key in ("CHILL_INSTANCE", "ORCH_INSTANCE", "CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID"):
             os.environ.pop(key, None)
 
     def make_root(self, name):

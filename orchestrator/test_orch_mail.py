@@ -256,7 +256,7 @@ class InstanceTest(unittest.TestCase):
         self.env = mock.patch.dict(os.environ, env)
         self.env.start()
         self.addCleanup(self.env.stop)
-        for key in ("ORCH_MAIL_DIR", "ORCH_INSTANCE", "CLAUDE_JOB_DIR"):
+        for key in ("ORCH_MAIL_DIR", "ORCH_INSTANCE", "CLAUDE_JOB_DIR", "CLAUDE_CODE_SESSION_ID"):
             os.environ.pop(key, None)
 
     def put(self, body, sender, **kw):

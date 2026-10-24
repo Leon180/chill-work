@@ -998,8 +998,9 @@ def do_tell(sid, text, tag=""):
     if tag and not re.match(r"^[a-z0-9-]{1,32}$", tag):
         return False, "tag 格式不符"
     # PANEL_JOBS_DIR 可覆寫（測試用暫存目錄）；沒設就是 ~/.claude/jobs，行為同前。
-    box = os.path.join(panel_inbox.JOBS_DIR, sid, "inbox")
-    if not os.path.isdir(os.path.dirname(box)):
+    # 桌面 app 的 orchestrator 沒有 jobs 目錄：信箱是 chill-inbox/<id>/（panel_inbox.box_for）。
+    box, parent = panel_inbox.box_for(sid)
+    if not os.path.isdir(parent):
         return False, f"查無此 job：{sid}"
     os.makedirs(box, exist_ok=True)
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
@@ -1016,7 +1017,8 @@ def do_tell(sid, text, tag=""):
 def _orch_tell(body):
     """orchestrator 入口的「跟牠說話」。回 (ok, 訊息)。
 
-    走的是既有的 `do_tell()`——訊息寫進 `~/.claude/jobs/<id>/inbox`，它的 Stop hook
+    走的是既有的 `do_tell()`——訊息寫進 `~/.claude/jobs/<id>/inbox`（桌面 app 的 orchestrator：
+    `~/.claude/chill-inbox/<id>/`），它的 Stop hook
     在**回合結束時**遞給它。**這條路一個行程都不開**，所以歸遠端層。
 
     跟 `/api/tell` 的差別只有一個、而且是刻意的：這裡要求 id **在登記檔裡**。
@@ -1971,7 +1973,8 @@ def _term_allowed_ids():
                 if c.get("group") != GROUP_CLOSED}
     if not ORCH_ENTRY_ENABLED:
         return on_board
-    return on_board | set(panel_orch.attachable_ids())
+    # 桌面 app 的 orchestrator 不是 bg job：`claude attach` 接不上，而且會從 transcript 另起一支複本。
+    return on_board | (set(panel_orch.attachable_ids()) - panel_orch.interactive_ids())
 
 
 def _term_orchestrator_ids():
@@ -1980,7 +1983,9 @@ def _term_orchestrator_ids():
     右欄常駐的 orchestrator 在面板載入時連一次（Leon 2026-09-14 裁示）。准不准由 term.py 的
     `_page` 看這個集合決定，**不看網址**——worker 的網址帶 `autoconnect=1` 也不會自動連線，
     否則面板 origin 被 XSS 就能在你不知情時 attach 任何一支 worker（TERMINAL.md §2.6）。"""
-    return frozenset(panel_orch.attachable_ids()) if ORCH_ENTRY_ENABLED else frozenset()
+    if not ORCH_ENTRY_ENABLED:
+        return frozenset()
+    return frozenset(panel_orch.attachable_ids()) - panel_orch.interactive_ids()
 
 
 def _term_session_ended(sid):

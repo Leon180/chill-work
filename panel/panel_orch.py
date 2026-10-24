@@ -23,6 +23,16 @@ transcript 有沒有在長、inbox 等幾則、能做不能做哪些動作）。
 | `attachable_ids()` | `panel.py._term_allowed_ids()`／`_term_orchestrator_ids()`、`/api/orch/tell` 的反向白名單 | 拿掉＝嵌入式終端連不上 orchestrator |
 | `liveness()` | `panel.py._term_session_ended()`（term.py 開 PTY 前問這句） | 拿掉＝面板會一直重連一支已經被 kill 的 session |
 | `pick_primary()`／`primary()` | `GET /api/orch/primary` → `js/orch.js` → `right-term.setOrchestrator` | 拿掉＝**右欄第一格沒有 id 可用，預設終端消失** |
+| `interactive_ids()`／`interactive()` | `panel.py._term_allowed_ids()`／`_term_orchestrator_ids()` 排除、`liveness()`／`primary()` | 拿掉＝面板對桌面 app 的 orchestrator 開 `claude attach`，或把它判成已結束 |
+
+## 桌面 app 的 orchestrator（2026-10-24，desktop 實例）
+
+orchestrator 是**註冊**的（`dispatch/orchestrators.py`）：紀錄的 kind 決定面板怎麼對它。
+kind=`interactive`（桌面 app 的 session）沒有 `~/.claude/jobs/<id>/`、不在 `claude agents` 的 background 名單，
+信箱是 `~/.claude/chill-inbox/<id>/`。判定它在不在看 `~/.claude/sessions/<pid>.json`（`kind: interactive`，
+pid 加啟動時間驗身分，同 `panel_proctree`）。**右欄不開終端**（attach 接不上、還會另起一支複本）：
+`primary()` 回 `primary: None`、`kind: "interactive"` 與 `app_link`（`claude://claude.ai/epitaxy/<hostSessionId>`），
+頂列那一格點了改開 Claude app。
 
 ## 面板對 orchestrator 不提供、而且在伺服器端硬擋的（不是把按鈕藏起來）
 
@@ -48,16 +58,24 @@ transcript 有沒有在長、inbox 等幾則、能做不能做哪些動作）。
 同一份檔案、同一個解析器，但兩個出口的寬嚴刻意相反。
 """
 import io
+import json
 import os
 import re
+import subprocess
 import time
 
 import panel_inbox
+import panel_proctree
 
 REGISTRY = os.path.expanduser(
     os.environ.get("PANEL_ORCH_REGISTRY") or "~/.claude/dispatch-orchestrators")
 
 JOBS_DIR = os.path.expanduser(os.environ.get("PANEL_JOBS_DIR") or "~/.claude/jobs")
+SESSIONS_DIR = os.path.expanduser(os.environ.get("PANEL_SESSIONS_DIR") or "~/.claude/sessions")
+APP_LINK_PREFIX = "claude://claude.ai/epitaxy/"
+_HOST_RE = re.compile(r"^local_[0-9a-f-]{36}$")
+_PID_FILE_RE = re.compile(r"^(\d+)\.json$")
+MAX_SESSION_BYTES = 64 * 1024
 
 _ID_RE = re.compile(r"^[0-9a-f]{8}$")
 MAX_LINES = 200          # 登記檔是人手維護的幾行；超過就是檔案不對，不要無上限地讀
@@ -121,11 +139,81 @@ def attachable_ids(path=None):
     return frozenset(e["id"] for e in entries(path)[0] if e["strict"])
 
 
+def kind_of(sid, jobs_dir=None):
+    """註冊紀錄的 kind（`orchestrators.kind_of`；沒有紀錄＝bg）。讀不到註冊檔或 lib 時退回檔案系統：
+    沒有 jobs 目錄、有 chill-inbox（register 替 interactive 建的）＝interactive——寧可少開一條終端。"""
+    try:
+        import orchestrators                 # panel.py 已把 dispatch 放進 sys.path
+        return orchestrators.kind_of(sid)
+    except (ImportError, ValueError, OSError):
+        return "interactive" if panel_inbox.interactive_box(sid, jobs_dir) else "bg"
+
+
+def interactive_ids(path=None, jobs_dir=None):
+    """登記檔（嚴格）裡 kind=interactive 的 orchestrator（桌面 app 的 session）。面板不對它們開終端。"""
+    return frozenset(i for i in attachable_ids(path) if kind_of(i, jobs_dir) == "interactive")
+
+
+def _ps_one(pid):
+    """單一 pid 的 ps 列（格式同 panel_proctree.PS_ARGS）。回 (stdout, 錯誤訊息)。"""
+    argv = ["ps", "-o", panel_proctree.PS_ARGS[2], "-p", str(int(pid))]
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=5,
+                           env={**os.environ, **panel_proctree.PS_ENV})
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        return "", f"ps failed ({type(exc).__name__})"
+    if r.returncode not in (0, 1):           # 1＝沒有這個 pid（不是錯誤，是「不在」）
+        return "", f"ps exited with rc={r.returncode}"
+    return r.stdout, ""
+
+
+def _session_record(sid, sessions_dir):
+    """`~/.claude/sessions/<pid>.json` 裡 sessionId 前 8 碼＝sid、kind＝interactive 的那一筆。沒有回 None。"""
+    try:
+        names = sorted(os.listdir(sessions_dir))
+    except OSError:
+        return None
+    for name in names:
+        m = _PID_FILE_RE.match(name)
+        path = os.path.join(sessions_dir, name)
+        try:
+            if not m or os.path.getsize(path) > MAX_SESSION_BYTES:
+                continue
+            with io.open(path, encoding="utf-8") as fh:
+                rec = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if (isinstance(rec, dict) and rec.get("kind") == "interactive" and rec.get("pid") == int(m.group(1))
+                and str(rec.get("sessionId") or "")[:8] == sid):
+            return rec
+    return None
+
+
+def interactive(sid, sessions_dir=None, ps=None):
+    """桌面 app 的互動 session 還在嗎？回 (verdict, 資料)：verdict＝alive｜ended｜unknown；
+    資料＝{name, status, app_link}（只在找得到登記時有）。pid 加 procStart 驗身分，PID 重用不算活著。"""
+    rec = _session_record(sid, sessions_dir or SESSIONS_DIR)
+    if rec is None:
+        return "ended", {}
+    host = str(rec.get("hostSessionId") or "")
+    status = str(rec.get("status") or "")
+    info = {"name": str(rec.get("name") or "")[:MAX_NOTE],
+            "status": status if status in ("busy", "idle") else "",
+            "app_link": APP_LINK_PREFIX + host if _HOST_RE.match(host) else ""}
+    text, err = (ps or _ps_one)(rec["pid"])
+    if err:
+        return "unknown", info
+    proc = panel_proctree.parse_ps(text)[0].get(rec["pid"])
+    if proc is None or proc["start"] != panel_proctree.normalize_start(rec.get("procStart")):
+        return "ended", {}
+    return "alive", info
+
+
 # ── 右欄常駐誰 ────────────────────────────────────────────
 # 2026-09-14 Leon 試用抓到：右欄常駐的是「登記檔第一支語法合法的 id」，不看它還在不在。
 # 登記檔第一行 355af22c 已在 09-12 被 kill（jobs 目錄都沒了），右欄 attach 它 →「已斷開：attach 行程已結束」。
 # 登記檔的用途就是交接時舊的留著、新的加在後面，所以**第一支是最舊的那支**，要取最後一支還活著的。
-def liveness(sid, agents, jobs_dir=None):
+def liveness(sid, agents, jobs_dir=None, sessions_dir=None, ps=None):
     """回 ("alive" | "ended" | "unknown", 理由)。
 
     **讀不到是「不知道」，不是「不存在」**（同 `status()` 的 agents_error）：
@@ -142,6 +230,11 @@ def liveness(sid, agents, jobs_dir=None):
     except OSError:
         jobs_known, jobs_there = False, False
     if jobs_known and not jobs_there:
+        if kind_of(sid, jobs_dir) == "interactive":            # 桌面 app 的 orchestrator：看 sessions 登記
+            verdict, _ = interactive(sid, sessions_dir, ps)
+            if verdict == "ended":
+                return "ended", "桌面 app 的 session 已結束（~/.claude/sessions 沒有它的行程）"
+            return verdict, ("" if verdict == "alive" else "讀不到行程表，不知道桌面 app 的 session 還在不在")
         return "ended", f"~/.claude/jobs/{sid} 不存在（session 已被刪除）"
     if agents is None:
         return "unknown", "claude agents --all 讀不到，不知道它還在不在"
@@ -169,9 +262,9 @@ PRESENCE_ALIVE, PRESENCE_IDLE, PRESENCE_UNKNOWN, PRESENCE_GONE = "alive", "idle"
 IDLE_STATES = frozenset({"done"})
 
 
-def presence(sid, agents, jobs_dir=None):
+def presence(sid, agents, jobs_dir=None, sessions_dir=None, ps=None):
     """回 alive | idle | unknown | gone。只拿來決定「現任是誰」，不拿來授權 attach。"""
-    verdict, _ = liveness(sid, agents, jobs_dir)
+    verdict, _ = liveness(sid, agents, jobs_dir, sessions_dir, ps)
     if verdict != "ended":
         return PRESENCE_ALIVE if verdict == "alive" else PRESENCE_UNKNOWN
     agent = next((a for a in (agents or []) if str(a.get("id") or "") == sid), None)
@@ -230,7 +323,7 @@ def pick_primary(recs, verdicts, presences=None):
     return cur, ""
 
 
-def primary(agents, path=None, jobs_dir=None, now=None):
+def primary(agents, path=None, jobs_dir=None, now=None, sessions_dir=None, ps=None):
     """右欄第一格要常駐誰。`agents` 是 `claude agents --json --all` 的清單，或 None（讀不到）。
 
     **`agents` 讀不到（None）不是「查無此 orchestrator」，是「不知道」**：分開報成
@@ -248,10 +341,12 @@ def primary(agents, path=None, jobs_dir=None, now=None):
     recs, err = entries(path)
     agents_error = ("claude agents --all 讀不到，state 這一欄是「不知道」不是「不存在」"
                     if agents is None else "")
-    verdicts = {rec["id"]: liveness(rec["id"], agents, jobs_dir) for rec in recs if rec["strict"]}
-    presences = {rec["id"]: presence(rec["id"], agents, jobs_dir) for rec in recs if rec["strict"]}
+    verdicts = {rec["id"]: liveness(rec["id"], agents, jobs_dir, sessions_dir, ps) for rec in recs if rec["strict"]}
+    presences = {rec["id"]: presence(rec["id"], agents, jobs_dir, sessions_dir, ps) for rec in recs if rec["strict"]}
     pid, why = pick_primary(recs, verdicts, presences)
     cur, pres = pick_current(recs, presences)
+    if cur and kind_of(cur, jobs_dir) == "interactive":
+        return _interactive_primary(cur, pres, err, agents_error, now, jobs_dir, sessions_dir, ps)
     agent = next((a for a in (agents or []) if str(a.get("id") or "") == cur), None) if cur else None
     return {
         "error": "讀不到 orchestrator 登記檔" if err else "",
@@ -268,4 +363,25 @@ def primary(agents, path=None, jobs_dir=None, now=None):
         "state": str((agent or {}).get("state") or "") if agents is not None else "",
         "why": why,
         "inbox": (panel_inbox.pending(pid, now, jobs_dir) if pid else dict(panel_inbox.UNKNOWN)),
+        "kind": "bg",
+        "app_link": "",
+    }
+
+
+def _interactive_primary(cur, pres, err, agents_error, now, jobs_dir, sessions_dir, ps):
+    """現任是桌面 app 的互動 session：右欄**不常駐終端**（primary＝None），頂列講名稱、busy／idle，點了開 Claude app。"""
+    _, info = interactive(cur, sessions_dir, ps)
+    return {
+        "error": "讀不到 orchestrator 登記檔" if err else "",
+        "agents_error": agents_error,
+        "primary": None,
+        "current": cur,
+        "presence": pres,
+        "attachable": False,
+        "label": info.get("name") or cur,
+        "state": info.get("status", ""),
+        "why": "orchestrator 是桌面 app 的 session：在 Claude app 裡跟它說話（訊息在它下一輪結束時遞送）",
+        "inbox": panel_inbox.pending(cur, now, jobs_dir),
+        "kind": "interactive",
+        "app_link": info.get("app_link", ""),
     }

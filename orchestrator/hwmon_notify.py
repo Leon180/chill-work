@@ -142,15 +142,24 @@ def summary(sample):
             f"caffeinate 他人 {sample.get('caffeinate_others', '?')} 支")
 
 
+def _box(jobs_dir, jid):
+    """收件匣：桌面 app 的 orchestrator（kind=interactive：沒有 jobs 目錄、register 建了 chill-inbox/<id>/）→ 那裡；
+    其他照舊 `<jobs>/<id>/inbox`（與 delivery.inbox_dir 同一條規則，但 bg job 的目錄不在時照舊建）。"""
+    chill = os.path.join(os.path.expanduser(os.environ.get("CHILL_INBOX_DIR") or "~/.claude/chill-inbox"), jid)
+    if not os.path.isdir(os.path.join(jobs_dir, jid)) and os.path.isdir(chill):
+        return chill
+    return os.path.join(jobs_dir, jid, "inbox")
+
+
 def deliver(jobs_dir, targets, body, category_tag, now=None):
-    """寫 `<jobs>/<id>/inbox/hwmon-<UTC>-<tag>.md`。回 [(id, 路徑或錯誤)]。原子寫入。"""
+    """寫 `<jobs>/<id>/inbox/hwmon-<UTC>-<tag>.md`（桌面 orchestrator 寫 chill-inbox/<id>/）。回 [(id, 路徑或錯誤)]。原子寫入。"""
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(time.time() if now is None else now))
     out = []
     for _name, jid in targets:
         if not _JID.match(jid):
             out.append((jid, "error: 不是 8 碼 id"))
             continue
-        box = os.path.join(jobs_dir, jid, "inbox")
+        box = _box(jobs_dir, jid)
         path = os.path.join(box, f"hwmon-{stamp}-{category_tag}.md")
         try:
             os.makedirs(box, exist_ok=True)

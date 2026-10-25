@@ -58,9 +58,15 @@ GOLDEN = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 TICKET_RE = re.compile(r"\b(?:CU-)?(86[a-z0-9]{7})\b")
 
-# (input $/MTok, output $/MTok)。未列出的模型退回 Opus 5 價位並記進 unknown_models，
-# 寧可高估也不要靜默漏算。
+# (input $/MTok, output $/MTok[, cache read $/MTok])。未列出的模型退回 Opus 5 價位並記進 unknown_models，
+# 寧可高估也不要靜默漏算。第三欄有寫就用它（5.5 世代的 cache read 不是 input 的固定 0.1 倍），沒寫用 W_READ。
+# 5.5／Fable 5.1 的價位來源：Claude API 參考的模型表（2026-10-06 快取；PLAN-P1 PR-4 補上——之前 live 跑的
+# claude-sonnet-5-5／claude-opus-5-5 都不在表裡，全部被當成 Opus 5 計價）。cache write 沒公布個別價位，沿用倍率。
 PRICES = {
+    "claude-fable-5-1": (10.0, 50.0, 0.25),
+    "claude-opus-5-5": (4.0, 20.0, 0.20),
+    "claude-sonnet-5-5": (2.0, 10.0, 0.20),
+    "claude-haiku-5-5": (0.10, 0.50),
     "claude-opus-5": (5.0, 25.0),
     "claude-opus-4-8": (5.0, 25.0),
     "claude-opus-4-7": (5.0, 25.0),
@@ -72,6 +78,8 @@ PRICES = {
     "claude-haiku-4-5": (1.0, 5.0),
 }
 DEFAULT_PRICE = (5.0, 25.0)
+# Haiku 5.5 的 prompt 超過 100K token 時改用較高的價位（同一個參考表）。
+LONG_PROMPT = {"claude-haiku-5-5": (100_000, (0.50, 2.50))}
 
 W_READ, W_W5M, W_W1H, W_OUT = 0.1, 1.25, 2.0, 5.0
 
@@ -185,12 +193,21 @@ class Bucket:
                 + (usage.get("input_tokens") or 0))
 
 
+def _prompt_tokens(usage):
+    return ((usage.get("input_tokens") or 0) + (usage.get("cache_read_input_tokens") or 0)
+            + (usage.get("cache_creation_input_tokens") or 0))
+
+
 def price_usd(model, usage):
     cache = usage.get("cache_creation") or {}
-    p_in, p_out = PRICES.get(model, DEFAULT_PRICE)
+    price = PRICES.get(model, DEFAULT_PRICE)
+    p_in, p_out = price[0], price[1]
+    if model in LONG_PROMPT and _prompt_tokens(usage) > LONG_PROMPT[model][0]:
+        p_in, p_out = LONG_PROMPT[model][1]
+    p_read = price[2] if len(price) > 2 else p_in * W_READ
     return (
         (usage.get("input_tokens") or 0) * p_in
-        + (usage.get("cache_read_input_tokens") or 0) * p_in * W_READ
+        + (usage.get("cache_read_input_tokens") or 0) * p_read
         + (cache.get("ephemeral_5m_input_tokens") or 0) * p_in * W_W5M
         + (cache.get("ephemeral_1h_input_tokens") or 0) * p_in * W_W1H
         + (usage.get("output_tokens") or 0) * p_out

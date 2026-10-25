@@ -249,12 +249,14 @@ def _default_backup_dir():
         return os.path.expanduser("~/lab/backups")
 
 
-def backup(dest_dir, path=None, keep=14, now=None):
-    """線上備份（sqlite3 backup API，WAL 下安全）到 dest_dir/event-bus-YYYYMMDD.sqlite3；同一天重跑覆蓋；留最近 keep 份。
-    回 (備份檔路徑, 刪掉的舊檔)。"""
+def backup(dest_dir, path=None, keep=14, now=None, name="event-bus"):
+    """線上備份（sqlite3 backup API，WAL 下安全）到 dest_dir/<name>-YYYYMMDD.sqlite3；同一天重跑覆蓋；
+    同一個 name 留最近 keep 份（每個實例各自的 name，互不刪到對方的）。回 (備份檔路徑, 刪掉的舊檔)。"""
+    if not re.match(r"^[a-z][a-z0-9-]{0,63}$", name):
+        raise BusError(f"備份名稱不對：{name!r}")
     os.makedirs(dest_dir, exist_ok=True)
     stamp = time.strftime("%Y%m%d", time.localtime(now or time.time()))
-    target = os.path.join(dest_dir, f"event-bus-{stamp}.sqlite3")
+    target = os.path.join(dest_dir, f"{name}-{stamp}.sqlite3")
     tmp = target + ".tmp"
     src = connect(path)
     try:
@@ -270,7 +272,7 @@ def backup(dest_dir, path=None, keep=14, now=None):
         os.unlink(tmp)
         raise BusError(f"備份檔 integrity_check 失敗：{ok}")
     os.replace(tmp, target)
-    olds = sorted(n for n in os.listdir(dest_dir) if re.match(r"^event-bus-\d{8}\.sqlite3$", n))
+    olds = sorted(n for n in os.listdir(dest_dir) if re.match(rf"^{re.escape(name)}-\d{{8}}\.sqlite3$", n))
     removed = []
     for name in olds[:-keep] if keep > 0 else []:
         os.unlink(os.path.join(dest_dir, name))
@@ -378,6 +380,7 @@ def main(argv=None):
     bk = sub.add_parser("backup")
     bk.add_argument("--dir", default=None, help="預設：orchestrator 設定的 paths.bus_backups")
     bk.add_argument("--keep", type=int, default=14)
+    bk.add_argument("--name", default="event-bus", help="備份檔名前綴（每個實例一個，例 event-bus-work）")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "tail":
@@ -387,7 +390,7 @@ def main(argv=None):
         elif args.cmd == "stream":
             rows = read_stream(args.stream)
         elif args.cmd == "backup":
-            target, removed = backup(args.dir or _default_backup_dir(), keep=args.keep)
+            target, removed = backup(args.dir or _default_backup_dir(), keep=args.keep, name=args.name)
             print(target + (f"（清掉舊的 {len(removed)} 份）" if removed else ""))
             return 0
         elif args.cmd == "ack":

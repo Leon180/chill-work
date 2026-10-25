@@ -51,6 +51,7 @@ REQUIRED = {
 }
 PLACEHOLDERS = ("example-org", "example-repo", "00000000", "example-server")
 HWMON_LABEL = "com.leon.hwmon"
+BUS_MAINT_LABEL = "com.leon.bus-maintenance"
 DEFER_WORK_PANEL = "8787 切換（CUTOVER-PLAN B5）"
 
 
@@ -115,9 +116,20 @@ def expected_plists():
         script = os.path.join(chill, "current", "orchestrator", "watchdog.sh")
         out.append({"instance": name, "kind": "watchdog", "plist": orch_instance.watchdog_plist(spec, script=script),
                     "defer": None})
+    out.append({"instance": None, "kind": "bus-maintenance", "plist": bus_maintenance_plist(), "defer": None})
     for want in out:
         want["path"] = os.path.join(orch_instance.plist_dir(), want["plist"]["Label"] + ".plist")
     return out
+
+
+def bus_maintenance_plist():
+    """事件匯流的例行維護（spool 重放、每日備份、shadow 比對），全機一支、每小時跑，逐一處理每個實例的匯流。
+    DESIGN-stage-dag §2.4 第 3 項：10/14 起一直沒裝；PLAN-P1 PR-6 收進 converge，`apply` 會自動裝上。"""
+    script = os.path.join(rel_layout.home(), "current", "orchestrator", "bus-maintenance.sh")
+    log = os.path.join(_home(), ".claude", "logs", "bus-maintenance.launchd.log")
+    return {"Label": BUS_MAINT_LABEL, "ProgramArguments": ["/bin/bash", script],
+            "EnvironmentVariables": orch_instance._base_env(), "StartInterval": 3600, "RunAtLoad": True,
+            "StandardOutPath": log, "StandardErrorPath": log}
 
 
 def _plist_diff(want, got):

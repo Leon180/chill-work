@@ -82,6 +82,20 @@ class BusTest(unittest.TestCase):
         self.assertEqual([r["dedup_key"] for r in got], ["c3", "c4"])
         self.assertEqual([r["dedup_key"] for r in bus.query(self.db, kinds=("comment",), limit=2)], ["c0", "c1"])
 
+    def test_named_backups_keep_their_own_history(self):
+        bus.append([ev("a")], self.db)
+        dest = os.path.join(self.tmp.name, "bk")
+        os.makedirs(dest, exist_ok=True)
+        for day in ("20260101", "20260102", "20260103"):
+            for name in ("event-bus-work", "event-bus-app"):
+                open(os.path.join(dest, f"{name}-{day}.sqlite3"), "w").close()
+        bus.backup(dest, self.db, keep=2, name="event-bus-work")
+        names = sorted(os.listdir(dest))
+        self.assertEqual(sum(n.startswith("event-bus-work-") for n in names), 2)
+        self.assertEqual(sum(n.startswith("event-bus-app-") for n in names), 3)             # 別的實例的不動
+        with self.assertRaises(bus.BusError):
+            bus.backup(dest, self.db, name="../x")
+
     def test_cli(self):
         env = dict(os.environ, EVENT_BUS_DB=self.db)
         run = lambda *a: subprocess.run([sys.executable, os.path.join(HERE, "event_bus.py"), *a],  # noqa: E731

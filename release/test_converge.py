@@ -287,6 +287,14 @@ class Machine(unittest.TestCase):
         row = next(f for f in self.drift() if f["item"] == "chill-guards plugin")
         self.assertEqual(row["fix"]["op"], "plugin_enable")
 
+    def test_missing_bus_maintenance_plist_is_a_machine_wide_drift_with_a_fix(self):
+        """PLAN-P1 PR-6：bus-maintenance 一直沒裝（§2.4 第 3 項）；converge 期望它在，apply 會裝上。"""
+        os.unlink(os.path.join(self.plists, converge.BUS_MAINT_LABEL + ".plist"))
+        row = next(f for f in self.drift() if f["item"] == converge.BUS_MAINT_LABEL)
+        self.assertEqual((row["instance"], row["fix"]["op"]), (None, "plist"))
+        self.assertTrue(row["fix"]["plist"]["ProgramArguments"][1].endswith("current/orchestrator/bus-maintenance.sh"))
+        self.assertEqual(row["fix"]["plist"]["StartInterval"], 3600)
+
     def test_json_output_and_instance_filter(self):
         out = io.StringIO()
         with mock.patch("sys.stdout", out):

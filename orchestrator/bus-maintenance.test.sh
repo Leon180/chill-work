@@ -47,5 +47,15 @@ bash "$HERE/bus-maintenance.sh"; rc=$?
 chmod +w "$BUS_BACKUP_DIR"
 [ "$rc" = 0 ] && grep -q "備份失敗" "$BUS_MAINT_LOG" && ok "備份失敗：只記 log、rc=0" || bad "備份失敗時應記 log 且不中斷（rc=${rc}）"
 
+# 多實例（PLAN-P1 PR-6）：沒設 EVENT_BUS_DB → 照實例清單逐一處理，備份檔名帶實例名，互不覆蓋、各自保留
+M="$T/multi"; mkdir -p "$M"
+printf '{"instances":[{"name":"work","bus_path":"%s/work.sqlite3"},{"name":"app","root_cwd":"%s","panel_port":8802,"term_port":8803,"bus_path":"%s/app.sqlite3"}]}' "$M" "$M" "$M" > "$M/instances.json"
+for i in work app; do python3 -c 'import sys;sys.path.insert(0,sys.argv[1]);import event_bus as b;b.append([{"source":"t","entity":"e","kind":"k","ts":1.0,"dedup_key":"d","summary":"s"}],sys.argv[2])' "$HERE" "$M/$i.sqlite3"; done
+( unset EVENT_BUS_DB; ORCH_INSTANCES_FILE="$M/instances.json" BUS_BACKUP_DIR="$M/backups" TASK_SPOOL="$M/spool.jsonl" \
+    BUS_MAINT_LOG="$M/maint.log" bash "$HERE/bus-maintenance.sh" )
+got=$(ls "$M/backups" 2>/dev/null | sed 's/-[0-9]\{8\}\.sqlite3$//' | sort | tr '\n' ' ')
+[ "$got" = "event-bus-app event-bus-work " ] && ok "多實例：每個實例一份備份，檔名帶實例名" || bad "多實例備份檔不對：${got}"
+grep -q "\[app\] 備份" "$M/maint.log" && ok "多實例：log 標出實例" || bad "多實例 log 沒有實例標記"
+
 echo; echo "通過 $pass / 失敗 $fail"
 [ "$fail" = 0 ]

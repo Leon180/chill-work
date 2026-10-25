@@ -25,7 +25,7 @@ BRANCH = "fix/LeonLi/CU-86k2-gate"
 TRIP_URL = "git@github.com:example-org/example-repo.git"
 SKILL_FILES = ("verify.py", "next_action.py", "auto_verify.py", "capacity.py", "inbox.py",
                "config.py", "config.json", "dispatch.sh", "worker-contract.md",
-               "worker-settings.template.json", "verify_rules.py", "task.py", "instances.py")
+               "worker-settings.template.json", "verify_rules.py", "task.py", "instances.py", "attempts.py")
 
 GH_STUB = r"""#!/bin/bash
 printf '%s\n' "$*" >> "$FIX/gh.log"
@@ -508,6 +508,32 @@ def _(w):
     got = _task_show(w, tid)
     assert [e["kind"] for e in got["events"]] == ["task.created", "task.attempt"], got["events"]
     assert got["session"] == "5eed5eed" and got["state"] == "running", got
+
+
+@case("D10 attempt id（PLAN-P1 PR-1）：同一個 attempt id 出現在 intent、task.attempt、eval dispatch 事件；同一任務再派一次是 .2")
+def _(w):
+    w.agents()
+    eval_dir = os.path.join(w.home, ".claude", "skills", "eval")
+    os.makedirs(eval_dir, exist_ok=True)
+    shutil.copy(os.path.join(os.path.dirname(HERE), "eval", "events.py"), eval_dir)
+    events_file = os.path.join(w.home, "dispatch_events.jsonl")
+    env = w.env(DISPATCH_TASKS="1", DISPATCH_EVENTS_PATH=events_file)
+    proc = subprocess.run(["bash", os.path.join(w.skill, "dispatch.sh"), "k2-a", "貓", _prompt(w), "--expect", "/abs/R.md"],
+                          env=env, capture_output=True, text=True, errors="replace", timeout=120)
+    assert proc.returncode == 0, (proc.returncode, (proc.stdout + proc.stderr)[-400:])
+    intent = json.load(open(os.path.join(w.home, ".claude", "dispatch-intent.json")))["5eed5eed"]
+    tid, aid = intent.get("task", ""), intent.get("attempt", "")
+    assert aid == f"{tid}.1", intent
+    import sqlite3
+    db = sqlite3.connect(_bus(w))
+    (payload,) = db.execute("SELECT payload FROM events WHERE kind='task.attempt' AND stream=?", (f"task:{tid}",)).fetchone()
+    db.close()
+    payload = json.loads(payload)
+    assert (payload.get("attempt_id"), payload.get("launcher")) == (aid, "dispatch.sh"), payload
+    dispatch_events = [json.loads(l) for l in open(events_file) if '"dispatch"' in l]
+    assert dispatch_events and dispatch_events[-1]["detail"]["attempt"] == aid, dispatch_events
+    rc, out, err = w.py(os.path.join(w.skill, "attempts.py"), "mint", "--session", "abcdef01", "--task", tid)
+    assert (rc, out.strip()) == (0, f"{tid}.2"), (rc, out, err)
 
 
 @case("D6 v1 dispatch.sh＋DISPATCH_TASKS=1：匯流不可寫 → 拒派、claude --bg 從未被叫；DISPATCH_TASKS 未設 → 零匯流寫入")

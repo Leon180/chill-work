@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.10.0](https://github.com/Leon180/chill-work/compare/v0.9.0...v0.10.0) (2026-10-25)
+
+
+### Features
+
+* **p1:** attempt id across all records (PLAN-P1 PR-1) ([e65fc5a](https://github.com/Leon180/chill-work/commit/e65fc5abcd226c778cc566c17d14bfb9988d25f0))
+* **p1:** attempt id ties intent, task.attempt, eval and verify records together (PR-1) ([c73b9a9](https://github.com/Leon180/chill-work/commit/c73b9a9c4c544ca32a6827fb807f72f9ce4bd9be))
+* **p1:** task dedup + per-instance spool + cleanup (PLAN-P1 PR-2) ([c3aa3a0](https://github.com/Leon180/chill-work/commit/c3aa3a09dd1d5b857a2825cc46a23c57d4e60438))
+* **p1:** task dedup, per-instance spool, one-off cleanup command (PR-2) ([74183ba](https://github.com/Leon180/chill-work/commit/74183ba0ac2e160f66d1867730b6677175d8e420))
+
 ## [0.9.0](https://github.com/Leon180/chill-work/compare/v0.8.0...v0.9.0) (2026-10-24)
 
 

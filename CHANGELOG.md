@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.13.0](https://github.com/Leon180/chill-work/compare/v0.12.0...v0.13.0) (2026-10-25)
+
+
+### Features
+
+* **p1:** bus-maintenance covers every instance and is installed by converge (PR-6) ([13aef53](https://github.com/Leon180/chill-work/commit/13aef530eb75abb6c183f948fde57add7706909a))
+* **p1:** bus-maintenance per instance, installed by converge (PLAN-P1 PR-6) ([cfd87d3](https://github.com/Leon180/chill-work/commit/cfd87d3d13a8d890ba0874fd6a6a3358104f56d5))
+* **p1:** daily reconciliation + metrics by attempt (PLAN-P1 PR-5) ([97da861](https://github.com/Leon180/chill-work/commit/97da8616b193f3d0b84eb200634627988d064374))
+* **p1:** daily reconciliation across records; metrics by attempt (PR-5) ([ed3948f](https://github.com/Leon180/chill-work/commit/ed3948f0d5468fdb5811f7dfca72c2e6d7c7221a))
+
 ## [0.12.0](https://github.com/Leon180/chill-work/compare/v0.11.0...v0.12.0) (2026-10-25)
 
 

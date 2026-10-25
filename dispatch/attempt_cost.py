@@ -136,6 +136,17 @@ def _bus_for(jid):
         return None
 
 
+def all_events(kinds, path=None):
+    """這幾種事件全部（bus.query 一次最多 5000 筆，照 seq 往後翻頁）。"""
+    bus, after, out = _bus(), 0, []
+    while True:
+        page = bus.query(path, after=after, limit=5000, kinds=kinds)
+        out += page
+        if len(page) < 5000:
+            return out
+        after = page[-1]["seq"]
+
+
 def record(jid, verify_status="", path=None):
     """算成本並寫 attempt.stopped（stream attempt:<attempt id>）。回 (寫入的 payload, 說明)。fail-open 由呼叫端負責。"""
     import attempts
@@ -163,9 +174,8 @@ def record(jid, verify_status="", path=None):
 
 def _recorded(path=None):
     """匯流裡已經有 attempt.stopped 的 session（sweep 用來跳過）。"""
-    bus = _bus()
     out = set()
-    for row in bus.query(path, kinds=("attempt.stopped",), limit=100000):
+    for row in all_events(("attempt.stopped",), path):
         try:
             payload = row.get("payload")
             out.add((json.loads(payload) if isinstance(payload, str) else payload or {}).get("session"))

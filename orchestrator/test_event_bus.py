@@ -75,6 +75,13 @@ class BusTest(unittest.TestCase):
         self.assertEqual(len(bus.query(self.db, kinds=("comment",))), 2)
         self.assertEqual(len(bus.query(self.db, entity="clickup:task/zz9999999")), 1)
 
+    def test_query_newest_returns_the_latest_matches_in_order(self):
+        bus.append([ev(f"c{i}", kind="comment") for i in range(5)] + [ev(f"s{i}", kind="status") for i in range(3)],
+                   self.db)
+        got = bus.query(self.db, kinds=("comment",), limit=2, newest=True)
+        self.assertEqual([r["dedup_key"] for r in got], ["c3", "c4"])
+        self.assertEqual([r["dedup_key"] for r in bus.query(self.db, kinds=("comment",), limit=2)], ["c0", "c1"])
+
     def test_cli(self):
         env = dict(os.environ, EVENT_BUS_DB=self.db)
         run = lambda *a: subprocess.run([sys.executable, os.path.join(HERE, "event_bus.py"), *a],  # noqa: E731

@@ -168,6 +168,18 @@ class TrackerRoundTest(unittest.TestCase):
         self.assertTrue(ok)
         self.assertEqual(tb.replies_view(self.h.tracker.bus_path)[0], [])  # 面板「已處理」
 
+    def test_reply_survives_many_later_events_of_other_kinds(self):
+        """PLAN-P1 PR-4：以前看「最後 20000 個 seq」，task／成本事件一多，回覆就被擠出視窗、從面板消失。"""
+        self.h.round()
+        FakeClickUp.pages[f"/task/{T}/comment"] = {"comments": [cu_comment("c1", "舊留言", "900"),
+                                                                cu_comment("c2", "要確認", "990", user="Linus Yu")]}
+        self.h.round(advance=2000)
+        filler = [{"source": "attempt", "entity": f"attempt:s-{i:08x}.1", "kind": "attempt.stopped", "ts": 1.0,
+                   "dedup_key": f"filler-{i}", "summary": "x", "payload": {}} for i in range(20001)]
+        tb.bus.append(filler, self.h.tracker.bus_path)
+        pend, err = tb.replies_view(self.h.tracker.bus_path)
+        self.assertEqual((err, [p["actor"] for p in pend]), ("", ["Linus Yu"]))
+
     def test_without_bus_path_nothing_written(self):
         """單元測試直接建 Tracker（bus_path=None）時不寫任何日誌——不會誤寫 live 的 ~/.claude/event-bus.sqlite3。"""
         self.h.tracker.bus_path = None

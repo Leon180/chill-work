@@ -536,6 +536,22 @@ def _(w):
     assert (rc, out.strip()) == (0, f"{tid}.2"), (rc, out, err)
 
 
+@case("D11 去重（PLAN-P1 PR-2）：滿載時同一件事重派三次 → 只有一個 task.created，佇列項帶同一個 task id")
+def _(w):
+    w.agents(("11111111", "working"), ("22222222", "working"))
+    for _ in range(3):
+        proc = subprocess.run(["bash", os.path.join(w.skill, "dispatch.sh"), "k2-dup", "貓", _prompt(w),
+                               "--expect", "/abs/REPORT.md"],
+                              env=w.env(DISPATCH_TASKS="1"), capture_output=True, text=True, errors="replace", timeout=120)
+        assert proc.returncode == 0 and "已排隊" in proc.stdout, (proc.returncode, (proc.stdout + proc.stderr)[-300:])
+    import sqlite3
+    db = sqlite3.connect(_bus(w))
+    created = db.execute("SELECT entity FROM events WHERE kind='task.created'").fetchall()
+    db.close()
+    item = json.load(open(os.path.join(w.home, ".claude", "dispatch-queue", "k2-dup.json")))
+    assert len(created) == 1 and item["intent"]["task"] == created[0][0][5:], (created, item["intent"])
+
+
 @case("D6 v1 dispatch.sh＋DISPATCH_TASKS=1：匯流不可寫 → 拒派、claude --bg 從未被叫；DISPATCH_TASKS 未設 → 零匯流寫入")
 def _(w):
     w.agents()

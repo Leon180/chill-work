@@ -353,7 +353,7 @@ export INTENT_JSON
 # 派工（或排隊）前先寫 task.created：與 dispatch.sh 同一個旗標、同一個 fail-closed 規則（PLAN-P1 PR-1）。
 # 以前 orch.sh 完全不寫 task 事件，它派的 worker 在匯流裡沒有任務、也就沒有 attempt。
 if [ "$SUBMIT" != 1 ] && [ "$(_tasks_on)" = 1 ]; then
-  TASK_ID=$(env -C "$V1_DIR" python3 task.py create --intent "$INTENT_JSON" --writer orch.sh) || {
+  TASK_ID=$(env -C "$V1_DIR" python3 task.py create --dedup --intent "$INTENT_JSON" --writer orch.sh) || {
     echo "task.created 寫不進事件匯流，拒絕派發。原因見上一行；DISPATCH_TASKS=0 可暫時退回舊路徑。" >&2
     exit 2
   }

@@ -5,6 +5,9 @@ set -uo pipefail
 
 WD="$(dirname "${BASH_SOURCE[0]}")/watchdog.sh"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+# watchdog 會在背景跑成本補寫、stage_runs 重建、每日對帳（PLAN-P1 PR-4/5）。有些案例沿用真的 HOME，
+# 不關掉的話測試會對這台機器的匯流與 ~/.chill-work/state 動手（2026-10-25 實際發生過）。
+export WATCHDOG_SWEEP=0
 pass=0; fail=0
 
 check() {

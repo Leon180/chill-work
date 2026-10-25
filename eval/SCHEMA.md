@@ -29,18 +29,19 @@ false-done / rework 等指標的唯一原始資料；指標由 `metrics.py` 從�
 | `verify` | orchestrator `--verify` 出結果 | success rate（verdict=pass）、false-done（claim 後 verify=fail） |
 | `rework` | CI 紅 / 衝突 / revert / 重派 | rework rate |
 | `merge` | PR 合併 | 交付確認 |
-| `close` | 任務結案 | latency 終點 |
+| `close` | 任務結案（`inbox.mark_closed` 統一寫：所有結案路徑都經過它；detail 帶 `attempt`、`reason`） | latency 終點 |
+| `reopen` | 取消結案（`--reopen`） | 讓之前的 `close` 失效 |
 | `error` | 任何非預期中止（safety stop、crash…） | 失敗歸因 |
 
 ## 由事件流可重算的指標（metrics.py）
 
-- **success_rate** = `close`（有對應 `verify` verdict=pass）÷ `dispatch`
+- **success_rate** = 已結案（最後一筆 `close`／`reopen` 是 `close`）而且有 `verify` verdict=pass ÷ `dispatch`
 - **false_done_rate** = 「`claim` 後同 task 的 `verify` verdict=fail」÷ `claim`
 - **rework_rate** = 出現過 `rework` 的 task ÷ `dispatch`
 - **latency**：`verify(pass).ts − dispatch.ts`（p50/p90）、`first_action.ts − dispatch.ts`
 - **cost**：與 `token_audit.py` 併看（不進事件流，避免自報值污染成功率）
 
 ## 不變式（違反就是資料壞了）
-1. 每個 `task_id` 至多一筆 `dispatch`、至多一筆 `close`。
+1. 每個 `task_id` 至多一筆 `dispatch`。`close` 可以有多筆（中間有 `reopen`，或同一支被結案兩次），以最後一筆 `close`／`reopen` 為準。
 2. `close`/`merge` 前必有 `dispatch`。
 3. 檔案只 append；任何「修正」用一筆新事件（例如 `verify` 再判一次）表達，不回頭改舊行。

@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 VALID_PHASES = frozenset({
     "dispatch", "first_action", "claim", "verify",
-    "rework", "merge", "close", "error",
+    "rework", "merge", "close", "reopen", "error",
 })
 VALID_ACTORS = frozenset({"orchestrator", "worker", "watchdog", "human"})
 VALID_VERDICTS = frozenset({"pass", "fail"})

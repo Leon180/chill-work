@@ -399,10 +399,13 @@ def closed():
 
 
 def mark_closed(jid, reason=""):
+    """結案的共同出口（dispatch.sh／orch.sh --close、--watch、--wake 改派、面板結案與結案盤點都經過這裡）。
+    帳本寫好之後補紀錄（PLAN-P1 PR-3）：eval close 事件；有 task id 而且還沒終態就寫 task.closed。紀錄 fail-open。"""
     book = closed()
     book[jid] = {"at": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S"), "reason": reason}
     with open(CLOSED, "w") as handle:
         json.dump(book, handle, ensure_ascii=False, indent=2)
+    _record_close(jid, "close", reason)
     return book[jid]
 
 
@@ -411,7 +414,53 @@ def unmark_closed(jid):
     hit = book.pop(jid, None)
     with open(CLOSED, "w") as handle:
         json.dump(book, handle, ensure_ascii=False, indent=2)
+    if hit is not None:
+        _record_close(jid, "reopen")
     return hit
+
+
+def _eval_events():
+    """同一個 release（或 checkout）裡的 eval/events.py。用檔案路徑載入：eval 不在 sys.path 上。"""
+    import importlib.util
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir, "eval", "events.py")
+    spec = importlib.util.spec_from_file_location("chill_eval_events", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _record_close(jid, phase, reason=""):
+    """eval 的 close／reopen 事件（帶 attempt id 與理由），close 時再收掉對應的 task。任何一步失敗只出聲，不擋結案。"""
+    key = _intent_key(jid)[:8]
+    try:
+        import attempts
+        attempt = attempts.of_job(key)
+    except Exception:  # noqa: BLE001
+        attempt = ""
+    detail = {k: v for k, v in (("attempt", attempt), ("reason", str(reason or "")[:300])) if v}
+    try:
+        _eval_events().log(key, phase, actor="orchestrator", detail=detail or None)
+    except Exception as exc:  # noqa: BLE001
+        print(f"⚠️ eval {phase} 事件沒寫成（{key}）：{type(exc).__name__}: {exc}", file=sys.stderr)
+    if phase == "close":
+        _close_task(key, reason)
+
+
+def _close_task(key, reason):
+    """intent 帶 task id、而且任務還沒終態 → task.closed：verify 已經 pass 的算 done，其他算 abandoned。"""
+    task_id = str((intents().get(key) or {}).get("task") or "")
+    if not task_id:
+        return
+    try:
+        import auto_verify
+        import task as tk
+        row = tk.show(task_id)
+        if not row or row["end_state"]:
+            return
+        passed = (auto_verify.read_record(key) or {}).get("status") == "pass"
+        tk.close(task_id, "done" if passed else "abandoned", report=f"結案：{reason}"[:500], writer="inbox.close")
+    except Exception as exc:  # noqa: BLE001
+        print(f"⚠️ task.closed 沒寫成（{task_id}／{key}）：{type(exc).__name__}: {exc}", file=sys.stderr)
 
 
 def tool_parallelism(jid):

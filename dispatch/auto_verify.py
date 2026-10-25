@@ -267,10 +267,23 @@ def run(jid, trigger="manual", sleep=time.sleep, retry=True):
     task_event = _task_event(jid, doc, extra.get("awaiting") or awaiting)
     if task_event:
         extra = {**extra, "task_event": task_event}
-    return write_record(jid, {"status": status, "detail": detail, "trigger": trigger,
-                              "quarantined": status in QUARANTINE, "runs": runs,
-                              "failing": failing[:20], "missing": (doc or {}).get("missing") or [],
-                              "deferred": deferred, "source": (doc or {}).get("source"), **extra})
+    rec = write_record(jid, {"status": status, "detail": detail, "trigger": trigger,
+                             "quarantined": status in QUARANTINE, "runs": runs,
+                             "failing": failing[:20], "missing": (doc or {}).get("missing") or [],
+                             "deferred": deferred, "source": (doc or {}).get("source"), **extra})
+    _record_cost(jid, status)
+    return rec
+
+
+def _record_cost(jid, status):
+    """PLAN-P1 PR-4：verify 跑完順便把這個 attempt 的成本寫進匯流（attempt_cost.record）。
+    這裡是 Stop hook 背景那支行程（hook() 已經 Popen 出來），不拖慢收工；實測 52 MB transcript 0.1 秒。**fail-open**。"""
+    try:
+        sys.path.insert(0, HERE)
+        import attempt_cost
+        attempt_cost.record(jid, status)
+    except Exception as exc:  # noqa: BLE001 — 成本紀錄壞掉不能影響 verify
+        print(f"attempt_cost 沒寫成（{jid}）：{type(exc).__name__}: {exc}", file=sys.stderr)
 
 
 def awaiting_is_stale(rec, now=None):

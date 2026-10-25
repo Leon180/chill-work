@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.12.0](https://github.com/Leon180/chill-work/compare/v0.11.0...v0.12.0) (2026-10-25)
+
+
+### Features
+
+* **p1:** per-attempt cost into the bus + current-model prices (PLAN-P1 PR-4a) ([5ea3e29](https://github.com/Leon180/chill-work/commit/5ea3e29597d21b6a44519eae34262637bdb06def))
+* **p1:** per-attempt cost into the bus, current-model prices (PR-4a) ([d9cbd94](https://github.com/Leon180/chill-work/commit/d9cbd94b2bd8a4539d2038591490c62794d33cdb))
+* **p1:** stage_runs projection + outcome/fail_reason + replies_view fix (PLAN-P1 PR-4b) ([b3c5361](https://github.com/Leon180/chill-work/commit/b3c5361e095d33b7f5fff465860ed90512346eb5))
+* **p1:** stage_runs projection with outcome and fail_reason; replies_view fix (PR-4b) ([6e2a33c](https://github.com/Leon180/chill-work/commit/6e2a33cdc74055eb084bfa1a7ad555cdfce0063b))
+
 ## [0.11.0](https://github.com/Leon180/chill-work/compare/v0.10.0...v0.11.0) (2026-10-25)
 
 

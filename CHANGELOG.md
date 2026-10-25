@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/Leon180/chill-work/compare/v0.10.0...v0.11.0) (2026-10-25)
+
+
+### Features
+
+* **p1:** close records on every closing path (PLAN-P1 PR-3) ([1102857](https://github.com/Leon180/chill-work/commit/1102857c4f5cda512ab709ef38c2a0e1240b6f15))
+* **p1:** every close path writes close records (PR-3) ([598cce6](https://github.com/Leon180/chill-work/commit/598cce6ef0cd99c9d619952876336bfa948c262a))
+
 ## [0.10.0](https://github.com/Leon180/chill-work/compare/v0.9.0...v0.10.0) (2026-10-25)
 
 

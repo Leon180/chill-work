@@ -59,7 +59,9 @@ jobs:
           cp dispatch/config.example.json dispatch/config.json
           cp orchestrator/config.example.json orchestrator/config.json
       - name: eval
-        run: python3 -m unittest discover -s eval -p 'test_eval.py'
+        run: |
+          python3 -m unittest discover -s eval -p 'test_eval.py'
+          python3 -m unittest discover -s eval -p 'test_reconcile.py'
       - name: dispatch (script-style tests)
         working-directory: dispatch
         run: |

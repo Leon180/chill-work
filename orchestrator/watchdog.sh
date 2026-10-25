@@ -97,6 +97,14 @@ SWEEP_PY="$(dirname "$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv
 [ -f "$SWEEP_PY" ] && [ "${WATCHDOG_SWEEP:-1}" = 1 ] \
   && ( { python3 "$SWEEP_PY" sweep --hours 6 --instance "$ORCH_INSTANCE"
          python3 "${SWEEP_PY%/*}/stage_runs.py" rebuild --instance "$ORCH_INSTANCE"; } >/dev/null 2>&1 & )
+# PLAN-P1 PR-5：每日對帳（只有 work 這支跑，一天一次；看 stamp 檔的時間）。結果一行 JSON 附在 state/p1-reconcile.jsonl。
+RECONCILE_STAMP="$HOME/.chill-work/state/p1-reconcile.stamp"
+if [ "$ORCH_INSTANCE" = work ] && [ -f "$SWEEP_PY" ] && [ "${WATCHDOG_SWEEP:-1}" = 1 ] \
+   && [ -z "$(find "$RECONCILE_STAMP" -mmin -1440 2>/dev/null)" ]; then
+  mkdir -p "${RECONCILE_STAMP%/*}" && touch "$RECONCILE_STAMP"
+  ( python3 "${SWEEP_PY%/*}/../eval/reconcile.py" --hours 24 \
+      --append "$HOME/.chill-work/state/p1-reconcile.jsonl" >/dev/null 2>&1 & )
+fi
 
 ORCH_ID="${ORCH_ID:-$(resolve_orch_id)}"
 if [ -z "$ORCH_ID" ]; then

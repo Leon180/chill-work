@@ -47,11 +47,20 @@ def load_events(path, since=None):
     return sorted(events, key=lambda e: e.get("ts", "")), corrupt
 
 
-def group_by_task(events):
-    """回 {task_id: [events...]}（新 dict，不改入參）。"""
+def _key(event, by):
+    """by="attempt"：detail.attempt（PLAN-P1 PR-1 之後的事件都帶）；沒帶的退回 task_id（＝session id）。"""
+    if by == "attempt":
+        attempt = (event.get("detail") or {}).get("attempt") if isinstance(event.get("detail"), dict) else None
+        if attempt:
+            return attempt
+    return event["task_id"]
+
+
+def group_by_task(events, by="task"):
+    """回 {key: [events...]}（新 dict，不改入參）。by="task"（預設）以 task_id 分組；"attempt" 以 attempt id。"""
     tasks = {}
     for event in events:
-        tasks.setdefault(event["task_id"], []).append(event)
+        tasks.setdefault(_key(event, by), []).append(event)
     return tasks
 
 
@@ -96,9 +105,9 @@ def _is_closed(task_events):
     return bool(marks) and marks[-1] == "close"
 
 
-def compute(events):
-    """回一份指標 dict。定義見 SCHEMA.md。"""
-    tasks = group_by_task(events)
+def compute(events, by="task"):
+    """回一份指標 dict。定義見 SCHEMA.md。by：見 group_by_task。"""
+    tasks = group_by_task(events, by)
     dispatched = claimed = closed = succeeded = false_done = reworked = 0
     verify_latencies = []
     first_action_latencies = []
@@ -170,13 +179,15 @@ def main(argv):
     parser.add_argument("--path", default=None, help="event jsonl (預設同 events.py)")
     parser.add_argument("--since", help="只算此 ISO ts 之後（含）的事件")
     parser.add_argument("--json", action="store_true", help="輸出 JSON")
+    parser.add_argument("--by", choices=("task", "attempt"), default="task",
+                        help="分組單位（預設 task＝session id；attempt＝PLAN-P1 的 attempt id）")
     args = parser.parse_args(argv)
     path = args.path
     if path is None:
         import events
         path = events.events_path()
     all_events, corrupt = load_events(path, since=args.since)
-    metrics = compute(all_events)
+    metrics = compute(all_events, by=args.by)
     if args.json:
         print(json.dumps({"metrics": metrics, "corrupt_lines": corrupt}, ensure_ascii=False))
     else:

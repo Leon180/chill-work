@@ -139,7 +139,7 @@ def pending_replies(rows, sources=REPLY_SOURCES, ignore=IGNORE_ACTORS):
     return sorted(out, key=lambda x: x["ts"])
 
 
-WINDOW = 20000                                  # 投影只看最近這麼多則（seq），日誌再大也不整份讀
+WINDOW = 20000                                  # 只看回覆／ack 最新這麼多則（bus.query 一次最多 5000），日誌再大也不整份讀
 
 
 def replies_view(path=None):
@@ -149,8 +149,8 @@ def replies_view(path=None):
     if not os.path.exists(path or bus.db_path()):        # 讀不建檔：還沒有任何事件＝沒有等你回的
         return [], ""
     try:
-        last = bus.stats(path)["last_seq"]
-        rows = bus.query(path, after=max(0, last - WINDOW), limit=WINDOW, kinds=REPLY_KINDS + ("ack",))
+        # 只看回覆與 ack 這兩種事件的最新 WINDOW 筆；以前是「最後 WINDOW 個 seq」，task／成本事件一多就把回覆擠出去。
+        rows = bus.query(path, limit=WINDOW, kinds=REPLY_KINDS + ("ack",), newest=True)
     except Exception as exc:  # noqa: BLE001
         return [], f"事件匯流讀不到：{type(exc).__name__}: {exc}"
     return pending_replies(rows), ""

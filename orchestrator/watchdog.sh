@@ -95,7 +95,8 @@ last_exit_reason() {
 # 不影響下面叫回 orchestrator 的判斷。同一個 release 裡的 dispatch/attempt_cost.py；找不到就略過。
 SWEEP_PY="$(dirname "$(python3 -c 'import os,sys;print(os.path.realpath(sys.argv[1]))' "$0")")/../dispatch/attempt_cost.py"
 [ -f "$SWEEP_PY" ] && [ "${WATCHDOG_SWEEP:-1}" = 1 ] \
-  && ( python3 "$SWEEP_PY" sweep --hours 6 --instance "$ORCH_INSTANCE" >/dev/null 2>&1 & )
+  && ( { python3 "$SWEEP_PY" sweep --hours 6 --instance "$ORCH_INSTANCE"
+         python3 "${SWEEP_PY%/*}/stage_runs.py" rebuild --instance "$ORCH_INSTANCE"; } >/dev/null 2>&1 & )
 
 ORCH_ID="${ORCH_ID:-$(resolve_orch_id)}"
 if [ -z "$ORCH_ID" ]; then

@@ -282,7 +282,9 @@ def _rows(cur):
     return [dict(zip(FIELDS, row)) for row in cur.fetchall()]
 
 
-def query(path=None, source=None, entity=None, after=0, limit=200, kinds=None):
+def query(path=None, source=None, entity=None, after=0, limit=200, kinds=None, newest=False):
+    """newest=True：符合條件的**最新** limit 筆（仍照 seq 由舊到新回傳）。只要最近幾筆某種事件時用它，
+    不要用「最後 N 個 seq」當視窗——別種事件一多，要的那種就被擠出視窗（PLAN-P1 PR-4：replies_view）。"""
     sql, args = f"SELECT {', '.join(FIELDS)} FROM events WHERE seq > ?", [int(after)]
     if source:
         sql, args = sql + " AND source = ?", args + [source]
@@ -293,7 +295,10 @@ def query(path=None, source=None, entity=None, after=0, limit=200, kinds=None):
         args += list(kinds)
     conn = connect(path)
     try:
-        return _rows(conn.execute(sql + " ORDER BY seq LIMIT ?", args + [max(1, min(int(limit), 5000))]))
+        cap = [max(1, min(int(limit), 5000))]
+        if newest:
+            return list(reversed(_rows(conn.execute(sql + " ORDER BY seq DESC LIMIT ?", args + cap))))
+        return _rows(conn.execute(sql + " ORDER BY seq LIMIT ?", args + cap))
     finally:
         conn.close()
 

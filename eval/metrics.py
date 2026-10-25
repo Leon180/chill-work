@@ -89,6 +89,13 @@ def _rate(numerator, denominator):
     return None if denominator == 0 else round(numerator / denominator, 4)
 
 
+def _is_closed(task_events):
+    """最後一筆 close／reopen 是 close 才算結案（PLAN-P1 PR-3：--reopen 會寫 reopen）。
+    「最後」照檔案順序（只 append），不照 ts：ts 只到秒，同一秒結案又取消會分不出先後。"""
+    marks = [e["phase"] for e in task_events if e["phase"] in ("close", "reopen")]
+    return bool(marks) and marks[-1] == "close"
+
+
 def compute(events):
     """回一份指標 dict。定義見 SCHEMA.md。"""
     tasks = group_by_task(events)
@@ -107,7 +114,7 @@ def compute(events):
         if "rework" in phases:
             reworked += 1
         pass_ts = _first_ts(task_events, "verify", verdict="pass")
-        if "close" in phases:
+        if _is_closed(task_events):
             closed += 1
             if pass_ts:
                 succeeded += 1

@@ -221,7 +221,8 @@ case "${1:-}" in
   --review-common) _review_common; exit $? ;;
   --report)   PY --report "${2:?用法: --report <session-id>}"; exit $? ;;
   --verify)   PY --verify "${2:?用法: --verify <session-id>}"; exit $? ;;
-  --close)    _require_active --close || exit 4; PY --close "${2:?用法: --close <id> [理由]}" "${3:-}"; _rc=$?; if [ "$_rc" = 0 ]; then python3 "$EVENTS_PY" "${2}" close --actor orchestrator >/dev/null 2>&1 || true; fi; exit "$_rc" ;;
+  # eval close 事件由 inbox.mark_closed 統一寫（PLAN-P1 PR-3），這裡不再另寫一筆。
+  --close)    _require_active --close || exit 4; PY --close "${2:?用法: --close <id> [理由]}" "${3:-}"; exit $? ;;
   --reopen)   _require_active --reopen || exit 4; PY --reopen "${2:?用法: --reopen <id>}"; exit $? ;;
   --respawn)  _require_active --respawn || exit 4; shift; python3 "$V2_DIR/respawn.py" "$@"; exit $? ;;
   --drain)

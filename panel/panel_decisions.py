@@ -17,6 +17,9 @@
   `do_tell` 管道把回覆**送給現任 orchestrator**（預設），或同時送給**這一則登記的那支 session**。
   收件人一律由伺服器從這份檔案決定，**請求裡不能指定收件人**——這不是通用送訊息端點。
 - 面板不判斷、不執行決策（ADR-0006：不代按權限；不寫任何 worker 的檔案）。
+- **回覆的第二個入口**（決策 361757281e0c）：`answer` 子命令，給 Claude Code 的 decision-inbox mod
+  （`mods/decision-inbox/`）。它呼叫同一個 `answer()`，投遞接線來自 `decision_wiring.py`（面板也用它），
+  所以投遞邏輯仍只有一份；**不經過面板、不需要任何 port 或 TOKEN**，面板沒開也能回覆。
 
 ## 存放（照 panel_notes.py 的寫法）
 
@@ -44,12 +47,9 @@ import sys
 import tempfile
 import threading
 
-def _default_path():
-    """PANEL_DECISIONS_PATH → 實例的 decisions_path → 舊預設。實例＝PANEL_ORCH_INSTANCE／ORCH_INSTANCE，否則呼叫者的歸屬
-    （隔離稽核 #5，2026-10-15：CLI 不帶環境變數時一律寫進 work 的決策檔，personal 的 orchestrator 開的決策跑到 work）。"""
-    explicit = os.environ.get("PANEL_DECISIONS_PATH")
-    if explicit:
-        return os.path.expanduser(explicit)
+def _instance_spec():
+    """呼叫者所屬實例的設定（dispatch 的 instances.py），沒有實例設定檔或讀不到回 None。
+    實例＝PANEL_ORCH_INSTANCE／ORCH_INSTANCE，否則呼叫者的歸屬（instances.owner_for_caller，含 CHILL_INSTANCE）。"""
     here = os.path.dirname(os.path.realpath(__file__))
     for cand in (os.environ.get("ORCH_INSTANCES_LIB"), os.path.join(here, os.pardir, "dispatch"),
                  os.path.expanduser("~/.claude/skills/dispatch")):
@@ -61,11 +61,32 @@ def _default_path():
                 if os.path.exists(instances.config_path()):
                     name = ((os.environ.get("PANEL_ORCH_INSTANCE") or os.environ.get("ORCH_INSTANCE") or "").strip()
                             or instances.owner_for_caller()["instance"])
-                    return instances.get(name)["decisions_path"]
+                    return instances.get(name)
             except (ImportError, ValueError, KeyError, OSError):
                 pass
             break
-    return os.path.expanduser("~/.claude/panel-decisions.json")
+    return None
+
+
+def _default_path():
+    """PANEL_DECISIONS_PATH → 實例的 decisions_path → 舊預設
+    （隔離稽核 #5，2026-10-15：CLI 不帶環境變數時一律寫進 work 的決策檔，personal 的 orchestrator 開的決策跑到 work）。"""
+    explicit = os.environ.get("PANEL_DECISIONS_PATH")
+    if explicit:
+        return os.path.expanduser(explicit)
+    spec = _instance_spec()
+    return (spec or {}).get("decisions_path") or os.path.expanduser("~/.claude/panel-decisions.json")
+
+
+def _default_registry():
+    """answer 的收件人來源，與該實例面板的 PANEL_ORCH_REGISTRY 同一份：環境變數 → 實例的 registry → None（＝panel_orch 的預設）。
+    不這樣做的話，personal 的決策從 CLI 回覆會送到 work 的 orchestrator。"""
+    explicit = os.environ.get("PANEL_ORCH_REGISTRY")
+    if explicit:
+        return os.path.expanduser(explicit)
+    spec = _instance_spec()
+    given = (spec or {}).get("registry")
+    return os.path.expanduser(given) if given else None
 
 
 DECISIONS_PATH = _default_path()
@@ -512,6 +533,39 @@ def _caller_guard():
     return ""
 
 
+ANSWER_UI_ENV = "DECISION_INBOX_UI"
+
+
+def _answer_guard():
+    """防呆，不是安全邊界：回覆是 Leon 的話。在某支 job 裡跑（orchestrator 或 worker 的 Bash）就拒絕，
+    除非呼叫端是 Leon 操作的介面（decision-inbox mod 帶 DECISION_INBOX_UI=1）。
+    模型拿掉／補上環境變數就繞得過；真正的擋要靠 worker 的 deny 清單（見 mods/decision-inbox/README.md）。"""
+    if not (os.environ.get("CLAUDE_JOB_DIR") or "") or os.environ.get(ANSWER_UI_ENV) == "1":
+        return ""
+    return ("拒絕：回覆決策是 Leon 的動作，這支在 background job 裡跑。"
+            "Leon 請用面板或 Claude Code 的 /inbox；orchestrator 要收回問題請用 withdraw。")
+
+
+def _cli_agents():
+    """`claude agents --json --all`（同面板的 _OrchSources.agents）。dispatch 不在或失敗回 None＝不知道（不當成消失）。"""
+    try:
+        import inbox                       # dispatch/inbox.py；_instance_spec 已把 dispatch 放進 sys.path
+        return inbox._agents_all()
+    except Exception as exc:  # noqa: BLE001 — 讀不到＝不知道，照 panel_orch.liveness 的語意處理
+        print(f"（讀不到 claude agents：{type(exc).__name__}；現任以登記檔判斷）", file=sys.stderr)
+        return None
+
+
+def answer_cli(did, choice, text, also_session, path=None, registry=None):
+    """CLI 的回覆：與面板的 POST /api/decisions/<id>/answer 呼叫**同一個** answer()，接線來自 decision_wiring。回 (code, payload)。"""
+    import decision_wiring                 # 延後 import：list／add 不需要投遞那一串模組
+    target = registry if registry is not None else _default_registry()
+    return answer(did, {"choice": choice, "text": text, "also_session": also_session},
+                  deliver=lambda sid, msg, tag: decision_wiring.deliver(decision_wiring.tell, sid, msg, tag),
+                  current_orch=lambda: decision_wiring.current_orchestrator(_cli_agents, target),
+                  orch_ids=decision_wiring.orchestrator_ids(), path=path)
+
+
 def _parse_option(raw):
     key, sep, text = raw.partition("=")
     if not sep:
@@ -557,6 +611,12 @@ def main(argv=None):
     w.add_argument("--reason", default="")
     p = sub.add_parser("prune", help="刪掉結束超過 N 天的")
     p.add_argument("--days", type=int, default=14)
+    r = sub.add_parser("answer", help="回覆一則（Leon 用；decision-inbox mod 呼叫）。與面板同一條投遞，不需要面板在跑")
+    r.add_argument("id")
+    r.add_argument("--choice", default="", help="選項 key")
+    r.add_argument("--text", default="", help="補充文字")
+    r.add_argument("--also-session", action="store_true", help="同時直接送給這一則登記的來源 session")
+    r.add_argument("--json", action="store_true", help="stdout 印 {code, ok, message, decision}（給 mod 解析）")
     args = parser.parse_args(argv)
 
     if args.cmd == "list":
@@ -566,6 +626,15 @@ def main(argv=None):
             print(str(exc), file=sys.stderr)
             return 1
         return 0
+    if args.cmd == "answer":
+        refusal = _answer_guard()
+        code, payload = (403, {"ok": False, "message": refusal}) if refusal else \
+            answer_cli(args.id, args.choice, args.text, args.also_session)
+        if args.json:
+            print(json.dumps({"code": code, **payload}, ensure_ascii=False))
+        else:
+            print(payload.get("message", ""), file=sys.stdout if code == 200 else sys.stderr)
+        return 0 if code == 200 else 1
     refusal = _caller_guard()
     if refusal:
         print(refusal, file=sys.stderr)

@@ -77,6 +77,7 @@ import panel_next_action  # noqa: E402  交件的 NEXT_ACTION.json 判定（只�
 import panel_liveness    # noqa: E402  背景喚醒偵測（唯讀、有快取）
 import panel_notes       # noqa: E402  個人便條紙（完全不碰 Claude）
 import panel_decisions   # noqa: E402  決策收件匣（orchestrator 寫、Leon 在面板回覆；見 ADR-0021）
+import decision_wiring   # noqa: E402  回覆的投遞接線（面板與 `panel_decisions.py answer` 共用一份）
 import panel_mail        # noqa: E402  報告檢視：指標倉（orch-mail）＋段落評論（見該檔）
 import panel_orch        # noqa: E402  orchestrator 入口（登記檔、狀態；見 ORCH-ENTRY.md）
 import panel_load        # noqa: E402  系統負載分整台電腦／目前 orchestrator（見該檔）
@@ -469,7 +470,7 @@ def _orchestrator_ids():
     多實例（2026-10-03）：再併上**所有實例**的 orchestrator——別的實例的 orchestrator
     也不能從這個面板被 stop／rm。只會多認，不會少認。
     """
-    return panel_orch.ids() | panel_instance.all_orchestrator_ids()
+    return decision_wiring.orchestrator_ids()
 
 
 class _OrchSources:
@@ -999,46 +1000,20 @@ def _job_set(jid, **kw):
         _jobs.setdefault(jid, {}).update(kw)
 
 
-def _write_new(box, base, text):
-    """寫一個新檔，不蓋掉既有的：同一秒、同一個 tag 再送一次（例：同一份報告連評兩次）就加 -2、-3。
-    2026-10-14 決策＋評論一次送出的瀏覽器測試抓到：舊寫法 open(…, "w") 會把前一則評論指標蓋掉。"""
-    for n in range(1, 100):
-        name = f"{base}-panel.md" if n == 1 else f"{base}-{n}-panel.md"
-        try:
-            with open(os.path.join(box, name), "x") as fh:
-                fh.write(text)
-            return name
-        except FileExistsError:
-            continue
-    raise OSError("同一秒內的投遞太多")
+# 投遞本體在 decision_wiring.py（面板與 `panel_decisions.py answer` 共用，只有一份）。
+_write_new = decision_wiring.write_new
 
 
 def do_tell(sid, text, tag=""):
-    """寫進 worker 的 inbox。它的 Stop hook 會在**回合結束時**遞給它。
+    """寫進 worker 的 inbox。它的 Stop hook 會在**回合結束時**遞給它（tag 以 -int 結尾＝interrupt）。
 
     對正在工作的 session 用這條——不打斷它。代價是它要等到目前這一輪做完。
-
-    `tag`（決策收件匣用，例：`dec-<12 hex>`）放進檔名，讓同一秒送給同一支的兩則不會同名互蓋；
-    檔名仍以 `-panel.md` 結尾，panel_inbox 的 from_panel 計數與 deliver-inbox.sh 的 glob 都照舊。
-    呼叫端只傳固定格式的 tag，這裡再驗一次，不讓它變成路徑的一部分。
+    本體是 decision_wiring.tell；這裡只多一件面板自己的事：寫成功就讓 /api/state 的快取過期。
     """
-    if tag and not re.match(r"^[a-z0-9-]{1,32}$", tag):
-        return False, "tag 格式不符"
-    # PANEL_JOBS_DIR 可覆寫（測試用暫存目錄）；沒設就是 ~/.claude/jobs，行為同前。
-    # 桌面 app 的 orchestrator 沒有 jobs 目錄：信箱是 chill-inbox/<id>/（panel_inbox.box_for）。
-    box, parent = panel_inbox.box_for(sid)
-    if not os.path.isdir(parent):
-        return False, f"查無此 job：{sid}"
-    os.makedirs(box, exist_ok=True)
-    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    name = _write_new(box, f"{stamp}-{tag}" if tag else stamp, text + "\n")
-    # 下一輪 /api/state 立刻看得到「📨 等牠讀」，不等快取過期
-    panel_inbox.invalidate()
-    _cache["at"] = 0
-    if tag.endswith("-int"):                   # interrupt（§5.7）：工作中下一次工具呼叫就收到；閒置的排進叫醒佇列
-        why = panel_mail.request_wake(sid, text, name, jobs_dir=panel_inbox.JOBS_DIR)
-        return True, "已投遞（打斷）。工作中的話下一次工具呼叫就會收到；閒置的由 orchestrator 叫醒。" + (f"（{why}）" if why else "")
-    return True, "已投遞。它會在**結束目前這一輪**時收到（Stop hook 的觸發點）。"
+    ok, msg = decision_wiring.tell(sid, text, tag)
+    if ok:
+        _cache["at"] = 0                       # 下一輪 /api/state 立刻看得到「📨 等牠讀」，不等快取過期
+    return ok, msg
 
 
 def _orch_tell(body):
@@ -1101,22 +1076,14 @@ def _feed_mail(summary, tldr, body):
 def _current_orchestrator():
     """現任 orchestrator（同右欄頂列的「現任」：done 也算，只有確定消失才讓位）。回 (id 或 None, 理由)。
 
-    done（這一輪做完、在等你）照樣投遞：訊息在它的 inbox 裡，下次回合結束時遞送。"""
-    recs, err = panel_orch.entries()
-    if err and not recs:
-        return None, err
-    agents = _OrchSources.agents()
-    presences = {r["id"]: panel_orch.presence(r["id"], agents) for r in recs if r["strict"]}
-    cur, _ = panel_orch.pick_current(recs, presences)
-    return (cur, "") if cur else (None, "登記檔裡沒有還在的 orchestrator")
+    done（這一輪做完、在等你）照樣投遞：訊息在它的 inbox 裡，下次回合結束時遞送。
+    本體在 decision_wiring（`panel_decisions.py answer` 走同一個）。"""
+    return decision_wiring.current_orchestrator(_OrchSources.agents)
 
 
 def _deliver(sid, text, tag):
     """do_tell 的例外轉成 (False, 訊息)：寫 inbox 失敗要讓決策維持未回覆，不是 500。"""
-    try:
-        return do_tell(sid, text, tag)
-    except OSError as exc:
-        return False, f"寫不進 inbox：{type(exc).__name__}"
+    return decision_wiring.deliver(do_tell, sid, text, tag)
 
 
 def _decision_post(path, body):
